@@ -1,7 +1,7 @@
 import { PACKS } from '../../words.js?v=41';
 import { PIXEL_SNOW_CAP, PX_SCROLL, PX_TRASH, PX_UNDO, esc, packIcon, renderHeader } from './dom.js?v=46';
 
-export function renderWordsView({ wordPool, wordsFilter = 'mixed' }) {
+export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = false }) {
   const breakdown = wordPool.getBreakdown(PACKS, wordsFilter);
   const filters = [
     ['mixed', 'Все'],
@@ -9,7 +9,8 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed' }) {
     ['medium', 'Средние'],
     ['hard', 'Сложные']
   ];
-  const anyUsed = breakdown.usedPlayable + breakdown.adultUsed > 0;
+  const visiblePacks = hideAdult ? breakdown.packs.filter(pack => !pack.optIn) : breakdown.packs;
+  const anyUsed = breakdown.usedPlayable + (hideAdult ? 0 : breakdown.adultUsed) > 0;
 
   return `${renderHeader('words', 'Словарь')}<main class="library-page">
     <section class="sd-panel library-panel">
@@ -20,7 +21,9 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed' }) {
       <div class="stats-kpi-grid">
         <div class="stats-kpi"><strong>${breakdown.freshPlayable.toLocaleString('ru')}</strong><span>Осталось</span></div>
         <div class="stats-kpi"><strong>${breakdown.usedPlayable.toLocaleString('ru')}</strong><span>Сыграно</span></div>
-        <div class="stats-kpi"><strong>${breakdown.adultFresh.toLocaleString('ru')}</strong><span>Набор 18+</span></div>
+        ${hideAdult
+          ? '<div class="stats-kpi"><strong>Без 18+</strong><span>Семейный</span></div>'
+          : `<div class="stats-kpi"><strong>${breakdown.adultFresh.toLocaleString('ru')}</strong><span>Набор 18+</span></div>`}
       </div>
 
       <div class="segmented words-filter-bar" role="group" aria-label="Сложность">
@@ -29,7 +32,7 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed' }) {
         ).join('')}
       </div>
 
-      <div class="pack-list">${breakdown.packs.map((pack, idx) => {
+      <div class="pack-list">${visiblePacks.map((pack, idx) => {
         const pct = pack.total ? Math.round((pack.fresh / pack.total) * 100) : 0;
         const resetBtn = pack.used > 0
           ? `<button class="pack-reset-btn" type="button" data-action="ask-reset-pack" data-pack="${esc(pack.id)}" data-pack-name="${esc(pack.name)}" aria-label="Сбросить тему ${esc(pack.name)}" title="Начать тему заново">${PX_UNDO}<span>Сброс</span></button>`

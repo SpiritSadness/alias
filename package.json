@@ -1,8 +1,20 @@
 {
-  "name": "alias",
+  "name": "unify-party",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build-dist.mjs",
+    "cap:sync": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
   }
 }

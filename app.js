@@ -1,14 +1,18 @@
 import { readHistoryFile } from './history.js?v=41';
-import { WORDS } from './words.js?v=41';
+import { PACKS, WORDS } from './words.js?v=41';
 import {
   getSeen, saveGameAndReserveWord, getGameRecord, saveGame as storeGame,
   getSession, saveSession,
   exportSeen, importSeen, markSeenBatch, clearSeenFamilies,
   requestPersistentStorage, subscribeExternalRevision,
-  removeGame, getMatchHistory, saveMatchHistoryEntry, deleteMatchHistoryEntry, clearMatchHistory
-} from './storage.js?v=45';
-import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=46';
-import { togglePreference, unlockAudio, playSound, isSoundEnabled } from './preferences.js?v=46';
+  removeGame, getMatchHistory, saveMatchHistoryEntry, deleteMatchHistoryEntry,
+  clearMatchHistory, clearAllDatabaseData
+} from './storage.js?v=49';
+import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=47';
+import {
+  togglePreference, unlockAudio, playSound, isSoundEnabled,
+  setAmbientEnabled, syncAudioVisibility
+} from './preferences.js?v=47';
 import { TEAM_COLORS, teamColor, selectedCategories } from './game-rules.js?v=41';
 import {
   pauseGame, readCheckpoint, restoreGame, normaliseSettings, gameIdentity
@@ -34,20 +38,21 @@ import {
 } from './src/engine/turn-engine.js?v=45';
 import { summarizeCompletedMatch, removeMatchRecord } from './src/engine/match-stats.js?v=45';
 import { createWordPool } from './src/services/word-pool.js?v=45';
-import {
-  createTodDeck, buildTodPlayers, totalTodDeckSize,
-  extractAliasRosterNames, extractUnifyNames
-} from './src/services/tod-deck.js?v=46';
-import { createNeverDeck, totalNeverDeckSize } from './src/services/never-deck.js?v=46';
+import { createAppSettings } from './src/services/app-settings.js?v=47';
+import { createEntitlementService } from './src/services/entitlements.js?v=47';
+import { createWakeLockManager } from './src/services/wake-lock.js?v=47';
+import { bindNativeBackButton } from './src/services/native-bridge.js?v=49';
+import { extractAliasRosterNames } from './src/services/tod-deck.js?v=47';
+import { createPartyGamesController } from './src/controllers/party-games-controller.js?v=47';
 import { createActionRunner } from './src/services/action-queue.js?v=41';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=41';
-import { createGameStore } from './src/services/game-store.js?v=45';
-import { handleSetupAction, handleSetupInput, handleSetupChange } from './src/controllers/setup-actions.js?v=46';
+import { createGameStore } from './src/services/game-store.js?v=49';
+import { handleSetupAction, handleSetupInput, handleSetupChange } from './src/controllers/setup-actions.js?v=47';
 import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=46';
 import { renderHomeView } from './src/ui/home-view.js?v=45';
 import { renderStatsView } from './src/ui/stats-view.js?v=45';
-import { renderWordsView } from './src/ui/words-view.js?v=45';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=46';
+import { renderWordsView } from './src/ui/words-view.js?v=47';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=47';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
@@ -56,14 +61,14 @@ import {
 import {
   renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=46';
+} from './src/ui/unify-view.js?v=47';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=38';
 import { openColorsDialog, openDefinitionDialog } from './src/ui/dialogs.js?v=44';
 import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=46';
 import {
   triggerHaptic, animateScreenEnter,
   animateWordFlyOut, spawnScorePopup, bind3dTilt, animateScoreBars
-} from './src/ui/motion.js?v=30';
+} from './src/ui/motion.js?v=47';
 import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=28';
 
 const root = document.querySelector('#app');
@@ -91,65 +96,37 @@ let matchHistory = [];
 let sandboxMatches = null;
 let draft = createInitialDraft();
 
-const TOD_PLAYERS_STORAGE_KEY = 'unify-tod-players-v1';
-const todDeck = createTodDeck({ storage: window.localStorage });
-const todTotalCards = totalTodDeckSize();
-
-function loadTodPlayers() {
-  try {
-    const raw = window.localStorage.getItem(TOD_PLAYERS_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (Array.isArray(parsed)) {
-      return parsed.slice(0, 10).map(p => ({ name: String(p?.name || '').slice(0, 18) }));
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return [];
-}
-
-function saveTodPlayers() {
-  if (store.isSandbox()) return;
-  try {
-    window.localStorage.setItem(TOD_PLAYERS_STORAGE_KEY, JSON.stringify(tod.players));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-const tod = {
-  heat: 'party',
-  turnMode: 'wheel',
-  players: loadTodPlayers(),
-  chosenIdx: 0,
-  wheelAngle: 0,
-  spinning: false,
-  promptKind: '',
-  promptId: '',
-  promptText: '',
-  timerEnabled: false,
-  timerLeftSec: 30,
-  timerRunning: false,
-  timerEndsAt: 0,
-  turnCount: 1,
-  lap: 1,
-  customDraftKind: 'truth'
-};
-
-const neverDeck = createNeverDeck({ storage: window.localStorage });
-const neverTotalCards = totalNeverDeckSize();
-const never = {
-  vibe: 'company',
-  cardVibe: 'company',
-  cardId: '',
-  text: '',
-  handsCount: 0,
-  turnCount: 0,
-  victim: ''
-};
+const appSettings = createAppSettings({ storage: window.localStorage });
+const entitlements = createEntitlementService({ storage: window.localStorage });
+const wakeLock = createWakeLockManager();
 
 let worldTransitioning = false;
-let wheelRafId = 0;
+let resetDataConfirm = false;
+
+const partyController = createPartyGamesController({
+  storage: window.localStorage,
+  isSandbox: () => store.isSandbox(),
+  getHideAdult: () => appSettings.get().hideAdult,
+  getView: () => view,
+  setView: next => { view = next; },
+  getRoot: () => root,
+  render: (force, opts) => render(force, opts),
+  showToast: msg => showToast(msg),
+  winterCanvas,
+  playSound,
+  triggerHaptic,
+  extractAliasRosterNames
+});
+
+function sanitizeAliasDraftFamily(targetDraft) {
+  if (!targetDraft || !appSettings.get().hideAdult) return targetDraft;
+  const filtered = selectedCategories(targetDraft).filter(id => id !== 'adult');
+  targetDraft.categories = filtered;
+  if (targetDraft.category === 'adult') {
+    targetDraft.category = filtered.length === 1 ? filtered[0] : 'all';
+  }
+  return targetDraft;
+}
 
 function targetWorldForView(nextView) {
   if (nextView === 'unify') return { x: 0, y: 0 };
@@ -158,60 +135,19 @@ function targetWorldForView(nextView) {
   return { x: -1, y: 0 };
 }
 
-function stopWheelSpin() {
-  if (wheelRafId) {
-    cancelAnimationFrame(wheelRafId);
-    wheelRafId = 0;
-  }
-  tod.spinning = false;
-}
-
-function stopTodActionTimer() {
-  tod.timerRunning = false;
-  tod.timerEndsAt = 0;
-}
-
-function resetTodActionTimer(autoStart = false) {
-  tod.timerLeftSec = 30;
-  tod.timerRunning = Boolean(autoStart && tod.timerEnabled);
-  tod.timerEndsAt = tod.timerRunning ? Date.now() + 30000 : 0;
-}
-
-function syncTodScene() {
-  const isNever = view === 'never-setup' || view === 'never-play';
-  const sceneHeat = isNever
-    ? (never.vibe === 'spicy' ? 'hot' : never.vibe === 'company' ? 'chill' : 'party')
-    : tod.heat;
-  winterCanvas.setHeatMood(sceneHeat);
-  winterCanvas.setTodState({
-    screen: view === 'tod-play' || view === 'never-play' ? view : 'tod-setup',
-    players: buildTodPlayers(tod.players),
-    chosenIdx: tod.chosenIdx,
-    spinning: tod.spinning,
-    promptKind: isNever ? (never.victim ? 'truth' : '') : tod.promptKind,
-    handsCount: isNever ? never.handsCount : 0,
-    victim: isNever ? never.victim : '',
-    neverVibe: never.vibe
-  });
-}
-
-function drawNeverCard(excludeId = '') {
-  const res = neverDeck.draw({ vibe: never.vibe, excludeId });
-  if (!res?.card) return;
-  never.cardId = res.card.id;
-  never.cardVibe = res.card.vibe || never.vibe;
-  never.text = `…${res.card.text}`;
-  never.handsCount = 0;
-  never.turnCount += 1;
-  never.victim = '';
-  if (res.cycled) showToast('Тема пройдена — мешаем новый круг');
-  winterCanvas.triggerRoomAnim('lakeSparks', 1);
-  winterCanvas.burstAt(0.67, 0.42, never.cardVibe === 'spicy' ? 'coral' : 'gold', 14);
+function syncSystemRuntime() {
+  const s = appSettings.get();
+  const curGame = store.getGame();
+  const activeAlias = view === 'game' && ['countdown', 'playing', 'lastWord', 'suddenWord'].includes(curGame?.phase);
+  const activeParty = view === 'tod-play' || view === 'never-play';
+  wakeLock.setEnabled(s.keepAwake);
+  wakeLock.setActive(activeAlias || activeParty);
+  setAmbientEnabled(s.ambientEnabled);
 }
 
 function transitionWorldTo(nextView, { durationMs = 1350, beforeArrive = null } = {}) {
-  stopWheelSpin();
-  stopTodActionTimer();
+  partyController.stopWheelSpin();
+  partyController.stopTodActionTimer();
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const targetPos = targetWorldForView(nextView);
   const curPos = winterCanvas.getWorldPos();
@@ -238,89 +174,6 @@ function transitionWorldTo(nextView, { durationMs = 1350, beforeArrive = null } 
     view = nextView;
     render(true);
   });
-}
-
-function drawTodPrompt(kind, excludeId = '') {
-  const res = todDeck.draw({ heat: tod.heat, kind, excludeId });
-  if (!res?.card) return;
-  tod.promptKind = kind;
-  tod.promptId = res.card.id;
-  tod.promptText = res.card.text;
-  if (kind === 'dare' || kind === 'fant') resetTodActionTimer(true);
-  else stopTodActionTimer();
-  if (res.cycled) showToast('Колода пройдена — мешаем свежий круг');
-  if (kind === 'truth') {
-    winterCanvas.burstAt(0.5, 0.44, 'frost', 16);
-  } else if (kind === 'fant') {
-    winterCanvas.triggerRoomAnim('fireBoost', 1.0);
-    winterCanvas.burstAt(0.5, 0.44, 'coral', 18);
-  } else {
-    winterCanvas.triggerRoomAnim('fireBoost', 0.8);
-    winterCanvas.burstAt(0.5, 0.44, 'gold', 16);
-  }
-}
-
-function startWheelSpin() {
-  if (tod.spinning) return;
-  const seats = buildTodPlayers(tod.players);
-  const count = seats.length;
-  const chosen = Math.floor(Math.random() * count);
-  const sectorStep = 360 / count;
-  const targetRemainder = (360 - chosen * sectorStep + (Math.random() - 0.5) * sectorStep * 0.48) % 360;
-  const startAngle = tod.wheelAngle;
-  const curRemainder = ((startAngle % 360) + 360) % 360;
-  const deltaModulo = (targetRemainder - curRemainder + 360) % 360;
-  const spins = 360 * (4 + Math.floor(Math.random() * 2));
-  const targetAngle = startAngle + spins + deltaModulo;
-  const duration = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 80 : 2500;
-  const startedAt = performance.now();
-  let lastSector = -1;
-
-  tod.spinning = true;
-  render(true);
-
-  const frame = now => {
-    if (view !== 'tod-play' || !tod.spinning) {
-      wheelRafId = 0;
-      return;
-    }
-    const raw = Math.min(1, (now - startedAt) / duration);
-    const eased = 1 - Math.pow(1 - raw, 3.6);
-    tod.wheelAngle = startAngle + (targetAngle - startAngle) * eased;
-
-    const disc = root.querySelector('#tod-wheel-disc');
-    if (disc) disc.style.transform = `rotate(${tod.wheelAngle.toFixed(1)}deg)`;
-
-    const norm = (((-tod.wheelAngle % 360) + 360) % 360);
-    const curSector = Math.round(norm / sectorStep) % count;
-    if (curSector !== lastSector) {
-      lastSector = curSector;
-      if (raw > 0.04 && raw < 0.98) playSound('tap');
-      const clapper = root.querySelector('#tod-wheel-clapper');
-      if (clapper) {
-        clapper.style.transform = 'translateX(-50%) rotate(-16deg)';
-        clearTimeout(clapper._t);
-        clapper._t = setTimeout(() => {
-          if (clapper.isConnected) clapper.style.transform = 'translateX(-50%) rotate(0deg)';
-        }, 70);
-      }
-    }
-
-    if (raw < 1) {
-      wheelRafId = requestAnimationFrame(frame);
-    } else {
-      wheelRafId = 0;
-      tod.spinning = false;
-      tod.wheelAngle = targetAngle;
-      tod.chosenIdx = chosen;
-      winterCanvas.triggerRoomAnim('playerJump', 1);
-      winterCanvas.burstAt(0.5, 0.42, 'gold', 18);
-      playSound('win');
-      triggerHaptic('correct');
-      render(true);
-    }
-  };
-  wheelRafId = requestAnimationFrame(frame);
 }
 
 const store = createGameStore({
@@ -352,7 +205,8 @@ function clearInteractiveBindings() {
 
 function syncAtmosphere() {
   const game = store.getGame();
-  syncTodScene();
+  partyController.syncScene();
+  syncSystemRuntime();
   if (view === 'game' && game) {
     const active = game.teams?.[game.activeTeam];
     const color = active ? teamColor(active, game.activeTeam) : '#afcfc3';
@@ -393,11 +247,12 @@ function showToast(message) {
 }
 
 function closeOverlay() {
-  const dialog = root.querySelector('dialog[open]');
+  const dialog = [...root.querySelectorAll('dialog[open]')].at(-1);
   if (!dialog) return false;
   const id = dialog.id;
+  if (id === 'unify-settings-dialog') resetDataConfirm = false;
   dialog.close();
-  if (['tod-players-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog'].includes(id) && ['tod-setup', 'tod-play', 'never-setup', 'never-play'].includes(view)) {
+  if (['tod-players-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog'].includes(id) && ['unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play'].includes(view)) {
     render(true);
   }
   return true;
@@ -468,26 +323,30 @@ function render(forceFull = false, { revealSelector = null } = {}) {
   const sandboxMode = store.isSandbox();
 
   syncAtmosphere();
-  const todStats = todDeck.getStats();
-  const neverStats = neverDeck.getStats();
-  const customCards = todDeck.getCustomCards();
-  const neverCustomCards = neverDeck.getCustomCards();
+  const settings = appSettings.get();
+  if (settings.hideAdult) sanitizeAliasDraftFamily(draft);
+  const party = partyController.getRenderState();
+  const {
+    tod, never, todStats, neverStats, customCards, neverCustomCards,
+    unifyPlayers, todTotalCards: todCardsTotal, neverTotalCards: neverCardsTotal
+  } = party;
   const aliasNames = extractAliasRosterNames(draft);
-  const unifyPlayers = extractUnifyNames(tod.players);
   const soundEnabled = isSoundEnabled();
+  const aliasHubCount = settings.hideAdult ? wordPool.getBreakdown(PACKS).totalPlayable : WORDS.length;
+  const plusCatalog = entitlements.getCatalog();
 
   const signature = view === 'unify'
-    ? `unify:${todStats.customTotal || 0}:${neverStats.customTotal || 0}:${soundEnabled ? 1 : 0}:${worldTransitioning ? 1 : 0}`
+    ? `unify:${todStats.customTotal || 0}:${neverStats.customTotal || 0}:${tod.players.map(p => p.name).join(',')}:${soundEnabled ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${settings.keepAwake ? 1 : 0}:${settings.hapticsEnabled ? 1 : 0}:${settings.ambientEnabled ? 1 : 0}:${resetDataConfirm ? 1 : 0}:${worldTransitioning ? 1 : 0}`
     : view === 'tod-setup'
-      ? `tod-setup:${tod.heat}:${tod.turnMode}:${tod.timerEnabled ? 1 : 0}:${tod.customDraftKind}:${customCards.length}:${todStats[tod.heat]?.fresh}:${tod.players.map(p => p.name).join(',')}:${soundEnabled ? 1 : 0}:${worldTransitioning ? 1 : 0}`
+      ? `tod-setup:${tod.heat}:${tod.turnMode}:${tod.timerEnabled ? 1 : 0}:${tod.customDraftKind}:${customCards.length}:${tod.importOpen ? 1 : 0}:${tod.shareCode ? 1 : 0}:${todStats[tod.heat]?.fresh}:${tod.players.map(p => p.name).join(',')}:${soundEnabled ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${worldTransitioning ? 1 : 0}`
       : view === 'tod-play'
-        ? `tod-play:${tod.heat}:${tod.turnMode}:${tod.timerEnabled ? 1 : 0}:${tod.chosenIdx}:${tod.lap}:${tod.turnCount}:${tod.spinning ? 1 : 0}:${tod.promptKind}:${tod.promptId}:${tod.players.map(p => p.name).join(',')}:${soundEnabled ? 1 : 0}:${worldTransitioning ? 1 : 0}`
+        ? `tod-play:${tod.heat}:${tod.turnMode}:${tod.timerEnabled ? 1 : 0}:${tod.chosenIdx}:${tod.lap}:${tod.turnCount}:${tod.spinning ? 1 : 0}:${tod.revealing ? 1 : 0}:${tod.wheelLanded ? 1 : 0}:${tod.promptKind}:${tod.promptId}:${tod.players.map(p => p.name).join(',')}:${soundEnabled ? 1 : 0}:${worldTransitioning ? 1 : 0}`
         : view === 'never-setup'
-          ? `never-setup:${never.vibe}:${neverCustomCards.length}:${neverStats[never.vibe]?.fresh}:${tod.players.map(p => p.name).join(',')}:${soundEnabled ? 1 : 0}:${worldTransitioning ? 1 : 0}`
+          ? `never-setup:${never.vibe}:${neverCustomCards.length}:${never.importOpen ? 1 : 0}:${never.shareCode ? 1 : 0}:${neverStats[never.vibe]?.fresh}:${tod.players.map(p => p.name).join(',')}:${soundEnabled ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${worldTransitioning ? 1 : 0}`
           : view === 'never-play'
             ? `never-play:${never.cardId}:${never.handsCount}:${never.victim}:${never.turnCount}:${tod.players.map(p => p.name).join(',')}:${soundEnabled ? 1 : 0}:${worldTransitioning ? 1 : 0}`
             : view === 'words'
-              ? `words:${wordsFilter}`
+              ? `words:${wordsFilter}:${settings.hideAdult ? 1 : 0}`
               : getRenderSignature(view, game, staleWindow, draft.setupStep);
   if (!forceFull && view === 'game' && !staleWindow && game?.phase === 'playing' && signature === lastRenderSignature) {
     if (patchPlayingDom(root, game)) {
@@ -513,19 +372,24 @@ function render(forceFull = false, { revealSelector = null } = {}) {
     ? renderStaleView()
     : view === 'unify'
       ? renderUnifyHubView({
-          aliasWordsCount: WORDS.length,
-          todCardsTotal: todTotalCards + (todStats.customTotal || 0),
-          neverCardsTotal: neverTotalCards + (neverStats.customTotal || 0),
+          aliasWordsCount: aliasHubCount,
+          todCardsTotal,
+          neverCardsTotal,
+          todPlayers: tod.players,
+          aliasNames,
           soundEnabled,
+          settings,
+          plusCatalog,
+          resetDataConfirm,
           installHtml: renderInstallHint(),
           transitioning: worldTransitioning
         })
       : view === 'tod-setup'
-        ? renderTodSetupView({ tod, todStats, customCards, aliasNames, soundEnabled, transitioning: worldTransitioning })
+        ? renderTodSetupView({ tod, todStats, customCards, aliasNames, soundEnabled, hideAdult: settings.hideAdult, transitioning: worldTransitioning })
         : view === 'tod-play'
           ? renderTodPlayView({ tod, aliasNames, soundEnabled, transitioning: worldTransitioning })
           : view === 'never-setup'
-            ? renderNeverSetupView({ never, neverStats, customCards: neverCustomCards, todPlayers: tod.players, aliasNames, soundEnabled, transitioning: worldTransitioning })
+            ? renderNeverSetupView({ never, neverStats, customCards: neverCustomCards, todPlayers: tod.players, aliasNames, soundEnabled, hideAdult: settings.hideAdult, transitioning: worldTransitioning })
             : view === 'never-play'
               ? renderNeverPlayView({ never, todPlayers: tod.players, aliasNames, soundEnabled, transitioning: worldTransitioning })
               : view === 'home'
@@ -533,16 +397,21 @@ function render(forceFull = false, { revealSelector = null } = {}) {
                 : view === 'stats'
                   ? renderStatsView({ matchHistory: activeHistory })
                   : view === 'words'
-                    ? renderWordsView({ wordPool, wordsFilter })
+                    ? renderWordsView({ wordPool, wordsFilter, hideAdult: settings.hideAdult })
                     : view === 'setup'
-                      ? renderSetupView({ draft, wordPool, totalWords: WORDS.length, unifyPlayers })
+                      ? renderSetupView({ draft, wordPool, totalWords: WORDS.length, unifyPlayers, hideAdult: settings.hideAdult })
                       : game
                         ? renderGameView({ game, wordPool })
                         : renderUnifyHubView({
-                            aliasWordsCount: WORDS.length,
-                            todCardsTotal: todTotalCards + (todStats.customTotal || 0),
-                            neverCardsTotal: neverTotalCards + (neverStats.customTotal || 0),
+                            aliasWordsCount: aliasHubCount,
+                            todCardsTotal,
+                            neverCardsTotal,
+                            todPlayers: tod.players,
+                            aliasNames,
                             soundEnabled,
+                            settings,
+                            plusCatalog,
+                            resetDataConfirm,
                             transitioning: worldTransitioning
                           });
 
@@ -770,267 +639,78 @@ async function handleAction(action, button) {
     transitionWorldTo('unify', { durationMs: 1350 });
     return;
   }
-  if (action === 'tod-set-heat') {
-    const heat = button.dataset.heat;
-    if (!['chill', 'party', 'hot'].includes(heat)) return;
-    tod.heat = heat;
-    winterCanvas.triggerRoomAnim('fireBoost', heat === 'hot' ? 1 : 0.6);
+  if (action === 'open-unify-settings') {
+    resetDataConfirm = false;
     render(true);
+    root.querySelector('#unify-settings-dialog')?.showModal();
     return;
   }
-  if (action === 'tod-set-turn-mode') {
-    const mode = button.dataset.mode;
-    if (!['wheel', 'circle'].includes(mode)) return;
-    tod.turnMode = mode;
+  if (action === 'ask-reset-app-data' || action === 'cancel-reset-app-data') {
+    const plusWasOpen = Boolean(root.querySelector('#unify-settings-dialog .unify-plus-box')?.open);
+    resetDataConfirm = action === 'ask-reset-app-data';
     render(true);
-    return;
-  }
-  if (action === 'tod-toggle-timer') {
-    tod.timerEnabled = !tod.timerEnabled;
-    render(true);
-    return;
-  }
-  if (action === 'tod-toggle-action-timer') {
-    if (!['dare', 'fant'].includes(tod.promptKind) || !tod.timerEnabled) return;
-    if (tod.timerLeftSec <= 0) {
-      resetTodActionTimer(true);
-    } else if (tod.timerRunning) {
-      stopTodActionTimer();
-    } else {
-      tod.timerRunning = true;
-      tod.timerEndsAt = Date.now() + tod.timerLeftSec * 1000;
-    }
-    const chip = root.querySelector('#tod-timer-chip');
-    if (chip) {
-      chip.classList.toggle('is-running', tod.timerRunning);
-      chip.classList.toggle('is-done', tod.timerLeftSec <= 0);
-      chip.textContent = tod.timerLeftSec > 0 ? `⏱ ${tod.timerLeftSec}с` : 'Время!';
-    }
-    return;
-  }
-  if (action === 'tod-reset-deck') {
-    todDeck.reset(tod.heat);
-    showToast('Карточки категории обновлены');
-    render(true);
-    return;
-  }
-  if (action === 'tod-start-table') {
-    stopTodActionTimer();
-    tod.promptKind = '';
-    tod.promptId = '';
-    tod.promptText = '';
-    tod.chosenIdx = 0;
-    tod.turnCount = 1;
-    tod.lap = 1;
-    view = 'tod-play';
-    winterCanvas.triggerRoomAnim('fireBoost', 0.8);
-    render(true);
-    return;
-  }
-  if (action === 'tod-back-setup') {
-    stopWheelSpin();
-    stopTodActionTimer();
-    tod.promptKind = '';
-    view = 'tod-setup';
-    render(true);
-    return;
-  }
-  if (action === 'tod-spin') {
-    startWheelSpin();
-    return;
-  }
-  if (action === 'tod-pick') {
-    if (tod.spinning) return;
-    const kind = button.dataset.kind === 'dare' ? 'dare' : 'truth';
-    drawTodPrompt(kind);
-    render(true);
-    return;
-  }
-  if (action === 'tod-swap') {
-    if (!['truth', 'dare'].includes(tod.promptKind)) return;
-    drawTodPrompt(tod.promptKind, tod.promptId);
-    render(true);
-    return;
-  }
-  if (action === 'tod-fant') {
-    drawTodPrompt('fant', tod.promptId);
-    render(true);
-    return;
-  }
-  if (action === 'tod-complete' || action === 'tod-next-player') {
-    stopTodActionTimer();
-    const seats = buildTodPlayers(tod.players);
-    tod.turnCount += 1;
-    tod.chosenIdx = (tod.chosenIdx + 1) % seats.length;
-    tod.lap = Math.floor((tod.turnCount - 1) / seats.length) + 1;
-    tod.promptKind = '';
-    tod.promptId = '';
-    tod.promptText = '';
-    if (action === 'tod-complete') {
-      winterCanvas.triggerRoomAnim('celebrate', 1);
-      winterCanvas.burstAt(0.5, 0.42, 'win', 22);
-      playSound('win');
-      triggerHaptic('correct');
-    } else {
-      winterCanvas.triggerRoomAnim('playerJump', 0.8);
-    }
-    render(true);
-    return;
-  }
-  if (action === 'tod-open-players') {
-    root.querySelector('#tod-players-dialog')?.showModal();
-    return;
-  }
-  if (action === 'tod-import-alias') {
-    const names = extractAliasRosterNames(draft);
-    if (names.length < 2) return;
-    tod.players = names.map(name => ({ name }));
-    tod.chosenIdx = 0;
-    saveTodPlayers();
-    render(true);
-    root.querySelector('#tod-players-dialog')?.showModal();
-    showToast('Имена перенесены из Alias');
-    return;
-  }
-  if (action === 'tod-open-custom') {
-    root.querySelector('#tod-custom-dialog')?.showModal();
-    return;
-  }
-  if (action === 'tod-custom-kind') {
-    tod.customDraftKind = button.dataset.kind === 'dare' ? 'dare' : 'truth';
-    render(true);
-    root.querySelector('#tod-custom-dialog')?.showModal();
-    return;
-  }
-  if (action === 'tod-add-custom') {
-    const input = root.querySelector('#tod-custom-input');
-    const added = todDeck.addCustomCard({
-      heat: tod.heat,
-      kind: tod.customDraftKind,
-      text: input?.value || ''
-    });
-    if (!added) {
-      showToast('Напишите хотя бы 4 символа');
-      input?.focus();
-      return;
-    }
-    render(true);
-    const dlg = root.querySelector('#tod-custom-dialog');
+    const dlg = root.querySelector('#unify-settings-dialog');
+    const plusBox = dlg?.querySelector('.unify-plus-box');
+    if (plusBox && plusWasOpen) plusBox.open = true;
     dlg?.showModal();
-    dlg?.querySelector('#tod-custom-input')?.focus();
-    showToast('Своя карточка добавлена');
     return;
   }
-  if (action === 'tod-del-custom') {
-    todDeck.removeCustomCard(button.dataset.id);
-    render(true);
-    root.querySelector('#tod-custom-dialog')?.showModal();
-    return;
-  }
-  if (action === 'tod-add-player') {
-    if (tod.players.length >= 10) return;
-    tod.players.push({ name: '' });
-    saveTodPlayers();
-    render(true);
-    const dlg = root.querySelector('#tod-players-dialog');
-    dlg?.showModal();
-    const lastInput = dlg?.querySelector(`input[data-tod-player-idx="${tod.players.length - 1}"]`);
-    lastInput?.focus();
-    return;
-  }
-  if (action === 'tod-remove-player') {
-    const idx = Number(button.dataset.idx);
-    if (!Number.isInteger(idx) || idx < 0 || idx >= tod.players.length) return;
-    tod.players.splice(idx, 1);
-    const count = buildTodPlayers(tod.players).length;
-    tod.chosenIdx = tod.chosenIdx % count;
-    saveTodPlayers();
-    render(true);
-    root.querySelector('#tod-players-dialog')?.showModal();
-    return;
-  }
-  if (action === 'never-set-vibe') {
-    const vibe = button.dataset.vibe;
-    if (!['company', 'life', 'spicy', 'all'].includes(vibe)) return;
-    never.vibe = vibe;
-    winterCanvas.triggerRoomAnim('fireBoost', vibe === 'spicy' ? 1 : 0.6);
-    render(true);
-    return;
-  }
-  if (action === 'never-reset-deck') {
-    neverDeck.reset(never.vibe);
-    showToast('Карточки темы обновлены');
-    render(true);
-    return;
-  }
-  if (action === 'never-open-custom') {
-    root.querySelector('#never-custom-dialog')?.showModal();
-    return;
-  }
-  if (action === 'never-add-custom') {
-    const input = root.querySelector('#never-custom-input');
-    const added = neverDeck.addCustomCard({
-      vibe: never.vibe,
-      text: input?.value || ''
-    });
-    if (!added) {
-      showToast('Напишите хотя бы 4 символа');
-      input?.focus();
-      return;
+  if (action === 'confirm-reset-app-data') {
+    resetDataConfirm = false;
+    if (!sandboxMode) {
+      await clearAllDatabaseData();
+      try {
+        for (const key of Object.keys(window.localStorage)) {
+          if (key.startsWith('alias-') || key.startsWith('unify-')) {
+            window.localStorage.removeItem(key);
+          }
+        }
+      } catch {
+        // Optional storage
+      }
     }
+    appSettings.reset();
+    partyController.resetAll();
+    wordPool.replaceSeen(new Set());
+    matchHistory = [];
+    sandboxMatches = sandboxMode ? [] : null;
+    draft = createInitialDraft();
+    store.resetAllState();
+    startingConfirmed = false;
+    pendingHistory = null;
+    pendingWordReset = null;
+    wordsFilter = 'mixed';
+    view = 'unify';
+    winterCanvas.setWorldPos(targetWorldForView('unify'), 0);
+    syncSystemRuntime();
+    root.querySelector('#unify-settings-dialog')?.close();
     render(true);
-    const dlg = root.querySelector('#never-custom-dialog');
+    showToast('Все локальные данные удалены');
+    return;
+  }
+  if (action === 'toggle-app-setting') {
+    const plusWasOpen = Boolean(root.querySelector('#unify-settings-dialog .unify-plus-box')?.open);
+    const key = button.dataset.setting;
+    const next = appSettings.toggle(key);
+    if (key === 'hideAdult') {
+      sanitizeAliasDraftFamily(draft);
+      partyController.enforceFamilyFilter();
+      showToast(next.hideAdult ? 'Семейный режим: темы 18+ скрыты' : 'Темы 18+ снова доступны');
+    } else if (key === 'ambientEnabled') {
+      setAmbientEnabled(next.ambientEnabled);
+      if (next.ambientEnabled && !isSoundEnabled()) showToast('Включите звук, чтобы слышать фоновый уют');
+    } else if (key === 'hapticsEnabled' && next.hapticsEnabled) {
+      triggerHaptic('tap');
+    }
+    syncSystemRuntime();
+    render(true);
+    const dlg = root.querySelector('#unify-settings-dialog');
+    const plusBox = dlg?.querySelector('.unify-plus-box');
+    if (plusBox && plusWasOpen) plusBox.open = true;
     dlg?.showModal();
-    dlg?.querySelector('#never-custom-input')?.focus();
-    showToast('Своя карточка добавлена');
     return;
   }
-  if (action === 'never-del-custom') {
-    neverDeck.removeCustomCard(button.dataset.id);
-    render(true);
-    root.querySelector('#never-custom-dialog')?.showModal();
-    return;
-  }
-  if (action === 'never-start') {
-    never.turnCount = 0;
-    never.cardId = '';
-    never.text = '';
-    drawNeverCard();
-    view = 'never-play';
-    winterCanvas.triggerRoomAnim('fireBoost', 0.8);
-    render(true);
-    return;
-  }
-  if (action === 'never-back-setup') {
-    view = 'never-setup';
-    render(true);
-    return;
-  }
-  if (action === 'never-next') {
-    drawNeverCard(never.cardId);
-    render(true);
-    return;
-  }
-  if (action === 'never-hands-inc' || action === 'never-hands-dec') {
-    const maxHands = Math.max(10, buildTodPlayers(tod.players).length);
-    const delta = action === 'never-hands-inc' ? 1 : -1;
-    never.handsCount = Math.min(maxHands, Math.max(0, (never.handsCount || 0) + delta));
-    const valNode = root.querySelector('#never-hands-val');
-    if (valNode) valNode.textContent = String(never.handsCount);
-    syncTodScene();
-    if (delta > 0) winterCanvas.triggerRoomAnim('playerJump', 0.8);
-    return;
-  }
-  if (action === 'never-pick-victim') {
-    const seats = buildTodPlayers(tod.players);
-    if (!seats.length) return;
-    const candidates = seats.filter(s => s.label !== never.victim);
-    const pool = candidates.length ? candidates : seats;
-    const picked = pool[Math.floor(Math.random() * pool.length)];
-    never.victim = picked.label;
-    winterCanvas.triggerRoomAnim('playerJump', 1);
-    playSound('win');
-    render(true);
+  if (await partyController.handleAction({ action, button, root, draft })) {
     return;
   }
   if (action === 'open-unify-info') {
@@ -1243,7 +923,7 @@ async function handleAction(action, button) {
     startingConfirmed = true;
     return handleAction('start-game', button);
   }
-  if (handleSetupAction({ action, button, draft, root, wordPool, render, persistUi: store.persistUi, unifyPlayers: extractUnifyNames(tod.players) })) {
+  if (handleSetupAction({ action, button, draft, root, wordPool, render, persistUi: store.persistUi, unifyPlayers: partyController.getRenderState().unifyPlayers })) {
     if (action === 'alias-import-tod') showToast('Имена перенесены из Unify');
     return;
   }
@@ -1405,13 +1085,17 @@ async function handleAction(action, button) {
 const RAPID_QUEUED_ACTIONS = new Set(['toggle-round-word', 'set-round-last-word']);
 
 root.addEventListener('click', event => {
-  if (event.target.tagName === 'DIALOG' && ['tod-players-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog'].includes(event.target.id)) {
-    closeOverlay();
+  if (event.target.tagName === 'DIALOG' && ['tod-players-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog'].includes(event.target.id)) {
+    if (event.target.id === 'install-dialog') {
+      event.target.close();
+    } else {
+      closeOverlay();
+    }
     return;
   }
   const button = event.target.closest('[data-action]');
   if (!button) {
-    if (!event.target.closest('button, a, input, select, dialog, summary, details, .sd-panel, .wood-sign, .unify-hub-panel, .tod-setup-panel, .tod-prompt-card, .unify-hero, .unify-mini-btn')) {
+    if (!event.target.closest('button, a, input, select, dialog, summary, details, .sd-panel, .wood-sign, .unify-hub-panel, .tod-setup-panel, .tod-prompt-card, .tod-choice-spotlight, .unify-hero, .unify-mini-btn')) {
       const hit = winterCanvas.interactAt(event.clientX, event.clientY, showToast);
       const curGame = store.getGame();
       if (hit) {
@@ -1474,20 +1158,17 @@ root.addEventListener('keydown', event => {
   } else if (event.key === 'Enter' && event.target.id === 'never-custom-input') {
     event.preventDefault();
     root.querySelector('[data-action="never-add-custom"]')?.click();
+  } else if (event.key === 'Enter' && event.target.id === 'tod-import-input') {
+    event.preventDefault();
+    root.querySelector('[data-action="tod-import-custom"]')?.click();
+  } else if (event.key === 'Enter' && event.target.id === 'never-import-input') {
+    event.preventDefault();
+    root.querySelector('[data-action="never-import-custom"]')?.click();
   }
 });
 
 root.addEventListener('input', event => {
-  const todIdx = event.target.dataset?.todPlayerIdx;
-  if (todIdx !== undefined) {
-    const idx = Number(todIdx);
-    if (Number.isInteger(idx) && tod.players[idx]) {
-      tod.players[idx].name = String(event.target.value || '').slice(0, 18);
-      saveTodPlayers();
-      syncTodScene();
-    }
-    return;
-  }
+  if (partyController.handleInput(event.target)) return;
   handleSetupInput({ input: event.target, draft, view, root, wordPool, persistUi: store.persistUi });
 });
 
@@ -1512,27 +1193,7 @@ root.addEventListener('change', event => {
 });
 
 setInterval(() => {
-  if (view === 'tod-play' && tod.timerEnabled && ['dare', 'fant'].includes(tod.promptKind) && tod.timerRunning && tod.timerEndsAt) {
-    if (document.hidden) return;
-    const left = Math.max(0, Math.ceil((tod.timerEndsAt - Date.now()) / 1000));
-    if (left !== tod.timerLeftSec) {
-      tod.timerLeftSec = left;
-      const chip = root.querySelector('#tod-timer-chip');
-      if (chip) {
-        chip.textContent = left > 0 ? `⏱ ${left}с` : 'Время!';
-        chip.classList.toggle('is-done', left <= 0);
-      }
-      if (left <= 3 && left > 0) {
-        playSound('urgent');
-      } else if (left <= 0) {
-        stopTodActionTimer();
-        chip?.classList.remove('is-running');
-        playSound('time');
-        triggerHaptic('time');
-      }
-    }
-    return;
-  }
+  if (partyController.tickTimer(root)) return;
   const game = store.getGame();
   if (view === 'game' && game?.phase === 'countdown') {
     if (document.hidden) return;
@@ -1586,6 +1247,8 @@ function requestBackgroundPause() {
 }
 
 document.addEventListener('visibilitychange', () => {
+  wakeLock.handleVisibilityChange();
+  syncAudioVisibility();
   if (document.hidden) {
     requestBackgroundPause();
   } else if (store.isReady()) {
@@ -1701,12 +1364,28 @@ async function init() {
       if (dest.x !== src.x || dest.y !== src.y) {
         transitionWorldTo(targetView);
       } else {
-        stopWheelSpin();
+        partyController.stopWheelSpin();
         view = targetView;
         render(true);
       }
     }, closeOverlay, () => showToast('Вы на главном экране'), draft.setupStep, {
       isGestureBlocked: () => view === 'game' && ['countdown', 'playing', 'lastWord', 'suddenWord'].includes(store.getGame()?.phase)
+    });
+
+    bindNativeBackButton({
+      getView: () => view,
+      isModalOpen: () => Boolean(root.querySelector('dialog[open]')),
+      closeModal: () => closeOverlay(),
+      handleBack: curView => {
+        if (worldTransitioning) return;
+        if (curView === 'tod-play') { handleAction('tod-back-setup', {}); return; }
+        if (curView === 'never-play') { handleAction('never-back-setup', {}); return; }
+        if (['tod-setup', 'never-setup', 'home'].includes(curView)) {
+          transitionWorldTo('unify', { durationMs: 1350 });
+          return;
+        }
+        handleAction('back', {});
+      }
     });
 
     if (window.__ALIAS_DEV_BRIDGE_ENABLED__) {
@@ -1721,22 +1400,12 @@ async function init() {
         },
         applySandboxScenario(scenario) {
           if (!scenario) return;
-          stopWheelSpin();
-          stopTodActionTimer();
           worldTransitioning = false;
           root.classList.remove('is-world-transitioning');
           store.setSandbox(true);
           store.setStale(false);
           view = scenario.view;
-          if (scenario.heat) tod.heat = scenario.heat;
-          if (scenario.turnMode) tod.turnMode = scenario.turnMode;
-          if (Array.isArray(scenario.todPlayers)) tod.players = scenario.todPlayers.map(p => ({ name: String(p?.name || '').slice(0, 18) }));
-          tod.chosenIdx = 0;
-          tod.promptKind = '';
-          tod.promptId = '';
-          tod.promptText = '';
-          if (scenario.neverVibe) never.vibe = scenario.neverVibe;
-          if (view === 'never-play' && !never.cardId) drawNeverCard();
+          partyController.applySandbox(scenario);
           if (scenario.draft) draft = { ...draft, ...scenario.draft };
           sandboxMatches = Array.isArray(scenario.matchHistory) ? structuredClone(scenario.matchHistory) : null;
           store.setGame(scenario.game || null);

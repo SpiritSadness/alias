@@ -7,12 +7,29 @@ import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=46';
 import {
   createTodDeck, buildTodPlayers, totalTodDeckSize,
   extractAliasRosterNames, extractUnifyNames
-} from '../src/services/tod-deck.js?v=46';
+} from '../src/services/tod-deck.js?v=47';
 import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=46';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=46';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=47';
 import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=46';
 import { createInitialDraft } from '../src/engine/game-state.js?v=46';
-import { handleSetupAction } from '../src/controllers/setup-actions.js?v=46';
+import { handleSetupAction } from '../src/controllers/setup-actions.js?v=47';
+import { createAppSettings } from '../src/services/app-settings.js?v=47';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=47';
+import { createWakeLockManager } from '../src/services/wake-lock.js?v=47';
+import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=47';
+import { createPartyGamesController } from '../src/controllers/party-games-controller.js?v=47';
+import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=49';
+import { createWordPool } from '../src/services/word-pool.js?v=45';
+import { WORDS } from '../words.js?v=41';
+import { renderSetupView } from '../src/ui/setup-view.js?v=47';
+import { renderWordsView } from '../src/ui/words-view.js?v=47';
+import {
+  renderUnifyHubView,
+  renderTodSetupView,
+  renderTodPlayView,
+  renderNeverSetupView,
+  renderNeverPlayView
+} from '../src/ui/unify-view.js?v=47';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -221,4 +238,272 @@ test('createUnifySceneEngine handles 2D Lakeside world transition and Never Have
   assert.equal(hitWater, 'water');
   assert.ok(events.some(([t, v]) => t === 'particles' && v === 'frost'));
   assert.ok(events.some(([t, v]) => t === 'bubble' && v === 'note'));
+});
+
+test('ToD & Never views expose clear rules summaries and inherit mood colors for sound buttons cleanly', async () => {
+  const todState = {
+    heat: 'chill',
+    turnMode: 'wheel',
+    wheelAngle: 0,
+    spinning: false,
+    chosenIdx: 0,
+    promptKind: '',
+    promptText: '',
+    timerEnabled: false,
+    players: []
+  };
+  const neverState = { vibe: 'spicy', text: 'не спал на паре', handsCount: 1, victim: '' };
+
+  for (const html of [renderTodSetupView({ tod: todState }), renderTodPlayView({ tod: todState })]) {
+    assert.match(html, /data-action="open-tod-info"/);
+    assert.match(html, /id="tod-info-dialog"/);
+    assert.match(html, /Правила «Правда или действие»/);
+    assert.match(html, /Штрафной фант/);
+    assert.match(html, /class="unify-mini-btn is-icon-only unify-sound-btn"/);
+  }
+
+  for (const html of [renderNeverSetupView({ never: neverState }), renderNeverPlayView({ never: neverState })]) {
+    assert.match(html, /data-action="open-never-info"/);
+    assert.match(html, /id="never-info-dialog"/);
+    assert.match(html, /Правила «Я никогда не…»/);
+    assert.match(html, /никогда этого не делали/);
+    assert.match(html, /class="unify-mini-btn is-icon-only unify-sound-btn"/);
+  }
+
+  const css = await fs.readFile(path.join(ROOT_DIR, 'styles.css'), 'utf8');
+  assert.doesNotMatch(css, /\.unify-sound-btn\s*\{[^}]*!important/);
+  assert.doesNotMatch(css, /#unify-install-panel\s+p\s*\{/);
+  assert.match(css, /dialog\.install-dialog\s+p\s*\{[^}]*color:\s*var\(--ink\)/);
+});
+
+test('AppSettings, Entitlements, WakeLock, and Family Mode filter work cleanly across all games', async () => {
+  const storage = createMemoryStorage();
+  const settings = createAppSettings({ storage });
+  assert.deepEqual(settings.get(), {
+    keepAwake: true,
+    hapticsEnabled: true,
+    ambientEnabled: false,
+    hideAdult: false
+  });
+  settings.toggle('hideAdult');
+  settings.set('ambientEnabled', true);
+
+  const reloaded = createAppSettings({ storage });
+  assert.equal(reloaded.get().hideAdult, true);
+  assert.equal(reloaded.get().ambientEnabled, true);
+
+  const entitlements = createEntitlementService({ storage });
+  assert.equal(entitlements.getPlan(), UNIFY_PLANS.FREE);
+  assert.equal(entitlements.hasFeature('core-games'), true);
+  assert.equal(entitlements.hasFeature('custom-deck-share'), true);
+  assert.equal(entitlements.hasFeature('online-rooms'), false);
+  assert.ok(entitlements.getCatalog().length >= 4);
+
+  let released = 0;
+  let requests = 0;
+  const doc = { hidden: false };
+  const wl = createWakeLockManager({
+    doc,
+    nav: {
+      wakeLock: {
+        async request() {
+          requests += 1;
+          return { async release() { released += 1; } };
+        }
+      }
+    }
+  });
+  wl.setActive(true);
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(requests, 1);
+  assert.equal(wl.isLocked(), true);
+  wl.setEnabled(false);
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(released, 1);
+  assert.equal(wl.isLocked(), false);
+
+  // Family 18+ filter verification across Never, ToD, Alias & UI views
+  assert.equal(totalNeverDeckSize({ hideAdult: true }), NEVER_PROMPTS.company.length + NEVER_PROMPTS.life.length);
+  assert.ok(totalTodDeckSize({ hideAdult: true }) < totalTodDeckSize({ hideAdult: false }));
+
+  const deck = createNeverDeck({ storage, random: () => 0.99 });
+  for (let i = 0; i < 12; i++) {
+    const draw = deck.draw({ vibe: 'all', hideAdult: true });
+    assert.notEqual(draw.card.vibe, 'spicy');
+  }
+
+  let hideAdultFlag = false;
+  const controller = createPartyGamesController({
+    storage,
+    getHideAdult: () => hideAdultFlag
+  });
+  controller.tod.heat = 'hot';
+  controller.never.vibe = 'spicy';
+  hideAdultFlag = true;
+  controller.enforceFamilyFilter();
+  assert.equal(controller.tod.heat, 'party');
+  assert.equal(controller.never.vibe, 'company');
+
+  const wordPool = createWordPool(WORDS);
+  const setupHtml = renderSetupView({ draft: createInitialDraft(), wordPool, hideAdult: true });
+  assert.doesNotMatch(setupHtml, /value="adult"/);
+  const wordsHtml = renderWordsView({ wordPool, hideAdult: true });
+  assert.doesNotMatch(wordsHtml, /Набор 18\+/);
+  assert.match(wordsHtml, /Без 18\+/);
+
+  const hubHtml = renderUnifyHubView({
+    settings: reloaded.get(),
+    plusCatalog: entitlements.getCatalog()
+  });
+  assert.match(hubHtml, /id="unify-settings-dialog"/);
+  assert.match(hubHtml, /open-unify-settings/);
+  assert.match(hubHtml, /Семейный режим \(Без 18\+\)/);
+  assert.match(renderTodSetupView({ tod: controller.tod, hideAdult: true }), /^((?!data-heat="hot").)*$/s);
+  assert.match(renderNeverSetupView({ never: controller.never, hideAdult: true }), /^((?!data-vibe="spicy").)*$/s);
+});
+
+test('Custom deck share codes encode/decode Cyrillic cards safely and deduplicate on import', () => {
+  const storage = createMemoryStorage();
+  const todDeck = createTodDeck({ storage });
+  todDeck.addCustomCard({ heat: 'party', kind: 'truth', text: 'Какой самый неловкий подарок ты получал?' });
+  const code = encodeCustomDeck({ game: 'tod', cards: todDeck.getCustomCards() });
+  assert.ok(code.startsWith('UNIFY1:'));
+
+  const wrongGame = decodeCustomDeck(code, { expectedGame: 'never' });
+  assert.equal(wrongGame.ok, false);
+  assert.match(wrongGame.error, /Правды или действия/);
+
+  const parsed = decodeCustomDeck(code, { expectedGame: 'tod' });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.cards[0].text, 'Какой самый неловкий подарок ты получал?');
+
+  const otherDeck = createTodDeck({ storage: createMemoryStorage() });
+  assert.deepEqual(otherDeck.importCustomCards(parsed.cards), { addedCount: 1, skippedCount: 0 });
+  assert.deepEqual(otherDeck.importCustomCards(parsed.cards), { addedCount: 0, skippedCount: 1 });
+
+  const bad = decodeCustomDeck('NOTACODE');
+  assert.equal(bad.ok, false);
+});
+
+test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Dare right after roulette', async () => {
+  const hubHtml = renderUnifyHubView({
+    todPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
+  });
+  assert.match(hubHtml, /О проекте Unify/);
+  assert.match(hubHtml, /Игровой хаб для живой компании/);
+  assert.match(hubHtml, /class="unify-company-bar"[^>]*data-action="tod-open-players"/);
+  assert.match(hubHtml, /Компания \(2\)/);
+  assert.match(hubHtml, /Саша, Катя/);
+  assert.match(hubHtml, /id="tod-players-dialog"/);
+  assert.match(hubHtml, /Компания на вечер/);
+
+  const preSpinHtml = renderTodPlayView({
+    tod: {
+      heat: 'party',
+      turnMode: 'wheel',
+      wheelAngle: 0,
+      spinning: false,
+      revealing: false,
+      wheelLanded: false,
+      chosenIdx: 0,
+      promptKind: '',
+      promptText: '',
+      timerEnabled: false,
+      players: [{ name: 'Саша' }, { name: 'Катя' }]
+    }
+  });
+  assert.match(preSpinHtml, /data-action="tod-spin"/);
+  assert.doesNotMatch(preSpinHtml, /class="tod-choice-spotlight/);
+  assert.doesNotMatch(preSpinHtml, /data-action="tod-pick"/);
+
+  const postSpinHtml = renderTodPlayView({
+    tod: {
+      heat: 'party',
+      turnMode: 'wheel',
+      wheelAngle: 720,
+      spinning: false,
+      revealing: false,
+      wheelLanded: true,
+      chosenIdx: 1,
+      promptKind: '',
+      promptText: '',
+      timerEnabled: false,
+      players: [{ name: 'Саша' }, { name: 'Катя' }]
+    }
+  });
+  assert.match(postSpinHtml, /class="tod-choice-spotlight is-wheel-reveal"/);
+  assert.match(postSpinHtml, /СЛОВО РУЛЕТКИ/);
+  assert.match(postSpinHtml, /Катя/);
+  assert.match(postSpinHtml, /Выбирай: Правда или Действие\?/);
+  assert.match(postSpinHtml, /data-action="tod-pick" data-kind="truth"/);
+  assert.match(postSpinHtml, /data-action="tod-pick" data-kind="dare"/);
+  assert.match(postSpinHtml, /data-action="tod-respin"/);
+
+  const storage = createMemoryStorage();
+  const controller = createPartyGamesController({ storage });
+  await controller.handleAction({ action: 'tod-skip-spin', button: { dataset: {} }, root: null, draft: createInitialDraft() });
+  assert.equal(controller.tod.wheelLanded, true);
+  await controller.handleAction({ action: 'tod-complete', button: { dataset: {} }, root: null, draft: createInitialDraft() });
+  assert.equal(controller.tod.wheelLanded, false);
+});
+
+test('Store release readiness: privacy policy link, reset data confirm, native Android back bridge, and clean dist/', async () => {
+  const hubHtml = renderUnifyHubView({ resetDataConfirm: false });
+  assert.match(hubHtml, /href="\.\/privacy\.html"/);
+  assert.match(hubHtml, /data-action="ask-reset-app-data"/);
+  assert.doesNotMatch(hubHtml, /confirm-reset-app-data/);
+
+  const confirmHtml = renderUnifyHubView({ resetDataConfirm: true });
+  assert.match(confirmHtml, /data-action="confirm-reset-app-data"/);
+  assert.match(confirmHtml, /data-action="cancel-reset-app-data"/);
+
+  const privacyHtml = await fs.readFile(path.join(ROOT_DIR, 'privacy.html'), 'utf8');
+  assert.match(privacyHtml, /Политика конфиденциальности Unify/);
+  assert.match(privacyHtml, /Privacy Policy Summary/);
+
+  // Capacitor native back button bridge behavior
+  let backListener = null;
+  let minimized = 0;
+  let closed = 0;
+  const routed = [];
+  let modalOpen = true;
+  let curView = 'tod-play';
+  const mockWin = {
+    Capacitor: {
+      isNativePlatform: () => true,
+      Plugins: {
+        App: {
+          addListener(ev, fn) {
+            if (ev === 'backButton') backListener = fn;
+            return Promise.resolve({ remove() {} });
+          },
+          minimizeApp() { minimized += 1; }
+        }
+      }
+    }
+  };
+  assert.equal(isCapacitorNative(mockWin), true);
+  bindNativeBackButton({
+    win: mockWin,
+    getView: () => curView,
+    isModalOpen: () => modalOpen,
+    closeModal: () => { modalOpen = false; closed += 1; return true; },
+    handleBack: v => routed.push(v)
+  });
+  backListener({});
+  assert.equal(closed, 1);
+  backListener({});
+  assert.deepEqual(routed, ['tod-play']);
+  curView = 'unify';
+  backListener({});
+  assert.equal(minimized, 1);
+
+  // Verify clean dist/ excludes dev, tests, node_modules, and includes privacy & sw.js
+  await fs.access(path.join(ROOT_DIR, 'dist/index.html'));
+  await fs.access(path.join(ROOT_DIR, 'dist/privacy.html'));
+  await fs.access(path.join(ROOT_DIR, 'dist/sw.js'));
+  await assert.rejects(fs.access(path.join(ROOT_DIR, 'dist/tests')));
+  await assert.rejects(fs.access(path.join(ROOT_DIR, 'dist/.dev')));
+  await assert.rejects(fs.access(path.join(ROOT_DIR, 'dist/node_modules')));
+  await assert.rejects(fs.access(path.join(ROOT_DIR, 'dist/word-bank.json')));
 });

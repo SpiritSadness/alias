@@ -393,3 +393,17 @@ export async function clearMatchHistory() {
   });
   return [];
 }
+
+/** Wipe all persisted Alias/Unify records inside IndexedDB cleanly. */
+export async function clearAllDatabaseData() {
+  const db = await openDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(['seen', 'meta'], 'readwrite');
+    tx.objectStore('seen').clear();
+    tx.objectStore('meta').clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Не удалось очистить память игры'));
+  });
+  broadcastRevision(null, 'removed', 0);
+}

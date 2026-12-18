@@ -8,7 +8,19 @@ export function prefersReducedMotion() {
 
 export function triggerHaptic(kind = 'tap') {
   try {
-    if (localStorage.getItem('alias-sound') === 'off') return;
+    const rawSettings = localStorage.getItem('unify-app-settings-v1');
+    if (rawSettings) {
+      const parsed = JSON.parse(rawSettings);
+      if (parsed && parsed.hapticsEnabled === false) return;
+    } else if (localStorage.getItem('alias-sound') === 'off') {
+      return;
+    }
+    const capHaptics = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.Haptics : null;
+    if (capHaptics?.impact) {
+      const style = ['correct', 'win', 'time'].includes(kind) ? 'MEDIUM' : 'LIGHT';
+      capHaptics.impact({ style }).catch(() => {});
+      return;
+    }
     if (typeof navigator.vibrate !== 'function') return;
     const patterns = {
       tap: 10,

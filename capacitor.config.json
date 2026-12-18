@@ -1,0 +1,10 @@
+{
+  "appId": "app.unify.party",
+  "appName": "Unify",
+  "webDir": "dist",
+  "backgroundColor": "#182447",
+  "android": {
+    "backgroundColor": "#182447",
+    "allowMixedContent": false
+  }
+}

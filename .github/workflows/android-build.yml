@@ -1,0 +1,88 @@
+name: Android APK & Store Bundle
+
+on:
+  push:
+    branches:
+      - main
+      - alias-2.0
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Build Unify Android APK & AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full test suite
+        run: npm test
+
+      - name: Build web dist and sync Capacitor Android
+        run: npm run cap:sync
+
+      - name: Build installable Debug APK
+        working-directory: android
+        run: bash ./gradlew assembleDebug
+
+      - name: Build Release App Bundle (AAB)
+        working-directory: android
+        run: bash ./gradlew bundleRelease
+
+      - name: Sign Release Bundle if keystore secret provided
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/unify-release.jks
+            jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore /tmp/unify-release.jks \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              -keypass "${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" \
+              android/app/build/outputs/bundle/release/app-release.aab \
+              "$ANDROID_KEY_ALIAS"
+            rm -f /tmp/unify-release.jks
+          else
+            echo "Keystore secret not set; keeping unsigned AAB for store signing."
+          fi
+
+      - name: Upload Unify Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unify-android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Upload Unify Store AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unify-android-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30

@@ -3,7 +3,72 @@ let soundEnabled = true;
 try { soundEnabled = localStorage.getItem('alias-sound') !== 'off'; } catch { /* Defaults are usable without storage. */ }
 let audioContext;
 let masterGain;
+let ambientEnabled = false;
+let ambientNodes = null;
 const ACTIVE_MASTER_GAIN = 2.4;
+
+function stopAmbientNodes() {
+  if (!ambientNodes) return;
+  try { ambientNodes.src?.stop?.(); } catch { /* ignore */ }
+  try { ambientNodes.lfo?.stop?.(); } catch { /* ignore */ }
+  try { ambientNodes.src?.disconnect?.(); } catch { /* ignore */ }
+  try { ambientNodes.filter?.disconnect?.(); } catch { /* ignore */ }
+  try { ambientNodes.lfo?.disconnect?.(); } catch { /* ignore */ }
+  try { ambientNodes.lfoGain?.disconnect?.(); } catch { /* ignore */ }
+  try { ambientNodes.outGain?.disconnect?.(); } catch { /* ignore */ }
+  ambientNodes = null;
+}
+
+function syncAmbientNodes() {
+  const shouldPlay = Boolean(ambientEnabled && soundEnabled && typeof document !== 'undefined' && !document.hidden);
+  if (!shouldPlay || !audioContext || !masterGain || audioContext.state !== 'running') {
+    if (!ambientEnabled || !soundEnabled || document?.hidden) stopAmbientNodes();
+    return;
+  }
+  if (ambientNodes) return;
+  if (typeof audioContext.createBuffer !== 'function' || typeof audioContext.createBufferSource !== 'function' || typeof audioContext.createBiquadFilter !== 'function') return;
+  try {
+    const rate = audioContext.sampleRate || 22050;
+    const len = rate * 2;
+    const buf = audioContext.createBuffer(1, len, rate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.025 * white) / 1.025;
+      data[i] = last * 2.2;
+    }
+    const src = audioContext.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const filter = audioContext.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(240, audioContext.currentTime);
+
+    const outGain = audioContext.createGain();
+    outGain.gain.setValueAtTime(0.032, audioContext.currentTime);
+
+    const lfo = audioContext.createOscillator();
+    const lfoGain = audioContext.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(0.22, audioContext.currentTime);
+    lfoGain.gain.setValueAtTime(0.012, audioContext.currentTime);
+    lfo.connect(lfoGain).connect(outGain.gain);
+
+    src.connect(filter).connect(outGain).connect(masterGain);
+    src.start();
+    lfo.start();
+    ambientNodes = { src, filter, outGain, lfo, lfoGain };
+  } catch {
+    stopAmbientNodes();
+  }
+}
+
+export function setAmbientEnabled(enabled) {
+  ambientEnabled = Boolean(enabled);
+  syncAmbientNodes();
+}
 
 const icon = enabled => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/>${enabled ? '<path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>' : '<path d="m16 9 5 6m0-6-5 6"/>'}</svg>`;
 const themeIcon = isDark => isDark
@@ -41,7 +106,8 @@ export function unlockAudio() {
         masterGain.connect(audioContext.destination);
       }
     }
-    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    if (audioContext.state === 'suspended') audioContext.resume().then(syncAmbientNodes).catch(() => {});
+    else syncAmbientNodes();
   } catch { /* Audio is optional. */ }
 }
 
@@ -137,8 +203,12 @@ export function playSound(kind = 'tap') {
       oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
     }
   };
-  if (context.state === 'suspended') context.resume().then(play).catch(() => {});
-  else play();
+  if (context.state === 'suspended') context.resume().then(() => { syncAmbientNodes(); play(); }).catch(() => {});
+  else { syncAmbientNodes(); play(); }
+}
+
+export function syncAudioVisibility() {
+  syncAmbientNodes();
 }
 
 export function togglePreference(action) {
@@ -155,6 +225,7 @@ export function togglePreference(action) {
       masterGain.gain.setValueAtTime(soundEnabled ? ACTIVE_MASTER_GAIN : 0, audioContext.currentTime);
     }
     try { localStorage.setItem('alias-sound', soundEnabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
+    syncAmbientNodes();
   }
   for (const holder of document.querySelectorAll('.preference-buttons')) {
     holder.innerHTML = renderPreferences();

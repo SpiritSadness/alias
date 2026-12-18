@@ -77,8 +77,9 @@ export function buildTodPlayers(customPlayers = []) {
 }
 
 /** Total curated cards across all heats + fants. */
-export function totalTodDeckSize() {
-  return ['chill', 'party', 'hot'].reduce(
+export function totalTodDeckSize({ hideAdult = false } = {}) {
+  const heats = hideAdult ? ['chill', 'party'] : ['chill', 'party', 'hot'];
+  return heats.reduce(
     (sum, h) => sum + TOD_PROMPTS[h].truth.length + TOD_PROMPTS[h].dare.length,
     TOD_PROMPTS.fants.length
   );
@@ -167,7 +168,7 @@ export function createTodDeck({ storage = null, random = Math.random } = {}) {
     },
 
     /** Count fresh & total cards per heat tier (including custom user cards). */
-    getStats() {
+    getStats({ hideAdult = false } = {}) {
       const stats = {};
       for (const heat of ['chill', 'party', 'hot']) {
         const truth = bucketFor(heat, 'truth');
@@ -181,7 +182,9 @@ export function createTodDeck({ storage = null, random = Math.random } = {}) {
         fresh: TOD_PROMPTS.fants.filter(c => !seen.has(c.id)).length,
         total: TOD_PROMPTS.fants.length
       };
-      stats.customTotal = customCards.length;
+      stats.customTotal = hideAdult
+        ? customCards.filter(c => c.heat !== 'hot').length
+        : customCards.length;
       return stats;
     },
 
@@ -205,6 +208,31 @@ export function createTodDeck({ storage = null, random = Math.random } = {}) {
       customCards.unshift(card);
       saveCustom();
       return card;
+    },
+
+    /** Import multiple custom cards cleanly, skipping duplicates. */
+    importCustomCards(list = []) {
+      const existing = new Set(customCards.map(c => `${c.heat}|${c.kind}|${c.text.toLocaleLowerCase('ru')}`));
+      let addedCount = 0;
+      let skippedCount = 0;
+      for (const raw of Array.isArray(list) ? list : []) {
+        const clean = String(raw?.text || '').trim().slice(0, 140);
+        if (clean.length < 4) { skippedCount += 1; continue; }
+        const safeHeat = ['chill', 'party', 'hot'].includes(raw?.heat) ? raw.heat : 'party';
+        const safeKind = raw?.kind === 'dare' ? 'dare' : 'truth';
+        const key = `${safeHeat}|${safeKind}|${clean.toLocaleLowerCase('ru')}`;
+        if (existing.has(key)) { skippedCount += 1; continue; }
+        existing.add(key);
+        customCards.unshift({
+          id: `custom-${Date.now().toString(36)}-${Math.floor(random() * 99999).toString(36)}-${addedCount}`,
+          heat: safeHeat,
+          kind: safeKind,
+          text: clean
+        });
+        addedCount += 1;
+      }
+      if (addedCount) saveCustom();
+      return { addedCount, skippedCount };
     },
 
     /** Remove a custom card by ID. */
@@ -235,6 +263,14 @@ export function createTodDeck({ storage = null, random = Math.random } = {}) {
     /** Snapshot seen IDs (useful in tests). */
     getSeenIds() {
       return [...seen];
+    },
+
+    /** Clear all seen history and custom user cards. */
+    clearAll() {
+      seen.clear();
+      customCards = [];
+      save();
+      saveCustom();
     }
   };
 }

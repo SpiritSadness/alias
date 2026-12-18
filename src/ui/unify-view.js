@@ -1,5 +1,5 @@
 import { esc } from './dom.js?v=46';
-import { buildTodPlayers } from '../services/tod-deck.js?v=46';
+import { buildTodPlayers } from '../services/tod-deck.js?v=47';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -15,7 +15,8 @@ const ICONS = {
   wheel: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 2v12M2.8 5l10.4 6M13.2 5L2.8 11" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" fill="currentColor"/></svg>',
   circle: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M13.5 2.5v3.2h-3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   swap: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5h9.5m-2.5-2.5l2.5 2.5-2.5 2.5M13.5 10.5H4m2.5 2.5L4 10.5 6.5 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  dice: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5.2" cy="5.2" r="1" fill="currentColor"/><circle cx="10.8" cy="5.2" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="5.2" cy="10.8" r="1" fill="currentColor"/><circle cx="10.8" cy="10.8" r="1" fill="currentColor"/></svg>'
+  dice: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5.2" cy="5.2" r="1" fill="currentColor"/><circle cx="10.8" cy="5.2" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="5.2" cy="10.8" r="1" fill="currentColor"/><circle cx="10.8" cy="10.8" r="1" fill="currentColor"/></svg>',
+  gear: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
 };
 
 const soundSvg = enabled => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/>${enabled ? '<path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>' : '<path d="m16 9 5 6m0-6-5 6"/>'}</svg>`;
@@ -84,6 +85,29 @@ export function buildTodWheelSvg({ players, chosenIdx = 0, spinning = false, whe
   </svg>`;
 }
 
+function companySummaryInfo(customPlayers = []) {
+  const list = Array.isArray(customPlayers) ? customPlayers : [];
+  const names = list.map(p => String(p?.name || '').trim()).filter(Boolean);
+  if (names.length) {
+    const preview = names.slice(0, 3).join(', ');
+    const tail = names.length > 3 ? ` +${names.length - 3}` : '';
+    return {
+      title: `Компания (${names.length})`,
+      subtitle: `${preview}${tail}`
+    };
+  }
+  if (list.length) {
+    return {
+      title: `Компания (${list.length})`,
+      subtitle: `Игрок 1–${list.length} · нажмите, чтобы вписать имена`
+    };
+  }
+  return {
+    title: 'Компания на вечер',
+    subtitle: 'Один список друзей для всех игр'
+  };
+}
+
 export function renderTodPlayersModal(customPlayers = [], { aliasNames = [] } = {}) {
   const palette = buildTodPlayers(customPlayers);
   const rows = customPlayers.length
@@ -92,11 +116,16 @@ export function renderTodPlayersModal(customPlayers = [], { aliasNames = [] } = 
         <input class="mq-player-input" type="text" data-tod-player-idx="${idx}" maxlength="18" value="${esc(p.name)}" placeholder="Игрок ${idx + 1}" aria-label="Имя участника ${idx + 1}">
         <button class="mq-player-del" type="button" data-action="tod-remove-player" data-idx="${idx}" aria-label="Удалить">×</button>
       </div>`).join('')
-    : '<p class="mq-company-empty">Пока имена не заданы — в игре будут «Игрок 1–3». Нажмите «+ Игрок», чтобы вписать друзей.</p>';
+    : '<p class="mq-company-empty">Пока имена не заданы — в играх будут «Игрок 1–3». Нажмите «+ Игрок», чтобы вписать друзей один раз для всего вечера.</p>';
   const canImportAlias = Array.isArray(aliasNames) && aliasNames.length >= 2;
   return `<dialog class="mq-dialog" id="tod-players-dialog" aria-labelledby="tod-players-title">
-    <h3 id="tod-players-title" style="margin:0 0 4px;font-family:var(--font-display)">Игроки${customPlayers.length ? ` (${customPlayers.length}/10)` : ''}</h3>
-    <p style="margin:0;font-size:12px;color:#dfb88d">Общий список для колеса, «По кругу» и ролей.</p>
+    <h3 id="tod-players-title" style="margin:0 0 4px;font-family:var(--font-display)">Компания на вечер${customPlayers.length ? ` (${customPlayers.length}/10)` : ''}</h3>
+    <p class="unify-company-lead">Один общий список друзей на весь Unify — не нужно вводить заново:</p>
+    <ul class="unify-company-uses">
+      <li><strong>Правда или действие</strong> — колесо и очередь ходов</li>
+      <li><strong>Я никогда не…</strong> — случайный выбор рассказчика</li>
+      <li><strong>Alias</strong> — подстановка кнопкой «Из компании»</li>
+    </ul>
     <div class="mq-player-rows">${rows}</div>
     <div class="tod-modal-actions">
       <button class="tod-mode-pill" type="button" data-action="tod-add-player" ${customPlayers.length >= 10 ? 'disabled' : ''}>+ Игрок</button>
@@ -106,7 +135,16 @@ export function renderTodPlayersModal(customPlayers = [], { aliasNames = [] } = 
   </dialog>`;
 }
 
-export function renderTodCustomModal({ heat = 'party', customCards = [], draftKind = 'truth' } = {}) {
+function renderCustomDeckTransferTools({ prefix, totalCustomCount = 0, shareCode = '', importOpen = false }) {
+  return `<div class="unify-share-bar">
+      <button type="button" class="tod-chip-btn ${totalCustomCount ? 'is-on' : ''}" data-action="${prefix}-share-custom">Поделиться кодом</button>
+      <button type="button" class="tod-chip-btn ${importOpen ? 'is-on' : ''}" data-action="${prefix}-toggle-import">Загрузить код</button>
+    </div>
+    ${shareCode ? `<div class="mq-player-edit-row" style="margin-bottom:8px"><input class="mq-player-input unify-share-code-input" type="text" readonly value="${esc(shareCode)}" aria-label="Код для обмена колодой"></div>` : ''}
+    ${importOpen ? `<div class="mq-player-edit-row" style="margin-bottom:8px"><input class="mq-player-input" id="${prefix}-import-input" type="text" placeholder="Вставьте UNIFY1:…"><button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="${prefix}-import-custom">Ок</button></div>` : ''}`;
+}
+
+export function renderTodCustomModal({ heat = 'party', customCards = [], draftKind = 'truth', shareCode = '', importOpen = false } = {}) {
   const heatNames = { chill: 'Разогрев', party: 'Весело', hot: 'Жарко 18+' };
   const list = customCards.filter(c => c.heat === heat);
   const rows = list.length
@@ -129,26 +167,100 @@ export function renderTodCustomModal({ heat = 'party', customCards = [], draftKi
       <button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="tod-add-custom">+</button>
     </div>
     <div class="mq-player-rows">${rows}</div>
+    ${renderCustomDeckTransferTools({ prefix: 'tod', totalCustomCount: customCards.length, shareCode, importOpen })}
     <button class="tod-mode-pill is-selected" style="width:100%" type="button" data-action="close-dialog">Готово</button>
   </dialog>`;
 }
 
 export function renderUnifyInfoDialog(installHtml = '') {
   return `<dialog class="mq-dialog" id="unify-info-dialog" aria-labelledby="unify-info-title">
-    <h3 id="unify-info-title" style="margin:0 0 6px;font-family:var(--font-display);color:#ffe49c">Unify</h3>
+    <h3 id="unify-info-title" style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">О проекте Unify</h3>
     <div class="unify-about-list">
-      <p><strong>Alias</strong> — объяснение слов командами, парами или в дуэли.</p>
-      <p><strong>Правда или действие</strong> — колесо, 3 уровня, свои карты и таймер.</p>
-      <p><strong>Я никогда не…</strong> — короткие раунды для любой компании.</p>
-      <p class="unify-about-note">Работает офлайн на телефоне. Компанию игроков можно переносить между играми.</p>
+      <p><strong>Игровой хаб для живой компании.</strong> Unify создаётся как самостоятельный сборник любимых игр для вечеринок и поездок — без рекламы, назойливых подписок и обязательной регистрации.</p>
+      <p><strong>Одна компания на весь вечер.</strong> Соберите друзей один раз в «Компании» и свободно переключайтесь между играми по ходу вечера, не вбивая имена заново.</p>
+      <p><strong>Честный офлайн и полный контроль.</strong> Все данные хранятся на вашем телефоне, экран не гаснет в разгар раунда, в ⚙ можно скрыть темы 18+, а своими колодами — делиться по коду.</p>
+      <p class="unify-about-note">Впереди новые игры, свежие паки карт и онлайн-комнаты по коду. Подробные правила каждой игры — по кнопке «i» внутри неё.</p>
+      <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></p>
     </div>
     <div id="unify-install-panel">${installHtml}</div>
     <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Понятно</button>
   </dialog>`;
 }
 
-export function renderUnifyHubView({ aliasWordsCount = 5431, todCardsTotal = 150, neverCardsTotal = 75, soundEnabled = true, installHtml = '', transitioning = false } = {}) {
+export function renderTodInfoDialog() {
+  return `<dialog class="mq-dialog" id="tod-info-dialog" aria-labelledby="tod-info-title">
+    <h3 id="tod-info-title" style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">Правила «Правда или действие»</h3>
+    <div class="unify-about-list">
+      <p><strong>Ход игры:</strong> крутите <em>Колесо</em> (или идите <em>По кругу</em>). Сразу после рулетки откроется выбор для выпавшего игрока — <strong>Правда</strong> или <strong>Действие</strong>.</p>
+      <p><strong>Отказ и замена:</strong> если выполнять карту не хочется — жмите <strong>Штрафной фант</strong>, выпадет короткий штраф. Неподходящую карту можно заменить кнопкой <strong>Другая карта</strong>.</p>
+      <p><strong>Таймер и градус:</strong> переключатель <strong>⏱ 30с</strong> включает таймер на действия и фанты (нажатие ставит на паузу). Три уровня меняют колоду и атмосферу.</p>
+      <p class="unify-about-note">Через кнопку «Компания» вверху задаются от 2 до 10 общих игроков Unify, а через «+ Свои» можно добавить личные карты и поделиться кодом.</p>
+    </div>
+    <button class="tod-mode-pill is-selected" style="width:100%;margin-top:4px" type="button" data-action="close-dialog">Понятно</button>
+  </dialog>`;
+}
+
+export function renderNeverInfoDialog() {
+  return `<dialog class="mq-dialog" id="never-info-dialog" aria-labelledby="never-info-title">
+    <h3 id="never-info-title" style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">Правила «Я никогда не…»</h3>
+    <div class="unify-about-list">
+      <p><strong>Как читать карту:</strong> один игрок зачитывает фразу после <em>«Я никогда не…»</em> — например: <em>«не забывал имя через 5 секунд»</em>.</p>
+      <p><strong>Кто реагирует:</strong> если вы действительно <strong>никогда этого не делали</strong> — молчите. Если <strong>такое с вами было</strong> — поднимайте руку, загибайте палец или честно признавайтесь.</p>
+      <p><strong>Счётчик и истории:</strong> кнопками <strong>− / +</strong> отмечайте, сколько человек так делали — персонажи на причале поднимут руки. Кнопка <strong>Кто пояснит?</strong> выберет рассказчика из общей «Компании».</p>
+      <p class="unify-about-note">Доступны темы «Компания», «Жизненно», «18+» и «Все темы», плюс кнопка «+ Свои» для своих фраз. Карты не повторяются до сброса колоды.</p>
+    </div>
+    <button class="tod-mode-pill is-selected" style="width:100%;margin-top:4px" type="button" data-action="close-dialog">Понятно</button>
+  </dialog>`;
+}
+
+export function renderUnifySettingsDialog({ settings = {}, plusCatalog = [], resetDataConfirm = false } = {}) {
+  const rows = [
+    ['keepAwake', 'Не гасить экран', 'Экран не уснёт посреди раунда'],
+    ['hapticsEnabled', 'Вибрация', 'Отклик при свайпах и окончании таймера'],
+    ['ambientEnabled', 'Фоновый уют', 'Тихий шум ночи и камина при включённом звуке'],
+    ['hideAdult', 'Семейный режим (Без 18+)', 'Скрывает взрослые темы и карточки во всех играх']
+  ];
+  const catalogHtml = plusCatalog.length
+    ? `<details class="unify-plus-box">
+        <summary><span>Коллекция и планы Unify+</span><span class="unify-plan-badge">1.0 Бесплатно</span></summary>
+        <div class="unify-plus-list">
+          ${plusCatalog.map(item => `<div class="unify-plus-row ${item.unlocked ? 'is-unlocked' : ''}">
+            <span>${esc(item.title)}</span>
+            <em>${esc(item.unlocked ? 'Открыто' : item.badge)}</em>
+          </div>`).join('')}
+        </div>
+        <p class="unify-about-note" style="margin-top:6px">Все игры, имена и колоды хранятся локально на устройстве без рекламы и слежки.</p>
+      </details>`
+    : '';
+  const resetHtml = resetDataConfirm
+    ? `<div class="unify-reset-confirm" role="alert">
+        <p>Удалить все партии, историю слов, имена и свои карточки с устройства?</p>
+        <div class="tod-modal-actions">
+          <button type="button" class="unify-danger-btn" data-action="confirm-reset-app-data">Да, очистить всё</button>
+          <button type="button" class="tod-mode-pill" data-action="cancel-reset-app-data">Отмена</button>
+        </div>
+      </div>`
+    : `<button type="button" class="unify-danger-btn is-subtle" data-action="ask-reset-app-data">Сбросить все данные</button>`;
+  return `<dialog class="mq-dialog" id="unify-settings-dialog" aria-labelledby="unify-settings-title">
+    <h3 id="unify-settings-title" style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">Настройки Unify</h3>
+    <div class="unify-settings-list">
+      ${rows.map(([key, title, desc]) => {
+        const active = Boolean(settings[key]);
+        return `<button type="button" class="unify-setting-row ${active ? 'is-on' : ''}" data-action="toggle-app-setting" data-setting="${key}" aria-pressed="${active}">
+          <span class="unify-setting-copy"><strong>${title}</strong><small>${desc}</small></span>
+          <span class="unify-setting-switch" aria-hidden="true">${active ? 'ВКЛ' : 'ВЫКЛ'}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    ${catalogHtml}
+    ${resetHtml}
+    <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Готово</button>
+  </dialog>`;
+}
+
+export function renderUnifyHubView({ aliasWordsCount = 5431, todCardsTotal = 150, neverCardsTotal = 75, todPlayers = [], aliasNames = [], soundEnabled = true, settings = {}, plusCatalog = [], resetDataConfirm = false, installHtml = '', transitioning = false } = {}) {
   const trCls = transitioning ? ' is-transitioning' : '';
+  const company = companySummaryInfo(todPlayers);
   return `<div class="unify-shell${trCls}">
     <button class="unify-hero" type="button" data-action="celebrate-unify" aria-label="Unify">
       ${unifyCrestSvg()}
@@ -162,9 +274,12 @@ export function renderUnifyHubView({ aliasWordsCount = 5431, todCardsTotal = 150
         <span class="sign-nail n-bl" aria-hidden="true"></span>
         <span class="sign-nail n-br" aria-hidden="true"></span>
         <div class="unify-hub-head">
-          <button class="unify-dock-icon" type="button" data-action="open-unify-info" aria-label="О приложении и установке" title="О приложении">${ICONS.info}</button>
+          <button class="unify-dock-icon" type="button" data-action="open-unify-info" aria-label="О проекте Unify и установке" title="О проекте Unify">${ICONS.info}</button>
           <p class="unify-hub-heading">Выбери игру</p>
-          ${renderSoundMiniBtn(soundEnabled, 'unify-dock-icon unify-sound-btn')}
+          <div class="unify-dock-tools">
+            <button class="unify-dock-icon" type="button" data-action="open-unify-settings" aria-label="Настройки приложения" title="Настройки Unify">${ICONS.gear}</button>
+            ${renderSoundMiniBtn(soundEnabled, 'unify-dock-icon unify-sound-btn')}
+          </div>
         </div>
         <div class="unify-game-cards">
           <button class="unify-launch-card is-alias" type="button" data-action="open-alias">
@@ -198,13 +313,25 @@ export function renderUnifyHubView({ aliasWordsCount = 5431, todCardsTotal = 150
             <span class="unify-launch-arrow" aria-hidden="true">${ICONS.next}</span>
           </button>
         </div>
+        <button class="unify-company-bar" type="button" data-action="tod-open-players" title="Настроить общую компанию друзей для всех игр Unify">
+          <span class="unify-company-left">
+            ${ICONS.users}
+            <span class="unify-company-copy">
+              <strong>${esc(company.title)}</strong>
+              <span>${esc(company.subtitle)}</span>
+            </span>
+          </span>
+          <span class="unify-company-arrow" aria-hidden="true">${ICONS.next}</span>
+        </button>
       </div>
     </section>
+    ${renderTodPlayersModal(todPlayers, { aliasNames })}
     ${renderUnifyInfoDialog(installHtml)}
+    ${renderUnifySettingsDialog({ settings, plusCatalog, resetDataConfirm })}
   </div>`;
 }
 
-export function renderTodSetupView({ tod, todStats = null, customCards = [], aliasNames = [], soundEnabled = true, transitioning = false } = {}) {
+export function renderTodSetupView({ tod, todStats = null, customCards = [], aliasNames = [], soundEnabled = true, hideAdult = false, transitioning = false } = {}) {
   const trCls = transitioning ? ' is-transitioning' : '';
   const tierStats = todStats?.[tod.heat];
   const canResetTier = tierStats && tierStats.fresh < tierStats.total;
@@ -213,7 +340,8 @@ export function renderTodSetupView({ tod, todStats = null, customCards = [], ali
     <header class="unify-header">
       <button class="unify-mini-btn" type="button" data-action="back-unify">${ICONS.back}<span>Unify</span></button>
       <div class="unify-header-actions">
-        <button class="unify-mini-btn" type="button" data-action="tod-open-players">${ICONS.users}<span>Игроки${tod.players.length ? ` (${tod.players.length})` : ''}</span></button>
+        <button class="unify-mini-btn" type="button" data-action="tod-open-players" title="Общая компания Unify">${ICONS.users}<span>Компания${tod.players.length ? ` (${tod.players.length})` : ''}</span></button>
+        <button class="unify-mini-btn is-icon-only" type="button" data-action="open-tod-info" aria-label="Правила игры" title="Правила игры">${ICONS.info}</button>
         ${renderSoundMiniBtn(soundEnabled)}
       </div>
     </header>
@@ -230,16 +358,16 @@ export function renderTodSetupView({ tod, todStats = null, customCards = [], ali
           ${tierStats ? `<span class="tod-deck-pill">${tierStats.fresh} / ${tierStats.total}${canResetTier ? ` <button type="button" class="tod-deck-reset" data-action="tod-reset-deck">Сброс</button>` : ''}</span>` : ''}
         </div>
       </div>
-      <div class="tod-heat-grid">
+      <div class="tod-heat-grid${hideAdult ? ' is-family' : ''}">
         <button type="button" class="tod-heat-card ${tod.heat === 'chill' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="chill">
           ${ICONS.candle}<strong>Разогрев</strong><span>Лёгкий</span>
         </button>
         <button type="button" class="tod-heat-card ${tod.heat === 'party' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="party">
           ${ICONS.flame}<strong>Весело</strong><span>С движем</span>
         </button>
-        <button type="button" class="tod-heat-card ${tod.heat === 'hot' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="hot">
+        ${hideAdult ? '' : `<button type="button" class="tod-heat-card ${tod.heat === 'hot' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="hot">
           ${ICONS.spark}<strong>Жарко 18+</strong><span>Смелый</span>
-        </button>
+        </button>`}
       </div>
       <div class="tod-title-row" style="margin-bottom:6px">
         <p class="tod-section-title">Кто ходит</p>
@@ -252,7 +380,8 @@ export function renderTodSetupView({ tod, todStats = null, customCards = [], ali
       <button class="tod-ember-cta" type="button" data-action="tod-start-table"><span>Начать</span>${ICONS.next}</button>
     </section>
     ${renderTodPlayersModal(tod.players, { aliasNames })}
-    ${renderTodCustomModal({ heat: tod.heat, customCards, draftKind: tod.customDraftKind })}
+    ${renderTodCustomModal({ heat: tod.heat, customCards, draftKind: tod.customDraftKind, shareCode: tod.shareCode, importOpen: tod.importOpen })}
+    ${renderTodInfoDialog()}
   </div>`;
 }
 
@@ -263,29 +392,26 @@ export function renderTodPlayView({ tod, aliasNames = [], soundEnabled = true, t
   const activePlayer = seats[safeIdx];
   const promptTitle = tod.promptKind === 'truth' ? 'Правда' : tod.promptKind === 'dare' ? 'Действие' : 'Штрафной фант';
   const showTimerChip = Boolean(tod.timerEnabled && ['dare', 'fant'].includes(tod.promptKind));
+  const showChoiceSpotlight = !tod.promptKind && (tod.turnMode === 'circle' || Boolean(tod.wheelLanded));
+  const spinBusy = Boolean(tod.spinning || tod.revealing);
+  const spinLabel = tod.spinning
+    ? 'Крутим колесо…'
+    : tod.revealing
+      ? `Выпал(а): ${activePlayer.label}!`
+      : 'Крутить колесо';
+
   return `<div class="unify-shell is-tod-mood-${esc(tod.heat)}${trCls}">
     <header class="unify-header">
       <button class="unify-mini-btn" type="button" data-action="tod-back-setup">${ICONS.back}<span>Настройки</span></button>
       <div class="unify-header-actions">
-        <button class="unify-mini-btn" type="button" data-action="tod-open-players">${ICONS.users}<span>Игроки${tod.players.length ? ` (${tod.players.length})` : ''}</span></button>
+        <button class="unify-mini-btn" type="button" data-action="tod-open-players" title="Общая компания Unify">${ICONS.users}<span>Компания${tod.players.length ? ` (${tod.players.length})` : ''}</span></button>
+        <button class="unify-mini-btn is-icon-only" type="button" data-action="open-tod-info" aria-label="Правила игры" title="Правила игры">${ICONS.info}</button>
         ${renderSoundMiniBtn(soundEnabled)}
         <button class="unify-mini-btn is-icon-only" type="button" data-action="back-unify" aria-label="В хаб Unify" title="В хаб Unify">${ICONS.home}</button>
       </div>
     </header>
     <div class="unify-sky-window" style="min-height:112px" aria-hidden="true"></div>
     <section class="tod-table-stage unify-stage-content">
-      ${!tod.promptKind
-        ? (tod.turnMode === 'wheel'
-          ? `<div class="tod-wheel-wrap">
-               <div class="tod-wheel-clapper" id="tod-wheel-clapper" aria-hidden="true">▼</div>
-               <div class="tod-wheel-disc" id="tod-wheel-disc" style="transform:rotate(${tod.wheelAngle.toFixed(1)}deg)">
-                 ${buildTodWheelSvg({ players: seats, chosenIdx: safeIdx, spinning: tod.spinning, wheelAngle: tod.wheelAngle })}
-               </div>
-             </div>`
-          : `<div class="tod-circle-strip">
-               ${seats.map((p, idx) => `<span class="tod-circle-pill ${idx === safeIdx ? 'is-active' : ''}" style="--seat-color:${p.color}">${esc(p.label)}</span>`).join('')}
-             </div>`)
-        : ''}
       ${tod.promptKind
         ? `<article class="tod-prompt-card is-${tod.promptKind}">
              <div class="tod-prompt-top">
@@ -301,23 +427,46 @@ export function renderTodPlayView({ tod, aliasNames = [], soundEnabled = true, t
                   </div>
                   <button class="tod-swap-btn" type="button" data-action="tod-swap">${ICONS.swap}<span>Другая карта</span></button>`}
            </article>`
-        : `${tod.turnMode === 'wheel'
-             ? `<button class="tod-ember-cta" type="button" data-action="tod-spin" ${tod.spinning ? 'disabled' : ''}>${ICONS.wheel}<span>${tod.spinning ? 'Крутим колесо…' : 'Крутить колесо'}</span></button>`
-             : ''}
-           <div class="tod-choice-split">
-             <button class="tod-seal-btn is-truth" type="button" data-action="tod-pick" data-kind="truth" ${tod.spinning ? 'disabled' : ''}>
-               <strong>ПРАВДА</strong><span>${esc(activePlayer.label)} отвечает</span>
-             </button>
-             <button class="tod-seal-btn is-dare" type="button" data-action="tod-pick" data-kind="dare" ${tod.spinning ? 'disabled' : ''}>
-               <strong>ДЕЙСТВИЕ</strong><span>${esc(activePlayer.label)} делает</span>
-             </button>
-           </div>`}
+        : showChoiceSpotlight
+          ? `${tod.turnMode === 'circle'
+               ? `<div class="tod-circle-strip">
+                    ${seats.map((p, idx) => `<span class="tod-circle-pill ${idx === safeIdx ? 'is-active' : ''}" style="--seat-color:${p.color}">${esc(p.label)}</span>`).join('')}
+                  </div>`
+               : ''}
+             <div class="tod-choice-spotlight ${tod.turnMode === 'wheel' ? 'is-wheel-reveal' : 'is-circle-turn'}" style="--seat-color:${activePlayer.color}">
+               <span class="tod-choice-eyebrow">${tod.turnMode === 'wheel' ? 'СЛОВО РУЛЕТКИ' : 'ОЧЕРЕДЬ ПО КРУГУ'}</span>
+               <div class="tod-choice-player-pill">
+                 <span class="mq-player-dot" style="background:${activePlayer.color}"></span>
+                 <strong>${esc(activePlayer.label)}</strong>
+               </div>
+               <h3 class="tod-choice-heading">Выбирай: Правда или Действие?</h3>
+               <div class="tod-choice-split">
+                 <button class="tod-seal-btn is-truth" type="button" data-action="tod-pick" data-kind="truth">
+                   <strong>ПРАВДА</strong><span>Ответить честно</span>
+                 </button>
+                 <button class="tod-seal-btn is-dare" type="button" data-action="tod-pick" data-kind="dare">
+                   <strong>ДЕЙСТВИЕ</strong><span>Выполнить задание</span>
+                 </button>
+               </div>
+               ${tod.turnMode === 'wheel'
+                 ? `<button class="tod-swap-btn" type="button" data-action="tod-respin">${ICONS.wheel}<span>Крутить колесо заново</span></button>`
+                 : ''}
+             </div>`
+          : `<div class="tod-wheel-wrap">
+               <div class="tod-wheel-clapper" id="tod-wheel-clapper" aria-hidden="true">▼</div>
+               <button class="tod-wheel-disc ${tod.revealing ? 'is-landed' : ''}" id="tod-wheel-disc" type="button" data-action="tod-spin" ${spinBusy ? 'disabled' : ''} aria-label="Крутить колесо" style="transform:rotate(${tod.wheelAngle.toFixed(1)}deg)">
+                 ${buildTodWheelSvg({ players: seats, chosenIdx: safeIdx, spinning: tod.spinning, wheelAngle: tod.wheelAngle })}
+               </button>
+             </div>
+             <button class="tod-ember-cta" type="button" data-action="tod-spin" ${spinBusy ? 'disabled' : ''}>${ICONS.wheel}<span>${esc(spinLabel)}</span></button>
+             <button class="tod-quiet-link" type="button" data-action="tod-skip-spin" ${spinBusy ? 'disabled' : ''}>Выбрать без рулетки (${esc(activePlayer.label)})</button>`}
     </section>
     ${renderTodPlayersModal(tod.players, { aliasNames })}
+    ${renderTodInfoDialog()}
   </div>`;
 }
 
-export function renderNeverCustomModal({ vibe = 'company', customCards = [] } = {}) {
+export function renderNeverCustomModal({ vibe = 'company', customCards = [], shareCode = '', importOpen = false } = {}) {
   const vibeLabels = { company: 'Компания', life: 'Жизненно', spicy: '18+', all: 'Все темы' };
   const list = vibe === 'all' ? customCards : customCards.filter(c => c.vibe === vibe || c.vibe === 'all');
   const rows = list.length
@@ -335,11 +484,12 @@ export function renderNeverCustomModal({ vibe = 'company', customCards = [] } = 
       <button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="never-add-custom">+</button>
     </div>
     <div class="mq-player-rows">${rows}</div>
+    ${renderCustomDeckTransferTools({ prefix: 'never', totalCustomCount: customCards.length, shareCode, importOpen })}
     <button class="tod-mode-pill is-selected" style="width:100%" type="button" data-action="close-dialog">Готово</button>
   </dialog>`;
 }
 
-export function renderNeverSetupView({ never, neverStats = null, customCards = [], todPlayers = [], aliasNames = [], soundEnabled = true, transitioning = false } = {}) {
+export function renderNeverSetupView({ never, neverStats = null, customCards = [], todPlayers = [], aliasNames = [], soundEnabled = true, hideAdult = false, transitioning = false } = {}) {
   const trCls = transitioning ? ' is-transitioning' : '';
   const vibeStats = neverStats?.[never.vibe];
   const canReset = vibeStats && vibeStats.fresh < vibeStats.total;
@@ -349,12 +499,13 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
     ['life', 'Жизненно', 'Работа и быт'],
     ['spicy', '18+', 'Свидания и смелое'],
     ['all', 'Все темы', 'Общая колода']
-  ];
+  ].filter(([id]) => !hideAdult || id !== 'spicy');
   return `<div class="unify-shell is-never-mood is-never-vibe-${esc(never.vibe)}${trCls}">
     <header class="unify-header">
       <button class="unify-mini-btn" type="button" data-action="back-unify">${ICONS.back}<span>Unify</span></button>
       <div class="unify-header-actions">
-        <button class="unify-mini-btn" type="button" data-action="tod-open-players">${ICONS.users}<span>Игроки${todPlayers.length ? ` (${todPlayers.length})` : ''}</span></button>
+        <button class="unify-mini-btn" type="button" data-action="tod-open-players" title="Общая компания Unify">${ICONS.users}<span>Компания${todPlayers.length ? ` (${todPlayers.length})` : ''}</span></button>
+        <button class="unify-mini-btn is-icon-only" type="button" data-action="open-never-info" aria-label="Правила игры" title="Правила игры">${ICONS.info}</button>
         ${renderSoundMiniBtn(soundEnabled)}
       </div>
     </header>
@@ -371,7 +522,7 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
           ${vibeStats ? `<span class="tod-deck-pill">${vibeStats.fresh} / ${vibeStats.total}${canReset ? ` <button type="button" class="tod-deck-reset" data-action="never-reset-deck">Сброс</button>` : ''}</span>` : ''}
         </div>
       </div>
-      <div class="never-vibe-grid">
+      <div class="never-vibe-grid${hideAdult ? ' is-family' : ''}">
         ${vibes.map(([id, title, sub]) => `<button type="button" class="tod-heat-card is-never-tile ${never.vibe === id ? 'is-selected' : ''}" data-action="never-set-vibe" data-vibe="${id}">
           <strong>${title}</strong><span>${sub}</span>
         </button>`).join('')}
@@ -379,7 +530,8 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
       <button class="tod-ember-cta" type="button" data-action="never-start"><span>Начать</span>${ICONS.next}</button>
     </section>
     ${renderTodPlayersModal(todPlayers, { aliasNames })}
-    ${renderNeverCustomModal({ vibe: never.vibe, customCards })}
+    ${renderNeverCustomModal({ vibe: never.vibe, customCards, shareCode: never.shareCode, importOpen: never.importOpen })}
+    ${renderNeverInfoDialog()}
   </div>`;
 }
 
@@ -390,7 +542,8 @@ export function renderNeverPlayView({ never, todPlayers = [], aliasNames = [], s
     <header class="unify-header">
       <button class="unify-mini-btn" type="button" data-action="never-back-setup">${ICONS.back}<span>Темы</span></button>
       <div class="unify-header-actions">
-        <button class="unify-mini-btn" type="button" data-action="tod-open-players">${ICONS.users}<span>Игроки${todPlayers.length ? ` (${todPlayers.length})` : ''}</span></button>
+        <button class="unify-mini-btn" type="button" data-action="tod-open-players" title="Общая компания Unify">${ICONS.users}<span>Компания${todPlayers.length ? ` (${todPlayers.length})` : ''}</span></button>
+        <button class="unify-mini-btn is-icon-only" type="button" data-action="open-never-info" aria-label="Правила игры" title="Правила игры">${ICONS.info}</button>
         ${renderSoundMiniBtn(soundEnabled)}
         <button class="unify-mini-btn is-icon-only" type="button" data-action="back-unify" aria-label="В хаб Unify" title="В хаб Unify">${ICONS.home}</button>
       </div>
@@ -417,5 +570,6 @@ export function renderNeverPlayView({ never, todPlayers = [], aliasNames = [], s
       </article>
     </section>
     ${renderTodPlayersModal(todPlayers, { aliasNames })}
+    ${renderNeverInfoDialog()}
   </div>`;
 }

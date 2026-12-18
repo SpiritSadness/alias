@@ -1,5 +1,6 @@
 let installPrompt = null;
-let installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isNativeShell = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
+let installed = isNativeShell || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let offlineReady = false;
 let onChange = () => {};
 let dismissedAt = 0;
@@ -29,6 +30,7 @@ function installationSteps() {
 }
 
 export function renderInstallHint() {
+  if (isNativeShell) return '';
   if (installed) return offlineReady ? '<p class="offline-note" role="status">✓ Готово к игре без интернета</p>' : '';
   const hidden = Date.now() - dismissedAt < 7 * 24 * 60 * 60 * 1000;
   return `${hidden ? '<button class="install-link" data-action="install-help">Добавить на главный экран</button>' : `<aside class="install-hint" aria-label="Установка приложения"><span class="install-icon" aria-hidden="true">↗</span><div><strong>Unify под рукой</strong><p>${offlineReady ? 'Сохраните на главный экран и играйте без интернета.' : 'Добавьте на главный экран, чтобы открывать как приложение.'}</p><button class="install-link" data-action="install-open">${installPrompt ? 'Установить приложение' : 'Как добавить'} →</button></div><button class="install-dismiss" data-action="install-dismiss" aria-label="Скрыть подсказку установки">×</button></aside>`}
@@ -67,9 +69,9 @@ async function checkOffline(registration) {
 
 export async function initPwa(callback) {
   onChange = callback;
-  if (!('serviceWorker' in navigator)) return;
+  if (isNativeShell || !('serviceWorker' in navigator)) return;
   try {
-    const registration = await navigator.serviceWorker.register('./sw.js?v=46');
+    const registration = await navigator.serviceWorker.register('./sw.js?v=48');
     await navigator.serviceWorker.ready;
     await checkOffline(registration);
     navigator.serviceWorker.addEventListener('controllerchange', () => checkOffline(registration));

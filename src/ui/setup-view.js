@@ -43,13 +43,18 @@ function teamFields(draft) {
     </div>`).join('');
 }
 
-function setupDialogs(draft) {
+function visiblePacks(hideAdult = false) {
+  return hideAdult ? PACKS.filter(pack => !pack.optIn) : PACKS;
+}
+
+function setupDialogs(draft, { hideAdult = false } = {}) {
   const selected = selectedCategories(draft);
+  const list = visiblePacks(hideAdult);
   return `<dialog class="sd-panel sheet-dialog" id="categories-dialog" aria-labelledby="categories-title">
       ${PIXEL_SNOW_CAP}
       <div class="sheet-heading"><h2 id="categories-title">Темы слов</h2><button class="sd-icon-btn sd-icon-sm" type="button" data-action="close-dialog" aria-label="Закрыть выбор тем">×</button></div>
       <button class="category-all ${!selected.length ? 'selected' : ''}" type="button" data-action="categories-all" aria-pressed="${!selected.length}">Все обычные темы</button>
-      <div class="category-options">${PACKS.map((pack, idx) => `<label class="${pack.optIn ? 'adult-category' : ''}"><input type="checkbox" data-field="category-multi" value="${pack.id}" ${selected.includes(pack.id) ? 'checked' : ''}><span class="cat-badge">${pack.optIn ? '<span class="adult-tag">18+</span>' : packIcon(pack.id, idx)}</span><span>${esc(pack.name)}${pack.optIn ? '<small>Горячие карты · для взрослой компании</small>' : ''}</span></label>`).join('')}</div>
+      <div class="category-options">${list.map((pack, idx) => `<label class="${pack.optIn ? 'adult-category' : ''}"><input type="checkbox" data-field="category-multi" value="${pack.id}" ${selected.includes(pack.id) ? 'checked' : ''}><span class="cat-badge">${pack.optIn ? '<span class="adult-tag">18+</span>' : packIcon(pack.id, idx)}</span><span>${esc(pack.name)}${pack.optIn ? '<small>Горячие карты · для взрослой компании</small>' : ''}</span></label>`).join('')}</div>
       <div class="sheet-footer"><span id="category-selection">${esc(categoryLabel(draft))}</span><button class="sd-btn green" style="padding:9px 16px;font-size:15px" type="button" data-action="close-dialog">Готово</button></div>
     </dialog>
     <dialog class="sd-panel sheet-dialog" id="colors-dialog" aria-labelledby="colors-title">
@@ -90,7 +95,7 @@ function setupPlayersTab(draft, unifyPlayers = []) {
     <div class="setup-subbar">
       <span class="tab-hint">${hints[activeStyle]}</span>
       <div class="setup-subbar-tools">
-        ${hasUnifyNames ? '<button class="dice-btn" type="button" data-action="alias-import-tod" title="Подставить игроков из компании Unify"><span>Из Unify</span></button>' : ''}
+        ${hasUnifyNames ? `<button class="dice-btn" type="button" data-action="alias-import-tod" title="Подставить друзей из общей компании Unify"><span>Из компании (${unifyPlayers.length})</span></button>` : ''}
         ${activeStyle !== 'pairs' ? `<button class="dice-btn" type="button" data-action="randomize-teams" title="Случайные названия команд">${PX_DICE}<span>Названия</span></button>` : ''}
       </div>
     </div>
@@ -163,7 +168,7 @@ function setupWordsTab(draft, wordPool) {
     ${draft.allowRepeats ? '<p class="field-note">Повторы включены: слова не повторятся в этой партии, а запас в «Словаре» не изменится.</p>' : ''}`;
 }
 
-export function renderSetupView({ draft, wordPool, unifyPlayers = [] }) {
+export function renderSetupView({ draft, wordPool, unifyPlayers = [], hideAdult = false }) {
   const step = Math.min(2, Math.max(0, Number(draft.setupStep) || 0));
   const content = step === 0
     ? setupPlayersTab(draft, unifyPlayers)
@@ -188,7 +193,7 @@ export function renderSetupView({ draft, wordPool, unifyPlayers = [] }) {
         ? `<div class="setup-foot-row"><button class="sd-btn green button-grow" type="button" data-action="start-game">Начать игру</button><button class="sd-btn parchment" type="button" data-action="setup-next">Далее →</button></div>`
         : `<button class="sd-btn green button-full" type="button" data-action="start-game">Начать игру</button>`}
     </div>
-  </main>${setupDialogs(draft)}`;
+  </main>${setupDialogs(draft, { hideAdult })}`;
 }
 
 export function refreshCategorySetupUi(root, draft, wordPool) {

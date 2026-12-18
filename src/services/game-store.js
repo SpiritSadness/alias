@@ -180,6 +180,15 @@ export function createGameStore({
     wordPool.clearSeen(families);
   }
 
+  function resetAllState() {
+    clearTimeout(uiSaveTimer);
+    game = null;
+    committedGame = null;
+    observedRevision = 0;
+    staleWindow = false;
+    lastCheckpointAt = 0;
+  }
+
   return {
     getGame: () => game,
     setGame(next) { game = next; },
@@ -203,6 +212,7 @@ export function createGameStore({
     resetSeenFamilies,
     pausePersist,
     discardGame,
+    resetAllState,
     syncLatestGame,
     bindExternalSync
   };
