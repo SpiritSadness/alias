@@ -109,9 +109,9 @@ test('full classic turn lifecycle: countdown, play, undo, timeout, lastWord, fin
   assert.equal(game.teams[0].turns, 1);
   assert.equal(game.turnHistory.length, 1);
 
-  // Flip guessed word 'Лампа' -> skipped cleanly on round summary
+  // Flip guessed word 'Лампа' -> skipped cleanly on round summary (0 + (-1) = -1)
   assert.equal(applyToggleRoundWordState(game, 'Лампа'), true);
-  assert.equal(game.teams[0].score, 0);
+  assert.equal(game.teams[0].score, -1);
   assert.equal(game.lastSummary.correct, 0);
   assert.equal(game.lastSummary.skipped, 1);
   assert.equal(applyToggleRoundWordState(game, 'Лампа'), true);
@@ -162,14 +162,14 @@ test('finishTurn prunes undone ghost words and round screen edits toggle cleanly
   assert.equal(game.lastSummary.correct, 1);
   assert.equal(game.lastSummary.skipped, 1);
 
-  // Reassign Last Word ('Подшивка') between team 0, nobody (-1), and team 1
+  // Reassign Last Word ('Подшивка') between team 0, nobody (-1), and team 1 (Team 0 is at -1 + 1 = 0)
   assert.equal(applyUpdateLastWordRoundState(game, 0), true);
-  assert.equal(game.teams[0].score, 2);
+  assert.equal(game.teams[0].score, 1);
   assert.equal(game.teams[1].score, 0);
   assert.equal(game.lastSummary.lastWord.teamIndex, 0);
 
   assert.equal(applyUpdateLastWordRoundState(game, -1), true);
-  assert.equal(game.teams[0].score, 1);
+  assert.equal(game.teams[0].score, 0);
   assert.equal(game.teams[1].score, 0);
   assert.equal(game.lastSummary.lastWord.teamIndex, null);
 });

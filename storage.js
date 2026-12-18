@@ -1,4 +1,4 @@
-import { isValidGame, gameIdentity } from './session.js?v=41';
+import { isValidGame, gameIdentity } from './session.js?v=43';
 import { prepareHistory } from './history.js?v=41';
 import { canonicalFamily } from './words.js?v=41';
 import { upsertMatchRecord, removeMatchRecord } from './src/engine/match-stats.js?v=41';

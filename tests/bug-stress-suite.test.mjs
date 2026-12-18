@@ -114,7 +114,7 @@ test('property fuzz: 150 randomized full matches stay valid across every phase, 
     while (!FINISHED_PHASES.has(game.phase) && safety < 650) {
       safety++;
       assert.equal(isValidGame(game), true, `Run ${run} step ${safety} phase=${game.phase}: invalid state`);
-      assert.ok(game.teams.every(t => Number.isInteger(t.score) && t.score >= 0), `Run ${run}: invalid team score`);
+      assert.ok(game.teams.every(t => Number.isInteger(t.score)), `Run ${run}: invalid team score`);
 
       if (game.phase === 'handoff') {
         beginCountdownState(game, 'turn', clock);
@@ -242,9 +242,9 @@ test('migrateGameOnLoad remaps legacy 14 category IDs into active 9-pack lineup 
   assert.ok(wordPool.getPool(migrated).length > 500, 'Migrated legacy categories should match abundant fresh words');
   assert.deepEqual(migrated.turnStartScores, [0, 0]);
 
-  // Toggling post-turn word must reset from reconstructed start score instead of double-counting
+  // Toggling post-turn word must reset from reconstructed start score and apply signed -1 cleanly
   assert.equal(applyToggleRoundWordState(migrated, 'Ёжик'), true);
-  assert.equal(migrated.teams[0].score, 0);
+  assert.equal(migrated.teams[0].score, -1);
   assert.equal(applyToggleRoundWordState(migrated, 'Ёжик'), true);
   assert.equal(migrated.teams[0].score, 1);
 
@@ -526,4 +526,36 @@ test('word-bank & definitions data quality: zero orphans, zero control chars, an
     assert.ok(Array.isArray(defs) && defs.length > 0);
     assert.ok(defs.every(d => typeof d === 'string' && d.trim().length >= 3 && !/<[a-z/!]/i.test(d)));
   }
+});
+
+test('negative team score keeps 2 guessed minus 3 skipped equal to -1 across live play, pause, storage, and UI', () => {
+  const draft = createInitialDraft();
+  const game = createNewGame({ draft: { ...draft, mode: 'classic' }, random: () => 0 });
+  beginCountdownState(game);
+  prepareTurnState(game);
+
+  const actions = ['correct', 'skip', 'skip', 'skip', 'correct'];
+  actions.forEach((act, idx) => {
+    attachWordState(game, { id: `n-${idx}`, text: `Слово${idx}`, family: `слово${idx}`, category: 'party', categoryName: 'Вечеринка', difficulty: 'easy', difficultyName: 'Лёгкое' });
+    applyAnswerState(game, act);
+  });
+
+  assert.equal(game.teams[0].score, -1);
+  assert.equal(isValidGame(game), true);
+
+  finishTurnState(game);
+  assert.equal(game.lastSummary.correct, 2);
+  assert.equal(game.lastSummary.skipped, 3);
+  assert.equal(game.lastSummary.net, -1);
+
+  const html = renderGameView({ game, wordPool });
+  assert.match(html, /<strong>-1<\/strong><span>В счёт<\/span>/);
+
+  // Even negative slot normalization works cleanly for next turn
+  advanceToHandoffState(game);
+  beginCountdownState(game);
+  // Force activeTeam back to team 0 with negative score
+  game.activeTeam = 0;
+  prepareTurnState(game);
+  assert.ok(game.slot >= 1 && game.slot <= 8);
 });

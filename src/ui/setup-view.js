@@ -1,6 +1,6 @@
 import { PACKS } from '../../words.js?v=41';
 import { selectedCategories, teamColor } from '../../game-rules.js?v=41';
-import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=41';
+import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=43';
 import { SETUP_STEPS } from '../engine/game-state.js?v=41';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=41';
 import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=41';

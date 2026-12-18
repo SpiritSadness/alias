@@ -51,14 +51,16 @@ test('advanceTurn and nextCycle rotate properly in teams and pairs styles', () =
   assert.equal(pairGame.activeTeam, 2);
 });
 
-test('applyScore clamps at 0 and undoScore restores exact prior score', () => {
+test('applyScore allows negative scores and undoScore restores exact prior score', () => {
   const game = {
     teams: [{ score: 0 }, { score: 5 }],
     word: { text: 'Комета' }
   };
   const penaltyAtZero = applyScore(game, 0, -1, 'skip');
+  assert.equal(game.teams[0].score, -1);
+  assert.equal(penaltyAtZero.delta, -1);
+  undoScore(game, penaltyAtZero);
   assert.equal(game.teams[0].score, 0);
-  assert.equal(penaltyAtZero.delta, 0);
 
   const point = applyScore(game, 1, 1, 'correct');
   assert.equal(game.teams[1].score, 6);

@@ -37,7 +37,7 @@ export function lastGuessers(game) {
 export function applyScore(game,index,delta,type) {
   const recipients=[index];
   const unique=[...new Set(recipients)],previousScores=unique.map(teamIndex=>({teamIndex,score:game.teams[teamIndex].score}));
-  for(const teamIndex of unique) game.teams[teamIndex].score=Math.max(0,game.teams[teamIndex].score+delta);
+  for(const teamIndex of unique) game.teams[teamIndex].score=game.teams[teamIndex].score+delta;
   return {teamIndex:index,previousScore:previousScores[0].score,previousScores,delta:game.teams[index].score-previousScores[0].score,type,word:game.word?.text || ''};
 }
 export function undoScore(game,action) {

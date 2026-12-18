@@ -1,8 +1,8 @@
 import { buildTurnSummary, teamColor, additionalTurnChanges } from '../../game-rules.js?v=41';
-import { playStyle, turnRoles, lastGuessers } from '../../play-modes.js?v=41';
+import { playStyle, turnRoles, lastGuessers } from '../../play-modes.js?v=43';
 import { reviewWords } from '../../review.js?v=41';
 import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=41';
-import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=41';
+import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=43';
 import {
   HOLLY_SVG,
   PIXEL_SNOW_CAP,
@@ -54,8 +54,9 @@ function bestTurnSummary(game) {
 function renderBestTurnBadge(game) {
   const best = bestTurnSummary(game);
   if (!best) return '';
+  const netText = best.net > 0 ? `+${best.net}` : String(best.net);
   const detail = best.net !== best.correct
-    ? `+${best.net} (${best.correct} угадано)`
+    ? `${netText} (${best.correct} угадано)`
     : `${best.correct} угадано`;
   return `<div class="best-turn-badge">${PX_STAR}<div><span>Лучший ход партии</span><strong>${esc(best.teamName)} · ${detail}</strong></div></div>`;
 }
@@ -323,10 +324,12 @@ function renderAdditionalTurnChanges(summary) {
 
 function renderStandingsBars(game, roundWinsMode = false) {
   const vals = roundWinsMode ? countRoundWins(game) : game.teams.map(t => t.score);
-  const maxVal = Math.max(1, ...vals);
+  const minVal = roundWinsMode ? 0 : Math.min(0, ...vals);
+  const maxVal = Math.max(roundWinsMode ? 1 : 0, ...vals);
+  const span = Math.max(1, maxVal - minVal);
   return `<div class="ledger-list">${game.teams.map((team, idx) => {
     const val = vals[idx];
-    const pct = Math.max(6, Math.round((val / maxVal) * 100));
+    const pct = val <= 0 && minVal === 0 ? 6 : Math.max(6, Math.round(((val - minVal) / span) * 100));
     return `<div class="row-win">
       <div class="row-top"><span class="row-name">${teamIcon(idx)}<span>${esc(team.name)}</span></span><span class="num-mono">${val}</span></div>
       <div class="bar-t"><div class="bar-f" style="width:${pct}%;background:${teamColor(team, idx)}"></div></div>

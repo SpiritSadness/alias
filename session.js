@@ -9,7 +9,7 @@ export function isValidGame(game) {
     const teams=game.teams,n=teams?.length,style=game.playStyle || 'teams';
     if(!['teams','pairs','versus'].includes(style)||(style==='versus'&&n!==2))return false;
     if (!Array.isArray(teams) || n < (style==='pairs'?3:2) || n > (style==='pairs'?12:6)) return false;
-    if (!teams.every(team=>team && typeof team.name==='string' && team.name.trim() && Array.isArray(team.players) && team.players.length >= (style==='teams'?2:1) && team.players.every(name=>typeof name==='string'&&name.trim()) && finite(team.score)&&team.score>=0 && Number.isInteger(team.turns)&&team.turns>=0)) return false;
+    if (!teams.every(team=>team && typeof team.name==='string' && team.name.trim() && Array.isArray(team.players) && team.players.length >= (style==='teams'?2:1) && team.players.every(name=>typeof name==='string'&&name.trim()) && Number.isInteger(team.score) && Number.isInteger(team.turns)&&team.turns>=0)) return false;
     if (!Number.isInteger(game.activeTeam)||game.activeTeam<0||game.activeTeam>=n) return false;
     if (style==='pairs' && (!Array.isArray(game.pairSchedule)||game.pairSchedule.length!==n*(n-1)||!Number.isInteger(game.pairIndex)||game.pairIndex<0||game.pairIndex>=game.pairSchedule.length||!game.pairSchedule.every(pair=>Array.isArray(pair)&&pair.length===2&&pair[0]!==pair[1]&&pair.every(index=>Number.isInteger(index)&&index>=0&&index<n))||new Set(game.pairSchedule.map(pair=>pair.join(':'))).size!==game.pairSchedule.length)) return false;
     if (game.phase==='playing' && !game.special) {

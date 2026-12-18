@@ -372,7 +372,7 @@ test('word-bank integrity, depleted expand-pool recovery, and zero-clamping post
   assert.equal(depGame.phase, 'playing');
   assert.equal(depGame.timer.paused, true);
 
-  // 4) Zero-clamped classic round editing deterministically replays scores without going below 0
+  // 4) Negative scores are tracked honestly without zero-clamping, and round editing replays exact signed totals
   const clampGame = createNewGame({ draft: { ...draft, mode: 'classic' }, random: () => 0 });
   beginCountdownState(clampGame);
   prepareTurnState(clampGame);
@@ -381,17 +381,18 @@ test('word-bank integrity, depleted expand-pool recovery, and zero-clamping post
   attachWordState(clampGame, w('Река'));
   applyAnswerState(clampGame, 'skip'); // 1 -> 0
   attachWordState(clampGame, w('Озеро'));
-  applyAnswerState(clampGame, 'skip'); // 0 -> 0 (clamped)
-  assert.equal(clampGame.teams[0].score, 0);
+  applyAnswerState(clampGame, 'skip'); // 0 -> -1
+  assert.equal(clampGame.teams[0].score, -1);
   finishTurnState(clampGame);
+  assert.equal(clampGame.lastSummary.net, -1);
 
-  // Flip 'Мост' from correct -> skip: sequential zero-clamping gives [0, 0, 0] = 0.
-  // Flip 'Мост' back -> correct: [0+1=1, 1-1=0, 0-1=0] = 0.
-  // Flip 'Река' skip -> correct: [0+1=1, 1+1=2, 2-1=1] = 1!
+  // Flip 'Мост' from correct -> skip: [-1, -1, -1] = -3
+  // Flip 'Мост' back -> correct: [+1, -1, -1] = -1
+  // Flip 'Река' skip -> correct: [+1, +1, -1] = +1
   assert.equal(applyToggleRoundWordState(clampGame, 'Мост'), true);
-  assert.equal(clampGame.teams[0].score, 0);
+  assert.equal(clampGame.teams[0].score, -3);
   assert.equal(applyToggleRoundWordState(clampGame, 'Мост'), true);
-  assert.equal(clampGame.teams[0].score, 0);
+  assert.equal(clampGame.teams[0].score, -1);
   assert.equal(applyToggleRoundWordState(clampGame, 'Река'), true);
   assert.equal(clampGame.teams[0].score, 1);
 

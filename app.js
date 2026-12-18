@@ -11,10 +11,10 @@ import { togglePreference, unlockAudio, playSound } from './preferences.js?v=30'
 import { TEAM_COLORS, teamColor, selectedCategories } from './game-rules.js?v=41';
 import {
   pauseGame, readCheckpoint, restoreGame, normaliseSettings, gameIdentity
-} from './session.js?v=41';
+} from './session.js?v=43';
 import { createNavigation } from './navigation.js?v=41';
 import { canReview, reviewWords } from './review.js?v=41';
-import { playStyle } from './play-modes.js?v=41';
+import { playStyle } from './play-modes.js?v=43';
 import {
   createInitialDraft, settingsSnapshot, clampInt,
   validateDraft, validateRoster, validateRules, validateWords,
@@ -30,7 +30,7 @@ import {
   applyResumeTimerState, applyStopDepletedState, applyExpandPoolState,
   applyStartTiebreakState, applySuddenAnswerState, applyExtraTargetState,
   applyNewRoundState, applyFinishDrawState, migrateGameOnLoad
-} from './src/engine/turn-engine.js?v=41';
+} from './src/engine/turn-engine.js?v=43';
 import { summarizeCompletedMatch, removeMatchRecord } from './src/engine/match-stats.js?v=41';
 import { createWordPool } from './src/services/word-pool.js?v=30';
 import { createActionRunner } from './src/services/action-queue.js?v=41';
@@ -45,7 +45,7 @@ import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=4
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak
-} from './src/ui/game-view.js?v=41';
+} from './src/ui/game-view.js?v=43';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=38';
 import { openColorsDialog, openDefinitionDialog } from './src/ui/dialogs.js?v=41';
 import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=30';

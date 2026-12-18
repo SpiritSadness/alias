@@ -1,5 +1,5 @@
 import { buildTurnSummary, targetOutcome, tieContenders } from '../../game-rules.js?v=41';
-import { playStyle, turnRoles, advanceTurn, nextCycle, lastGuessers, applyScore, undoScore } from '../../play-modes.js?v=41';
+import { playStyle, turnRoles, advanceTurn, nextCycle, lastGuessers, applyScore, undoScore } from '../../play-modes.js?v=43';
 import { turnWords } from '../../review.js?v=41';
 import { defaultRoles, stealSpaces, stealsEnabled, needsFullCircle, cycleSize } from './game-state.js?v=41';
 import { pickTurnChallenge, shouldAssignChallenge } from './party-challenges.js?v=41';
@@ -65,7 +65,7 @@ export function prepareTurnState(game, now = Date.now()) {
   } else if (shouldAssignChallenge(game) && !game.turnChallenge) {
     game.turnChallenge = pickTurnChallenge(game);
   }
-  game.slot = (team.score % 8) + 1;
+  game.slot = (((team.score % 8) + 8) % 8) + 1;
   game.turnStartScore = team.score;
   game.turnStartScores = game.teams.map(item => item.score);
   game.lastWordResult = null;
@@ -347,8 +347,8 @@ function replayTurnSummary(game, teamIdx) {
     const prev = game.teams[action.teamIndex].score;
     action.previousScore = prev;
     action.previousScores = [{ teamIndex: action.teamIndex, score: prev }];
-    game.teams[action.teamIndex].score = Math.max(0, prev + delta);
-    action.delta = game.teams[action.teamIndex].score - prev;
+    game.teams[action.teamIndex].score = prev + delta;
+    action.delta = delta;
   }
 
   game.turnStats = { correct, skipped, mistakes };
@@ -375,7 +375,7 @@ function replayTurnSummary(game, teamIdx) {
 
 /**
  * Allow players on the post-turn summary screen to flip a disputed regular word between guessed and skipped,
- * deterministically replaying turn actions from turnStartScores so zero-clamping stays exact.
+ * deterministically replaying turn actions from turnStartScores so net scores stay exact.
  */
 export function applyToggleRoundWordState(game, wordText) {
   if (game?.phase !== 'round' || !game.lastSummary || game.lastSummary.special) return false;
