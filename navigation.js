@@ -4,6 +4,8 @@ export function createNavigation(initialView, onChange, closeOverlay, onRoot, in
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isGestureBlocked = typeof options?.isGestureBlocked === 'function' ? options.isGestureBlocked : () => false;
 
+  const VALID_SCREENS = ['unify', 'home', 'setup', 'game', 'stats', 'words', 'tod-setup', 'tod-play', 'never-setup', 'never-play'];
+
   const set = (screen, replace = false, step = currentStep) => {
     history[replace ? 'replaceState' : 'pushState'](
       { alias: true, screen, step: screen === 'setup' ? step : null },
@@ -13,11 +15,11 @@ export function createNavigation(initialView, onChange, closeOverlay, onRoot, in
   };
 
   if (!history.state?.alias) {
-    set(standalone ? 'root' : 'home', true);
-    if (standalone) set('home');
-    if (initialView === 'setup') set('setup', false, initialStep);
-    if (['stats', 'words'].includes(initialView)) set(initialView);
-    if (initialView === 'game') set('game');
+    set(standalone ? 'root' : 'unify', true);
+    if (standalone) set('unify');
+    if (initialView !== 'unify' && VALID_SCREENS.includes(initialView)) {
+      set(initialView, false, initialStep);
+    }
   } else {
     set(initialView, true);
   }
@@ -28,13 +30,13 @@ export function createNavigation(initialView, onChange, closeOverlay, onRoot, in
       return;
     }
     if (event.state?.screen === 'root') {
-      set('home', false, 0);
-      current = 'home';
-      onChange('home');
+      set('unify', false, 0);
+      current = 'unify';
+      onChange('unify');
       onRoot();
       return;
     }
-    if (!event.state?.alias || !['home', 'setup', 'game', 'stats', 'words'].includes(event.state.screen)) return;
+    if (!event.state?.alias || !VALID_SCREENS.includes(event.state.screen)) return;
     current = event.state.screen;
     if (current === 'setup') {
       currentStep = Number.isInteger(event.state.step) ? Math.min(2, Math.max(0, event.state.step)) : 0;
@@ -47,7 +49,7 @@ export function createNavigation(initialView, onChange, closeOverlay, onRoot, in
     if (
       event.pointerType !== 'touch' ||
       isGestureBlocked() ||
-      event.target.closest('input,select,button,a,summary,dialog,.word-card,.deck-area,.playing-layout')
+      event.target.closest('input,select,button,a,summary,dialog,.word-card,.deck-area,.playing-layout,.tod-wheel-wrap')
     ) return;
     touch = { x: event.clientX, y: event.clientY, time: Date.now() };
   }, { passive: true });
@@ -76,7 +78,7 @@ export function createNavigation(initialView, onChange, closeOverlay, onRoot, in
         return;
       }
       currentStep = step;
-      set(view, view === 'home');
+      set(view, view === 'unify');
       current = view;
     },
     back() {

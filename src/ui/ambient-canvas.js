@@ -1,14 +1,20 @@
+import { createUnifySceneEngine } from './unify-scene.js?v=46';
+
 /**
- * Live 2D Pixel Winter World (Stardew Valley Winter Star inspired):
+ * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:
  * - Crisp `imageSmoothingEnabled = false` virtual pixel canvas
- * - Waving aurora, shooting stars, clouds, birds, winding village path, fences, cozy cat & owl
- * - Scripted 2D camera pan/zoom choreography across screens
+ * - Seamless horizontal world camera between Alias (-1), Unify Hub (0), and Truth or Dare Hearth (+1)
  * - Dynamic game reactivity: active team particle bursts, urgent blizzard (<10s), time freeze frost
  * - Interactive tap surprises with Stardew pixel emote bubbles (heart / note / star)
  */
 export function createWinterCanvas(canvas, fxCanvas = null) {
   const noop = {
     setScene() {},
+    setWorldPos() {},
+    getWorldPos() { return { x: 0, y: 0 }; },
+    setHeatMood() {},
+    setTodState() {},
+    triggerRoomAnim() {},
     setTeamColor() {},
     setUrgent() {},
     burstAt() {},
@@ -112,7 +118,14 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     screenH = Math.max(1, window.innerHeight);
     const scale = Math.max(1.5, Math.min(screenW, screenH) / 192);
     vW = Math.max(170, Math.min(340, Math.round(screenW / scale)));
-    vH = Math.max(320, Math.round((vW * screenH) / screenW));
+    const rawVH = Math.round((vW * screenH) / screenW);
+    if (rawVH < 320) {
+      // Avoid horizontal stretch on wide/compact viewports where minimum height kicks in
+      vH = 320;
+      vW = Math.max(170, Math.min(420, Math.round((vH * screenW) / screenH)));
+    } else {
+      vH = rawVH;
+    }
     canvas.width = vW;
     canvas.height = vH;
     ctx.imageSmoothingEnabled = false;
@@ -195,6 +208,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       maxLife: 1.35
     });
   }
+
+  const unify = createUnifySceneEngine({
+    spawnParticles: spawnPixelParticles,
+    spawnBubble
+  });
 
   function launchFirework(xFrac = null) {
     if (reduceMotion()) return;
@@ -676,41 +694,48 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       }
     }
 
+    unify.advanceTimers(dt, reduceMotion());
+
     const light = isLightTheme();
-    ctx.save();
-    if (cam.zoom !== 1) {
-      ctx.translate(vW * 0.5, vH * 0.5);
-      ctx.scale(cam.zoom, cam.zoom);
-      ctx.translate(-vW * 0.5, -vH * 0.5);
-    }
-
-    drawSkyAndAurora(dt, light);
-    drawCloudsAndBirds(dt, light);
-
     const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
-    const groundRatio = isVictory ? 0.72 : scene === 'home' ? 0.56 : 0.60;
-    const groundY = Math.round(vH * groundRatio + cam.y * 0.7);
-    drawMountains(groundY, light);
-    drawSceneObjects(dt, groundY, light);
-
-    // Two-depth pixel snow drift (accelerates smoothly during countdown or urgent final 10s)
-    const stormBoost = scene === 'countdown' ? 3.2 : isUrgent ? 2.4 : 1.0;
-    const windShift = scene === 'countdown' || isUrgent ? 0.045 : 0;
-    for (const s of SNOW) {
-      if (!reduceMotion()) {
-        s.y += s.vy * stormBoost * dt;
-        s.x += (Math.sin(elapsed * 1.4 + s.phase) * 0.012 + windShift) * dt;
-        if (s.y > 1.02) { s.y = -0.02; s.x = Math.random(); }
-        if (s.x < -0.02) s.x = 1.02;
-        if (s.x > 1.02) s.x = -0.02;
+    if (!unify.isAliasSettled()) {
+      unify.drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion(), light);
+      drawBubbles(dt);
+    } else {
+      ctx.save();
+      if (cam.zoom !== 1) {
+        ctx.translate(vW * 0.5, vH * 0.5);
+        ctx.scale(cam.zoom, cam.zoom);
+        ctx.translate(-vW * 0.5, -vH * 0.5);
       }
-      const alpha = s.depth === 2 ? 0.92 : 0.62;
-      pxRect(s.x * vW, s.y * vH, s.depth, s.depth, `rgba(255,255,255,${alpha})`);
+
+      drawSkyAndAurora(dt, light);
+      drawCloudsAndBirds(dt, light);
+
+      const groundRatio = isVictory ? 0.72 : scene === 'home' ? 0.56 : 0.60;
+      const groundY = Math.round(vH * groundRatio + cam.y * 0.7);
+      drawMountains(groundY, light);
+      drawSceneObjects(dt, groundY, light);
+
+      // Two-depth pixel snow drift (accelerates smoothly during countdown or urgent final 10s)
+      const stormBoost = scene === 'countdown' ? 3.2 : isUrgent ? 2.4 : 1.0;
+      const windShift = scene === 'countdown' || isUrgent ? 0.045 : 0;
+      for (const s of SNOW) {
+        if (!reduceMotion()) {
+          s.y += s.vy * stormBoost * dt;
+          s.x += (Math.sin(elapsed * 1.4 + s.phase) * 0.012 + windShift) * dt;
+          if (s.y > 1.02) { s.y = -0.02; s.x = Math.random(); }
+          if (s.x < -0.02) s.x = 1.02;
+          if (s.x > 1.02) s.x = -0.02;
+        }
+        const alpha = s.depth === 2 ? 0.92 : 0.62;
+        pxRect(s.x * vW, s.y * vH, s.depth, s.depth, `rgba(255,255,255,${alpha})`);
+      }
+
+      drawBubbles(dt);
+
+      ctx.restore();
     }
-
-    drawBubbles(dt);
-
-    ctx.restore();
 
     // Foreground pixel overlay: fireworks & answer/tap particle bursts appear ABOVE UI panels
     const overlayCtx = fxCtx || ctx;
@@ -792,6 +817,21 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       }
       scene = next;
     },
+    setWorldPos(targetPos, durationMs = 0, onArrive = null) {
+      unify.transitionTo(targetPos, durationMs, onArrive);
+    },
+    getWorldPos() {
+      return unify.getWorldPos();
+    },
+    setHeatMood(heat) {
+      unify.setHeatMood(heat);
+    },
+    setTodState(next) {
+      unify.setTodState(next);
+    },
+    triggerRoomAnim(name, amount = 1) {
+      unify.triggerAnim(name, amount);
+    },
     setTeamColor(color) {
       if (color) teamColorHex = color;
     },
@@ -813,11 +853,14 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       launchFirework(0.75);
       spawnPixelParticles(vW * 0.5, vH * 0.35, 'win', Math.min(40, count));
     },
-    interactAt(clientX, clientY) {
+    interactAt(clientX, clientY, onToast = null) {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       const vx = ((clientX - rect.left) / rect.width) * vW;
       const vy = ((clientY - rect.top) / rect.height) * vH;
+      if (!unify.isAliasSettled()) {
+        return unify.interactAtVirtual(vx, vy, vW, vH, onToast);
+      }
       if (inside(hitZones.cat, vx, vy)) {
         catJumpVel = -54;
         catJumpY = -1;

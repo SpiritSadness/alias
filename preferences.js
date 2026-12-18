@@ -1,4 +1,4 @@
-let theme = document.documentElement.dataset.theme || 'dark';
+let theme = (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || 'dark';
 let soundEnabled = true;
 try { soundEnabled = localStorage.getItem('alias-sound') !== 'off'; } catch { /* Defaults are usable without storage. */ }
 let audioContext;
@@ -9,6 +9,14 @@ const icon = enabled => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1
 const themeIcon = isDark => isDark
   ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>'
   : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.5A8.5 8.5 0 0 1 9.5 3.8a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>';
+
+export function isSoundEnabled() {
+  return soundEnabled;
+}
+
+export function renderSoundSvg(enabled = soundEnabled) {
+  return icon(enabled);
+}
 
 export function renderPreferences() {
   return `<button class="sd-icon-btn" type="button" data-action="toggle-theme" aria-label="${theme === 'dark' ? 'Включить дневное небо' : 'Включить ночное небо'}" title="Сменить время суток">${themeIcon(theme === 'dark')}</button><button class="sd-icon-btn" type="button" data-action="toggle-sound" aria-label="${soundEnabled ? 'Выключить звуки' : 'Включить звуки'}" aria-pressed="${soundEnabled}" title="${soundEnabled ? 'Звук включён' : 'Звук выключен'}">${icon(soundEnabled)}</button>`;
@@ -150,6 +158,12 @@ export function togglePreference(action) {
   }
   for (const holder of document.querySelectorAll('.preference-buttons')) {
     holder.innerHTML = renderPreferences();
+  }
+  for (const btn of document.querySelectorAll('[data-unify-sound]')) {
+    btn.innerHTML = icon(soundEnabled);
+    btn.setAttribute('aria-pressed', String(soundEnabled));
+    btn.setAttribute('aria-label', soundEnabled ? 'Выключить звуки' : 'Включить звуки');
+    btn.title = soundEnabled ? 'Звук включён' : 'Звук выключен';
   }
   playSound('tap');
 }

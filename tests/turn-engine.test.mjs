@@ -45,7 +45,7 @@ test('validateRoster and validateRules catch invalid inputs', () => {
   assert.equal(validateRules(draft), null);
 
   const dup = createInitialDraft();
-  dup.teams[1].players[0] = 'Аня';
+  dup.teams[1].players[0] = draft.teams[0].players[0];
   assert.ok(validateRoster(dup));
 
   const badRules = createInitialDraft();

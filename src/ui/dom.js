@@ -1,4 +1,4 @@
-import { renderPreferences } from '../../preferences.js?v=44';
+import { renderPreferences } from '../../preferences.js?v=46';
 
 export const PX_STAR = '<svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="5" y="1" width="2" height="10" fill="#ffe16b"/><rect x="1" y="5" width="10" height="2" fill="#ffe16b"/><rect x="3" y="3" width="6" height="6" fill="#ffbf36"/><rect x="5" y="4" width="2" height="4" fill="#fff8cf"/></svg>';
 export const PX_PINE = '<svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="5" y="1" width="2" height="2" fill="#8be082"/><rect x="3" y="3" width="6" height="3" fill="#4da653"/><rect x="2" y="6" width="8" height="3" fill="#2f7d38"/><rect x="5" y="9" width="2" height="2" fill="#5c3018"/></svg>';
@@ -91,7 +91,7 @@ export function roundName(game, number = game?.roundNumber || 1) {
 
 export function renderHeader(view, centerTitle = '') {
   const left = view === 'home'
-    ? '<span aria-hidden="true"></span>'
+    ? '<button class="sd-icon-btn unify-back-pill" type="button" data-action="back-unify" aria-label="Вернуться в Unify">‹ Unify</button>'
     : '<button class="sd-icon-btn" type="button" data-action="back" aria-label="Назад">←</button>';
   const center = centerTitle
     ? `<div class="sd-wood top-plaque">${esc(centerTitle)}</div>`

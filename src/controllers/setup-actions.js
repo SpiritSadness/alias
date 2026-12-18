@@ -1,8 +1,8 @@
 import { selectedCategories } from '../../game-rules.js?v=41';
 import { playStyle } from '../../play-modes.js?v=43';
-import { clampInt } from '../engine/game-state.js?v=45';
+import { clampInt } from '../engine/game-state.js?v=46';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=41';
-import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=45';
+import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=46';
 
 export const MAX_PLAYERS_PER_TEAM = 10;
 
@@ -45,7 +45,7 @@ const NUMERIC_FIELDS = {
 /**
  * Handle setup wizard button actions cleanly; returns true if handled.
  */
-export function handleSetupAction({ action, button, draft, root, wordPool, render, persistUi }) {
+export function handleSetupAction({ action, button, draft, root, wordPool, render, persistUi, unifyPlayers = [] }) {
   if (action === 'set-number-preset') {
     const field = button.dataset.field;
     const val = Number(button.dataset.value);
@@ -169,6 +169,37 @@ export function handleSetupAction({ action, button, draft, root, wordPool, rende
       team.players.splice(playerIdx, 1);
       render(true);
     }
+    return true;
+  }
+  if (action === 'alias-import-tod') {
+    if (!Array.isArray(unifyPlayers) || unifyPlayers.length < 2) return true;
+    const list = unifyPlayers.slice(0, 12);
+    draft.participants = list.map((name, i) => ({
+      id: draft.participants[i]?.id || crypto.randomUUID(),
+      name
+    }));
+    while (draft.participants.length < 3) {
+      draft.participants.push({
+        id: draft.participants[draft.participants.length]?.id || crypto.randomUUID(),
+        name: `Игрок ${draft.participants.length + 1}`
+      });
+    }
+    if (playStyle(draft) === 'versus') {
+      draft.teams[0].players = list.slice(0, 1);
+      draft.teams[1].players = list.slice(1, 2);
+    } else if (draft.teams.length >= 2) {
+      const targetTeams = Math.max(2, draft.teams.length);
+      for (let t = 0; t < targetTeams; t++) draft.teams[t].players = [];
+      list.forEach((name, i) => {
+        draft.teams[i % targetTeams].players.push(name);
+      });
+      for (let t = 0; t < targetTeams; t++) {
+        while (draft.teams[t].players.length < 2) {
+          draft.teams[t].players.push(`Игрок ${t * 2 + draft.teams[t].players.length + 1}`);
+        }
+      }
+    }
+    render(true);
     return true;
   }
   if (action === 'randomize-teams') {

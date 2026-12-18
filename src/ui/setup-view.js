@@ -1,9 +1,9 @@
 import { PACKS } from '../../words.js?v=41';
 import { selectedCategories, teamColor } from '../../game-rules.js?v=41';
 import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=43';
-import { SETUP_STEPS } from '../engine/game-state.js?v=45';
+import { SETUP_STEPS } from '../engine/game-state.js?v=46';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=41';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=44';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=46';
 
 export function categoryLabel(draft) {
   const selected = selectedCategories(draft);
@@ -74,7 +74,7 @@ function quickChips(field, currentVal, options, suffix = '') {
   ).join('')}</div>`;
 }
 
-function setupPlayersTab(draft) {
+function setupPlayersTab(draft, unifyPlayers = []) {
   const activeStyle = playStyle(draft);
   const hints = { teams: 'Объясняете своей команде', pairs: 'Каждый каждому по очереди', versus: 'Угадывает другая команда' };
   const addBtn = activeStyle === 'pairs'
@@ -82,13 +82,17 @@ function setupPlayersTab(draft) {
     : activeStyle === 'teams'
       ? `<button class="add-inline-btn" type="button" data-action="add-team" ${draft.teams.length >= 6 ? 'disabled' : ''}>+ Команда</button>`
       : '';
+  const hasUnifyNames = Array.isArray(unifyPlayers) && unifyPlayers.length >= 2;
 
   return `<div class="segmented play-style-bar" role="group" aria-label="Формат игры">
       ${PLAY_STYLES.map(s => `<button type="button" class="${activeStyle === s.id ? 'active' : ''}" data-action="set-play-style" data-value="${s.id}" aria-pressed="${activeStyle === s.id}">${s.name}</button>`).join('')}
     </div>
     <div class="setup-subbar">
       <span class="tab-hint">${hints[activeStyle]}</span>
-      ${activeStyle !== 'pairs' ? `<button class="dice-btn" type="button" data-action="randomize-teams" title="Случайные названия команд">${PX_DICE}<span>Названия</span></button>` : ''}
+      <div class="setup-subbar-tools">
+        ${hasUnifyNames ? '<button class="dice-btn" type="button" data-action="alias-import-tod" title="Подставить игроков из компании Unify"><span>Из Unify</span></button>' : ''}
+        ${activeStyle !== 'pairs' ? `<button class="dice-btn" type="button" data-action="randomize-teams" title="Случайные названия команд">${PX_DICE}<span>Названия</span></button>` : ''}
+      </div>
     </div>
     <div class="team-grid">${teamFields(draft)}</div>
     ${addBtn}`;
@@ -159,10 +163,10 @@ function setupWordsTab(draft, wordPool) {
     ${draft.allowRepeats ? '<p class="field-note">Повторы включены: слова не повторятся в этой партии, а запас в «Словаре» не изменится.</p>' : ''}`;
 }
 
-export function renderSetupView({ draft, wordPool }) {
+export function renderSetupView({ draft, wordPool, unifyPlayers = [] }) {
   const step = Math.min(2, Math.max(0, Number(draft.setupStep) || 0));
   const content = step === 0
-    ? setupPlayersTab(draft)
+    ? setupPlayersTab(draft, unifyPlayers)
     : step === 1
       ? setupRulesTab(draft)
       : setupWordsTab(draft, wordPool);

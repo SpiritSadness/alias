@@ -1,8 +1,8 @@
 {
-  "name": "Alias",
-  "short_name": "Alias",
+  "name": "Unify",
+  "short_name": "Unify",
   "id": "./",
-  "description": "Игра в слова для друзей",
+  "description": "Игры для компании без интернета",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
@@ -15,25 +15,25 @@
   "theme_color": "#182447",
   "icons": [
     {
-      "src": "./icon-192-v18.png",
+      "src": "./icon-192-v46.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-512-v18.png",
+      "src": "./icon-512-v46.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-maskable-v18.png",
+      "src": "./icon-maskable-v46.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "./icon.svg?v=18",
+      "src": "./icon.svg?v=46",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

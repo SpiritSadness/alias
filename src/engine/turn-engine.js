@@ -1,7 +1,7 @@
 import { buildTurnSummary, targetOutcome, tieContenders } from '../../game-rules.js?v=41';
 import { playStyle, turnRoles, advanceTurn, nextCycle, lastGuessers, applyScore, undoScore } from '../../play-modes.js?v=43';
 import { turnWords } from '../../review.js?v=41';
-import { defaultRoles, stealSpaces, stealsEnabled, needsFullCircle, cycleSize } from './game-state.js?v=45';
+import { defaultRoles, stealSpaces, stealsEnabled, needsFullCircle, cycleSize } from './game-state.js?v=46';
 import { pickTurnChallenge, shouldAssignChallenge } from './party-challenges.js?v=41';
 
 function assignUpcomingChallenge(game, random = Math.random) {

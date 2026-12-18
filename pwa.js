@@ -25,14 +25,14 @@ function installationSteps() {
   const android = /Android/.test(navigator.userAgent);
   if (ios) return '<p>В Safari откройте меню «Поделиться» и выберите «На экран Домой». Включите «Открывать как веб-приложение», если такой переключатель есть, и нажмите «Добавить».</p>';
   if (android) return '<p>Откройте меню браузера ⋮ и выберите «Установить приложение» или «Добавить на главный экран».</p>';
-  return '<p>В Chrome или Edge нажмите значок установки в адресной строке или выберите «Установить Alias» в меню браузера.</p>';
+  return '<p>В Chrome или Edge нажмите значок установки в адресной строке или выберите «Установить Unify» в меню браузера.</p>';
 }
 
 export function renderInstallHint() {
   if (installed) return offlineReady ? '<p class="offline-note" role="status">✓ Готово к игре без интернета</p>' : '';
   const hidden = Date.now() - dismissedAt < 7 * 24 * 60 * 60 * 1000;
-  return `${hidden ? '<button class="install-link" data-action="install-help">Добавить на главный экран</button>' : `<aside class="install-hint" aria-label="Установка приложения"><span class="install-icon" aria-hidden="true">↗</span><div><strong>Alias под рукой</strong><p>${offlineReady ? 'Сохраните на главный экран и играйте без интернета.' : 'Добавьте на главный экран, чтобы открывать как приложение.'}</p><button class="install-link" data-action="install-open">${installPrompt ? 'Установить приложение' : 'Как добавить'} →</button></div><button class="install-dismiss" data-action="install-dismiss" aria-label="Скрыть подсказку установки">×</button></aside>`}
-    <dialog class="install-dialog" id="install-dialog" aria-labelledby="install-title"><div class="install-dialog-head"><h2 id="install-title">Alias как приложение</h2><button class="icon-button" data-action="install-close" aria-label="Закрыть инструкцию">×</button></div>${installationSteps()}<p class="field-note">${offlineReady ? 'Игра и весь словарь уже сохранены для работы без интернета.' : 'После первого открытия дождитесь загрузки игры и словаря — тогда они будут доступны без интернета.'}</p><button class="button button-primary button-full" data-action="install-close">Понятно</button></dialog>`;
+  return `${hidden ? '<button class="install-link" data-action="install-help">Добавить на главный экран</button>' : `<aside class="install-hint" aria-label="Установка приложения"><span class="install-icon" aria-hidden="true">↗</span><div><strong>Unify под рукой</strong><p>${offlineReady ? 'Сохраните на главный экран и играйте без интернета.' : 'Добавьте на главный экран, чтобы открывать как приложение.'}</p><button class="install-link" data-action="install-open">${installPrompt ? 'Установить приложение' : 'Как добавить'} →</button></div><button class="install-dismiss" data-action="install-dismiss" aria-label="Скрыть подсказку установки">×</button></aside>`}
+    <dialog class="install-dialog" id="install-dialog" aria-labelledby="install-title"><div class="install-dialog-head"><h2 id="install-title">Unify как приложение</h2><button class="icon-button" data-action="install-close" aria-label="Закрыть инструкцию">×</button></div>${installationSteps()}<p class="field-note">${offlineReady ? 'Приложение и все игры уже сохранены для работы без интернета.' : 'После первого открытия дождитесь загрузки данных — тогда всё будет доступно без интернета.'}</p><button class="button button-primary button-full" data-action="install-close">Понятно</button></dialog>`;
 }
 
 export async function handleInstallAction(action) {
@@ -69,7 +69,7 @@ export async function initPwa(callback) {
   onChange = callback;
   if (!('serviceWorker' in navigator)) return;
   try {
-    const registration = await navigator.serviceWorker.register('./sw.js?v=45');
+    const registration = await navigator.serviceWorker.register('./sw.js?v=46');
     await navigator.serviceWorker.ready;
     await checkOffline(registration);
     navigator.serviceWorker.addEventListener('controllerchange', () => checkOffline(registration));

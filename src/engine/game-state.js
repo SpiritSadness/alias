@@ -20,9 +20,9 @@ export function createInitialDraft() {
     setupFurthest: 2,
     playStyle: 'teams',
     participants: [
-      { id: 'person-a', name: 'Аня' },
-      { id: 'person-b', name: 'Саша' },
-      { id: 'person-c', name: 'Дима' }
+      { id: 'person-a', name: 'Игрок 1' },
+      { id: 'person-b', name: 'Игрок 2' },
+      { id: 'person-c', name: 'Игрок 3' }
     ],
     mode: 'classic',
     timerMode: 'round',
@@ -40,8 +40,8 @@ export function createInitialDraft() {
     stealEnabled: false,
     partyMode: 'off',
     teams: [
-      { id: 'team-a', name: 'Команда А', players: ['Аня', 'Саша'] },
-      { id: 'team-b', name: 'Команда Б', players: ['Дима', 'Катя'] }
+      { id: 'team-a', name: 'Команда А', players: ['Игрок 1', 'Игрок 2'] },
+      { id: 'team-b', name: 'Команда Б', players: ['Игрок 3', 'Игрок 4'] }
     ]
   };
 }

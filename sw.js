@@ -1,4 +1,4 @@
-const CACHE = 'alias-static-v45';
+const CACHE = 'unify-static-v47';
 const FILES = [
   './',
   './index.html',
@@ -15,49 +15,55 @@ const FILES = [
   './assets/fonts/alias-font-10.woff2',
   './assets/fonts/alias-font-11.woff2',
   './assets/fonts/alias-font-12.woff2',
-  './styles.css?v=45',
+  './styles.css?v=46',
   './appearance.js?v=30',
-  './entry.js?v=45',
-  './app.js?v=45',
+  './entry.js?v=46',
+  './app.js?v=46',
   './game-rules.js?v=41',
   './play-modes.js?v=43',
   './history.js?v=41',
   './review.js?v=41',
   './session.js?v=43',
   './storage.js?v=45',
-  './navigation.js?v=41',
-  './pwa.js?v=45',
-  './preferences.js?v=44',
+  './navigation.js?v=46',
+  './pwa.js?v=46',
+  './preferences.js?v=46',
   './words.js?v=41',
   './word-bank.js?v=41',
   './definitions.js?v=41',
-  './src/engine/game-state.js?v=45',
+  './src/data/tod-prompts.js?v=46',
+  './src/data/never-prompts.js?v=46',
+  './src/engine/game-state.js?v=46',
   './src/engine/turn-engine.js?v=45',
   './src/engine/party-challenges.js?v=41',
   './src/engine/match-stats.js?v=45',
   './src/services/word-pool.js?v=45',
+  './src/services/tod-deck.js?v=46',
+  './src/services/never-deck.js?v=46',
   './src/services/definitions-loader.js?v=41',
   './src/services/diagnostics.js?v=41',
   './src/services/action-queue.js?v=41',
   './src/services/game-store.js?v=45',
-  './src/controllers/setup-actions.js?v=45',
-  './src/ui/dom.js?v=44',
+  './src/controllers/setup-actions.js?v=46',
+  './src/ui/dom.js?v=46',
   './src/ui/home-view.js?v=45',
   './src/ui/stats-view.js?v=45',
   './src/ui/words-view.js?v=45',
-  './src/ui/setup-view.js?v=45',
+  './src/ui/setup-view.js?v=46',
   './src/ui/game-view.js?v=45',
+  './src/ui/unify-view.js?v=46',
   './src/ui/dialogs.js?v=44',
   './src/ui/scroll-preserve.js?v=38',
-  './src/ui/ambient-canvas.js?v=30',
+  './src/ui/ambient-canvas.js?v=46',
+  './src/ui/unify-scene.js?v=46',
   './src/ui/motion.js?v=30',
   './src/ui/deck-controller.js?v=28',
-  './manifest.webmanifest?v=30',
-  './icon.svg?v=18',
-  './icon-192-v18.png',
-  './icon-512-v18.png',
-  './icon-maskable-v18.png',
-  './apple-touch-icon-v18.png',
+  './manifest.webmanifest?v=46',
+  './icon.svg?v=46',
+  './icon-192-v46.png',
+  './icon-512-v46.png',
+  './icon-maskable-v46.png',
+  './apple-touch-icon-v46.png',
   './word-data-notice.txt'
 ];
 
@@ -74,7 +80,7 @@ self.addEventListener('activate', event => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(key => /^(alias-static-|svoyi-slova-static-)/.test(key) && key !== CACHE)
+          .filter(key => /^(unify-static-|alias-static-|svoyi-slova-static-)/.test(key) && key !== CACHE)
           .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())

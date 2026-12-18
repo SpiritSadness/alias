@@ -99,13 +99,16 @@ test('PWA sw.js FILES list covers all imported modules and assets with consisten
   }
 });
 
-test('App name remains Alias across index.html, manifest, and UI header', async () => {
+test('App is rebranded to Unify across index.html, manifest, and PWA while Alias game header remains intact', async () => {
   const indexHtml = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
   const manifest = JSON.parse(await fs.readFile(path.join(ROOT_DIR, 'manifest.webmanifest'), 'utf8'));
+  const pwaJs = await fs.readFile(path.join(ROOT_DIR, 'pwa.js'), 'utf8');
   const domJs = await fs.readFile(path.join(ROOT_DIR, 'src/ui/dom.js'), 'utf8');
 
-  assert.match(indexHtml, /<title>Alias\b/);
-  assert.equal(manifest.name, 'Alias');
-  assert.equal(manifest.short_name, 'Alias');
+  assert.match(indexHtml, /<title>Unify\b/);
+  assert.match(indexHtml, /apple-mobile-web-app-title" content="Unify"/);
+  assert.equal(manifest.name, 'Unify');
+  assert.equal(manifest.short_name, 'Unify');
+  assert.match(pwaJs, /Unify/);
   assert.match(domJs, />Alias<\/span>/);
 });
