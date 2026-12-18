@@ -69,9 +69,16 @@ export async function initPwa(callback) {
   onChange = callback;
   if (!('serviceWorker' in navigator)) return;
   try {
-    const registration = await navigator.serviceWorker.register('./sw.js?v=25');
+    const registration = await navigator.serviceWorker.register('./sw.js?v=42');
     await navigator.serviceWorker.ready;
     await checkOffline(registration);
     navigator.serviceWorker.addEventListener('controllerchange', () => checkOffline(registration));
+    let lastUpdateCheck = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && Date.now() - lastUpdateCheck > 5 * 60 * 1000) {
+        lastUpdateCheck = Date.now();
+        registration.update().catch(() => {});
+      }
+    });
   } catch (error) { console.warn('Офлайн-режим пока недоступен', error); }
 }

@@ -1,0 +1,861 @@
+/**
+ * Live 2D Pixel Winter World (Stardew Valley Winter Star inspired):
+ * - Crisp `imageSmoothingEnabled = false` virtual pixel canvas
+ * - Waving aurora, shooting stars, clouds, birds, winding village path, fences, cozy cat & owl
+ * - Scripted 2D camera pan/zoom choreography across screens
+ * - Dynamic game reactivity: active team particle bursts, urgent blizzard (<10s), time freeze frost
+ * - Interactive tap surprises with Stardew pixel emote bubbles (heart / note / star)
+ */
+export function createWinterCanvas(canvas, fxCanvas = null) {
+  const noop = {
+    setScene() {},
+    setTeamColor() {},
+    setUrgent() {},
+    burstAt() {},
+    triggerTimeFreeze() {},
+    burstCelebration() {},
+    interactAt() { return null; },
+    destroy() {}
+  };
+  if (!canvas) return noop;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return noop;
+  const fxCtx = fxCanvas ? fxCanvas.getContext('2d', { alpha: true }) : null;
+
+  const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const isLightTheme = () => document.documentElement.dataset.theme === 'light';
+
+  let vW = 240;
+  let vH = 520;
+  let screenW = 360;
+  let screenH = 800;
+  let rafId = 0;
+  let running = false;
+  let scene = 'home';
+  let teamColorHex = '#ffe16b';
+  let isUrgent = false;
+  let lastTime = performance.now();
+  let elapsed = 0;
+  let celebrationEnd = 0;
+  let freezeFlash = 0;
+  let treeFlashTimer = 0;
+  let snowmanHopVel = 0;
+  let snowmanHopY = 0;
+  let roofBounce = 0;
+  let owlFlutter = 0;
+  let catJumpVel = 0;
+  let catJumpY = 0;
+
+  // Scripted 2D camera spring state (pan gently down into village on launch)
+  const cam = { x: 0, y: 42, zoom: 1.0, tx: 0, ty: 0, tzoom: 1.0 };
+
+  const CLOUD_PRESETS = [
+    { x: 18, y: 112, w: 54, speed: 3.2 },
+    { x: 146, y: 84, w: 68, speed: 2.3 },
+    { x: 82, y: 150, w: 46, speed: 4.1 },
+    { x: 210, y: 126, w: 42, speed: 2.8 }
+  ];
+
+  const BIRDS = [
+    { x: -12, y: 156, speed: 14, phase: 0 },
+    { x: -24, y: 163, speed: 14, phase: 0.7 },
+    { x: -32, y: 154, speed: 14, phase: 1.3 }
+  ];
+
+  const STARS = Array.from({ length: 28 }, (_, i) => ({
+    x: (i * 47 + 19) % 256,
+    y: (i * 31 + 11) % 175,
+    phase: i * 0.9,
+    bright: i % 3 === 0
+  }));
+
+  const SNOW = Array.from({ length: 76 }, (_, i) => ({
+    x: ((i * 73) % 280) / 280,
+    y: ((i * 137) % 600) / 600,
+    depth: i % 3 === 0 ? 2 : 1,
+    vy: 0.032 + (i % 5) * 0.011,
+    phase: i * 0.7
+  }));
+
+  const FIREFLIES = Array.from({ length: 12 }, (_, i) => ({
+    bx: 0.56 + (i % 6) * 0.06,
+    by: 0.56 + Math.floor(i / 6) * 0.08,
+    phase: i * 1.15,
+    speed: 0.7 + (i % 3) * 0.35
+  }));
+
+  const smokePuffs = [];
+  let smokeTimer = 0;
+  const particles = [];
+  const fireworks = [];
+  const bubbles = [];
+  let fwCooldown = 0.25;
+  let meteorCooldown = 4.5;
+  let meteor = null;
+
+  // Hitboxes updated in virtual coords on draw for interactive taps
+  const hitZones = {
+    cabin: { x: 0, y: 0, w: 0, h: 0 },
+    tree: { x: 0, y: 0, w: 0, h: 0 },
+    snowman: { x: 0, y: 0, w: 0, h: 0 },
+    cat: { x: 0, y: 0, w: 0, h: 0 },
+    owl: { x: 0, y: 0, w: 0, h: 0 }
+  };
+
+  function pxRect(x, y, w, h, color, target = ctx) {
+    target.fillStyle = color;
+    target.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  function resize() {
+    screenW = Math.max(1, window.innerWidth);
+    screenH = Math.max(1, window.innerHeight);
+    const scale = Math.max(1.5, Math.min(screenW, screenH) / 192);
+    vW = Math.max(170, Math.min(340, Math.round(screenW / scale)));
+    vH = Math.max(320, Math.round((vW * screenH) / screenW));
+    canvas.width = vW;
+    canvas.height = vH;
+    ctx.imageSmoothingEnabled = false;
+    if (fxCanvas && fxCtx) {
+      fxCanvas.width = vW;
+      fxCanvas.height = vH;
+      fxCtx.imageSmoothingEnabled = false;
+    }
+  }
+
+  function updateCameraTargets() {
+    switch (scene) {
+      case 'home':
+        cam.tx = 0; cam.ty = 0; cam.tzoom = 1.0;
+        break;
+      case 'setup':
+        cam.tx = 6; cam.ty = -14; cam.tzoom = 1.04;
+        break;
+      case 'stats':
+        cam.tx = -6; cam.ty = -10; cam.tzoom = 1.04;
+        break;
+      case 'words':
+        cam.tx = 8; cam.ty = -12; cam.tzoom = 1.04;
+        break;
+      case 'handoff':
+      case 'suddenHandoff':
+        cam.tx = -8; cam.ty = -16; cam.tzoom = 1.07;
+        break;
+      case 'countdown':
+        cam.tx = 0; cam.ty = -22; cam.tzoom = 1.15;
+        break;
+      case 'playing':
+      case 'suddenWord':
+        cam.tx = 0; cam.ty = -26; cam.tzoom = isUrgent ? 1.16 : 1.12;
+        break;
+      case 'finished':
+      case 'roundFinished':
+      case 'roundResult':
+      case 'drawFinished':
+        cam.tx = 0; cam.ty = 48; cam.tzoom = 0.96;
+        break;
+      default:
+        cam.tx = 0; cam.ty = -8; cam.tzoom = 1.02;
+    }
+  }
+
+  function spawnPixelParticles(vx, vy, tone = 'gold', count = 16) {
+    if (reduceMotion()) return;
+    const palettes = {
+      gold: ['#ffe16b', '#fff5b8', '#eba84c', '#ffffff'],
+      frost: ['#aee4ff', '#ffffff', '#7bc4eb', '#dceeff'],
+      coral: ['#ff7a70', '#ffb86c', '#ffd6a5', '#ffffff'],
+      win: ['#ffe16b', '#ff6b72', '#7ce8d0', '#9ef08a', '#ffffff'],
+      team: [teamColorHex || '#ffe16b', '#ffe16b', '#ffffff', '#fff2b2']
+    };
+    const pal = palettes[tone] || palettes.gold;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 28 + Math.random() * 68;
+      particles.push({
+        x: vx + (Math.random() - 0.5) * 8,
+        y: vy + (Math.random() - 0.5) * 8,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 16,
+        size: Math.random() < 0.45 ? 2 : 1,
+        life: 0,
+        maxLife: 0.45 + Math.random() * 0.45,
+        color: pal[i % pal.length]
+      });
+    }
+  }
+
+  function spawnBubble(vx, vy, kind = 'heart') {
+    if (reduceMotion()) return;
+    bubbles.push({
+      x: Math.round(vx),
+      y: Math.round(vy),
+      kind,
+      life: 0,
+      maxLife: 1.35
+    });
+  }
+
+  function launchFirework(xFrac = null) {
+    if (reduceMotion()) return;
+    const pal = ['#ffe16b', '#ff6b72', '#7ce8d0', '#8ef58a', teamColorHex][Math.floor(Math.random() * 5)];
+    fireworks.push({
+      x: (xFrac ?? (0.12 + Math.random() * 0.76)) * vW,
+      y: vH * 0.76,
+      targetY: vH * (0.10 + Math.random() * 0.28),
+      vy: -(115 + Math.random() * 45),
+      color: pal
+    });
+  }
+
+  function drawSkyAndAurora(dt, light) {
+    const skyBands = light
+      ? ['#4d7cc4', '#6393d4', '#7eace6', '#9fc4ef', '#bfdcf7', '#ddecfb']
+      : ['#162142', '#1f2f59', '#2b4073', '#3c558d', '#5772a9', '#81a2d2'];
+    const bandH = Math.ceil((vH * 0.72) / skyBands.length);
+    for (let i = 0; i < skyBands.length; i++) {
+      const by = i * bandH;
+      pxRect(0, by, vW, bandH + 2, skyBands[i]);
+      if (i > 0) {
+        for (let dx = 0; dx < vW; dx += 2) {
+          pxRect(dx + (i % 2), by, 1, 2, skyBands[i - 1]);
+        }
+      }
+    }
+
+    const celestialX = Math.round(vW * 0.80 + cam.x * 0.08);
+    const celestialY = Math.round(vH * (scene === 'home' ? 0.27 : 0.13) + cam.y * 0.08);
+
+    if (light) {
+      // Bright winter pixel sun in morning sky
+      pxRect(celestialX - 10, celestialY - 10, 20, 20, 'rgba(255, 240, 148, 0.25)');
+      pxRect(celestialX - 7, celestialY - 7, 14, 14, 'rgba(255, 232, 118, 0.45)');
+      pxRect(celestialX - 5, celestialY - 5, 10, 10, '#ffe066');
+      pxRect(celestialX - 3, celestialY - 4, 6, 8, '#fff4b2');
+      pxRect(celestialX - 2, celestialY - 2, 4, 4, '#fffbe6');
+    } else {
+      // Twinkling night stars
+      for (const s of STARS) {
+        const sx = (s.x / 256) * vW;
+        const sy = (s.y / 520) * vH + cam.y * 0.12;
+        const pulse = Math.sin(elapsed * 2.1 + s.phase);
+        if (pulse < -0.55) continue;
+        pxRect(sx, sy, s.bright ? 2 : 1, s.bright ? 2 : 1, s.bright ? '#fff6bd' : '#e6f2ff');
+        if (s.bright && pulse > 0.45) {
+          pxRect(sx - 2, sy, 6, 1, 'rgba(255,246,189,0.4)');
+          pxRect(sx, sy - 2, 1, 5, 'rgba(255,246,189,0.4)');
+        }
+      }
+
+      // Pixel crescent moon with warm aura
+      pxRect(celestialX - 8, celestialY - 8, 16, 16, 'rgba(255, 244, 184, 0.14)');
+      pxRect(celestialX - 5, celestialY - 5, 10, 10, '#ffe88a');
+      pxRect(celestialX - 4, celestialY - 6, 8, 12, '#fff5b8');
+      pxRect(celestialX - 6, celestialY - 4, 12, 8, '#fff5b8');
+      // Cutout shadow circle shifted up-right in upper sky band shade to form crescent
+      pxRect(celestialX - 1, celestialY - 6, 8, 8, skyBands[0]);
+      pxRect(celestialX + 1, celestialY - 7, 6, 9, skyBands[1]);
+
+      // Waving pixel aurora curtain
+      const ribbonStart = Math.round(vW * 0.12 + cam.x * 0.14);
+      const cols = 24;
+      const colW = Math.max(3, Math.round((vW * 0.76) / cols));
+      const baseY = Math.round(vH * 0.15 + cam.y * 0.16);
+      for (let i = 0; i < cols; i++) {
+        const wave = Math.sin(elapsed * 0.85 + i * 0.42);
+        const cx = ribbonStart + i * colW;
+        const cy = baseY + Math.round(wave * 6);
+        const ch = 8 + Math.round((Math.cos(elapsed * 1.1 + i * 0.55) + 1) * 4);
+        const alpha = 0.08 + ((Math.sin(elapsed * 1.4 + i * 0.35) + 1) * 0.055);
+        pxRect(cx, cy, colW - 1, ch, `rgba(116, 236, 206, ${alpha.toFixed(2)})`);
+        pxRect(cx, cy + 2, colW - 1, Math.max(3, ch - 4), `rgba(156, 248, 224, ${(alpha * 0.85).toFixed(2)})`);
+      }
+
+      // Occasional pixel shooting star across the night sky
+      if (!reduceMotion()) {
+        if (!meteor) {
+          meteorCooldown -= dt;
+          if (meteorCooldown <= 0) {
+            meteor = {
+              x: vW * (0.2 + Math.random() * 0.35),
+              y: vH * (0.06 + Math.random() * 0.12),
+              vx: 115 + Math.random() * 45,
+              vy: 42 + Math.random() * 18,
+              life: 0,
+              maxLife: 0.72
+            };
+            meteorCooldown = 7 + Math.random() * 6;
+          }
+        } else {
+          meteor.life += dt;
+          meteor.x += meteor.vx * dt;
+          meteor.y += meteor.vy * dt;
+          const fade = Math.max(0, 1 - meteor.life / meteor.maxLife);
+          pxRect(meteor.x, meteor.y, 2, 2, `rgba(255, 247, 194, ${fade.toFixed(2)})`);
+          pxRect(meteor.x - 3, meteor.y - 1, 2, 1, `rgba(218, 242, 255, ${(fade * 0.7).toFixed(2)})`);
+          pxRect(meteor.x - 6, meteor.y - 2, 2, 1, `rgba(182, 224, 255, ${(fade * 0.4).toFixed(2)})`);
+          if (meteor.life >= meteor.maxLife) meteor = null;
+        }
+      }
+    }
+  }
+
+  function drawCloudsAndBirds(dt, light) {
+    const cMain = light ? '#f8fbff' : '#cfe3f6';
+    const cTop = light ? '#ffffff' : '#eef6fd';
+    const cShade = light ? '#bed5f0' : '#9ab8dc';
+    for (const cl of CLOUD_PRESETS) {
+      if (!reduceMotion()) cl.x += cl.speed * dt;
+      if (cl.x > vW + 24) cl.x = -cl.w - 14;
+      const cx = cl.x + cam.x * 0.22;
+      const cy = (cl.y / 520) * vH + cam.y * 0.22;
+      pxRect(cx, cy + 4, cl.w, 7, cShade);
+      pxRect(cx + 3, cy + 2, cl.w - 6, 8, cMain);
+      pxRect(cx + 8, cy - 1, cl.w - 16, 5, cTop);
+    }
+
+    const birdCol = light ? '#344c7a' : '#202d50';
+    for (const b of BIRDS) {
+      if (!reduceMotion()) b.x += b.speed * dt;
+      if (b.x > vW + 40) b.x = -40;
+      const bx = b.x + cam.x * 0.3;
+      const by = (b.y / 520) * vH + Math.sin(elapsed * 2 + b.phase) * 2.5 + cam.y * 0.3;
+      const wingUp = Math.sin(elapsed * 8 + b.phase) > 0;
+      pxRect(bx, by, 3, 1, birdCol);
+      pxRect(bx + 3, wingUp ? by - 1 : by + 1, 2, 1, birdCol);
+      pxRect(bx - 2, wingUp ? by - 1 : by + 1, 2, 1, birdCol);
+    }
+  }
+
+  function drawMountains(groundY, light) {
+    const peaks = [
+      [0.14, 0.40, 0.26],
+      [0.42, 0.36, 0.30],
+      [0.72, 0.39, 0.27],
+      [0.95, 0.37, 0.25]
+    ];
+    const shade = light ? '#6b85b3' : '#36476d';
+    const lit = light ? '#88a4d2' : '#4d618c';
+    const snowA = light ? '#edf6fe' : '#dce9f7';
+    const snowB = '#ffffff';
+    for (const [fx, fy, fw] of peaks) {
+      const px = fx * vW + cam.x * 0.42;
+      const py = fy * vH + cam.y * 0.45;
+      const ph = Math.max(40, groundY - py + 12);
+      const halfW = Math.round(fw * vW);
+      const snowCut = Math.round(ph * 0.28);
+      for (let dy = 0; dy < ph; dy++) {
+        const w = Math.floor((dy / ph) * halfW);
+        pxRect(px - w, py + dy, w, 1, dy < snowCut ? snowA : shade);
+        pxRect(px, py + dy, Math.max(1, Math.floor(w * 0.9)), 1, dy < snowCut ? snowB : lit);
+      }
+    }
+  }
+
+  function drawPine(px, py, sc = 1, festive = false, light = false) {
+    pxRect(px - 2 * sc, py - 4 * sc, 5 * sc, 7 * sc, '#4a2611');
+    for (let t = 0; t < 5; t++) {
+      const half = (10 - t * 2) * sc;
+      const ty = py - (10 + t * 6.5) * sc;
+      pxRect(px - half, ty, half * 2, 6.5 * sc, '#184426');
+      pxRect(px - half + sc, ty, half * 2 - 2 * sc, 4.5 * sc, '#296b3b');
+      pxRect(px - half + sc, ty, Math.max(3, Math.floor(half * 0.85)), 2 * sc, '#eef5fc');
+      pxRect(px + sc, ty + sc, Math.max(2, Math.floor(half * 0.5)), 2 * sc, '#cee0f2');
+    }
+    if (!festive) return;
+
+    const palette = ['#ff595e', '#ffe16b', '#62d67c', '#5bc0eb', '#ff9a52'];
+    const blinkRate = treeFlashTimer > 0 ? 7 : isUrgent ? 4.2 : 1.6;
+    const phaseShift = Math.floor(elapsed * blinkRate);
+    const bulbs = [
+      [-9, -12], [6, -14], [-3, -20], [5, -22], [-6, -28], [3, -29], [0, -35], [-4, -16]
+    ];
+    for (let i = 0; i < bulbs.length; i++) {
+      const [lx, ly] = bulbs[i];
+      const col = palette[(i + phaseShift) % palette.length];
+      const on = ((i + phaseShift) % 3) !== 0 || treeFlashTimer > 0;
+      pxRect(px + lx * sc, py + ly * sc, 2.5 * sc, 2.5 * sc, on ? col : '#1d4f2b');
+      if (on) pxRect(px + lx * sc + sc * 0.4, py + ly * sc + sc * 0.4, sc, sc, '#ffffff');
+    }
+
+    const starJitter = isUrgent ? Math.sin(elapsed * 26) * 1.2 : 0;
+    const aura = (light ? 0.16 : 0.25) + Math.sin(elapsed * 3) * 0.08 + (treeFlashTimer > 0 ? 0.22 : 0);
+    pxRect(px - 6 * sc + starJitter, py - 47 * sc, 12 * sc, 12 * sc, `rgba(255,225,107,${aura.toFixed(2)})`);
+    pxRect(px - 2.5 * sc + starJitter, py - 43 * sc, 5 * sc, 5 * sc, '#ffe16b');
+    pxRect(px - 1 * sc + starJitter, py - 46 * sc, 2 * sc, 11 * sc, '#fff9d6');
+    pxRect(px - 4.5 * sc + starJitter, py - 41.5 * sc, 9 * sc, 2 * sc, '#fff9d6');
+  }
+
+  function drawFenceRow(startX, y, count, gap = 14) {
+    pxRect(startX, y + 3, (count - 1) * gap + 5, 2, '#6d3917');
+    pxRect(startX, y + 7, (count - 1) * gap + 5, 2, '#5a2d10');
+    for (let i = 0; i < count; i++) {
+      const fx = startX + i * gap;
+      pxRect(fx, y, 4, 12, '#8b4d24');
+      pxRect(fx + 1, y + 1, 2, 10, '#a86434');
+      pxRect(fx - 1, y - 1, 6, 3, '#eef6fd');
+    }
+  }
+
+  function drawLantern(lx, y, light) {
+    pxRect(lx, y, 3, 27, '#4a2611');
+    pxRect(lx - 2, y - 1, 7, 2, '#2d1508');
+    pxRect(lx - 3, y - 6, 9, 6, isUrgent ? '#ffd384' : '#fff2b2');
+    pxRect(lx - 2, y - 7, 7, 2, '#3d1c0a');
+    if (!light) {
+      const glow = isUrgent ? 'rgba(255,148,108,0.28)' : 'rgba(255,232,130,0.22)';
+      pxRect(lx - 8, y - 9, 19, 15, glow);
+    }
+  }
+
+  function drawBubbles(dt) {
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      b.life += dt;
+      if (b.life >= b.maxLife) {
+        bubbles.splice(i, 1);
+        continue;
+      }
+      const progress = b.life / b.maxLife;
+      const by = b.y - Math.min(14, b.life * 22);
+      const bx = b.x;
+      ctx.save();
+      ctx.globalAlpha = progress > 0.72 ? Math.max(0, 1 - (progress - 0.72) / 0.28) : 1;
+      pxRect(bx - 7, by - 13, 14, 11, '#3f1b08');
+      pxRect(bx - 6, by - 12, 12, 9, '#fff9ea');
+      pxRect(bx - 1, by - 2, 3, 2, '#fff9ea');
+      pxRect(bx, by, 1, 1, '#3f1b08');
+      if (b.kind === 'heart') {
+        pxRect(bx - 3, by - 10, 2, 2, '#d93838');
+        pxRect(bx + 1, by - 10, 2, 2, '#d93838');
+        pxRect(bx - 4, by - 8, 8, 2, '#d93838');
+        pxRect(bx - 2, by - 6, 4, 1, '#d93838');
+        pxRect(bx - 1, by - 5, 2, 1, '#d93838');
+      } else if (b.kind === 'note') {
+        pxRect(bx - 2, by - 10, 5, 2, '#2e6b3e');
+        pxRect(bx - 2, by - 9, 1, 4, '#2e6b3e');
+        pxRect(bx + 2, by - 9, 1, 4, '#2e6b3e');
+        pxRect(bx - 4, by - 6, 3, 2, '#2e6b3e');
+        pxRect(bx + 0, by - 6, 3, 2, '#2e6b3e');
+      } else {
+        pxRect(bx, by - 11, 1, 7, '#eba84c');
+        pxRect(bx - 3, by - 8, 7, 1, '#eba84c');
+        pxRect(bx - 1, by - 9, 3, 3, '#ffe16b');
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawSceneObjects(dt, groundY, light) {
+    const pX = vW * 0.5 + cam.x;
+    pxRect(0, groundY, vW, vH - groundY + 40, '#d7e4f2');
+    pxRect(0, groundY, vW, 8, '#eef5fc');
+    pxRect(0, groundY + 26, vW, vH - groundY + 40, '#c5d7ea');
+
+    // Organic curved snow-trimmed cobblestone path
+    const stepH = 6;
+    const pathStart = groundY + 22;
+    const pathSpan = Math.max(40, vH - pathStart + 36);
+    for (let dy = 0; dy < pathSpan; dy += stepH) {
+      const t = dy / Math.max(1, pathSpan);
+      const center = pX + Math.sin(t * Math.PI * 1.45) * 9 - 2;
+      const halfW = Math.round(16 + t * 14);
+      pxRect(center - halfW, pathStart + dy, halfW * 2, stepH + 1, '#b5c6da');
+      pxRect(center - halfW + 3, pathStart + dy, halfW * 2 - 6, stepH + 1, '#c6d5e6');
+      // Organic scattered stepping stones
+      const stoneIdx = Math.floor(dy / stepH);
+      const offset = ((stoneIdx * 17) % 13) - 6;
+      if (stoneIdx % 2 === 0) {
+        pxRect(center - 10 + offset, pathStart + dy + 1, 7, 4, '#92a6bf');
+        pxRect(center + 4 - (offset >> 1), pathStart + dy + 2, 6, 3, '#899db7');
+      }
+    }
+
+    // Soft pixel snowbanks beside path
+    pxRect(pX - 48, groundY + 42, 26, 6, '#eef6fe');
+    pxRect(pX - 44, groundY + 39, 16, 4, '#ffffff');
+    pxRect(pX + 24, groundY + 46, 28, 6, '#eef6fe');
+    pxRect(pX + 30, groundY + 43, 16, 4, '#ffffff');
+
+    // Background flank pines
+    drawPine(vW * 0.08 + cam.x, groundY + 12, 1.0, false, light);
+    drawPine(vW * 0.18 + cam.x, groundY + 16, 0.95, false, light);
+    drawPine(vW * 0.87 + cam.x, groundY + 10, 1.05, false, light);
+    drawPine(vW * 0.95 + cam.x, groundY + 18, 0.9, false, light);
+
+    const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
+    if (isVictory) {
+      drawPine(vW * 0.5 + cam.x, groundY + 26, 1.9, true, light);
+      hitZones.cabin = { x: 0, y: 0, w: 0, h: 0 };
+      hitZones.snowman = { x: 0, y: 0, w: 0, h: 0 };
+      hitZones.cat = { x: 0, y: 0, w: 0, h: 0 };
+      hitZones.owl = { x: 0, y: 0, w: 0, h: 0 };
+      hitZones.tree = { x: vW * 0.5 - 26, y: groundY - 64, w: 52, h: 96 };
+      return;
+    }
+
+    // Wooden Stardew fences bordering the plaza
+    drawFenceRow(vW * 0.04 + cam.x, groundY + 40, 4, 15);
+    drawFenceRow(vW * 0.62 + cam.x, groundY + 42, 4, 15);
+
+    // Little wooden village signpost near bend
+    const sx = Math.round(pX + 20);
+    const sy = Math.round(groundY + 16);
+    pxRect(sx, sy, 3, 14, '#5a2d10');
+    pxRect(sx - 5, sy + 2, 14, 5, '#a86434');
+    pxRect(sx - 4, sy + 3, 11, 3, '#c8834a');
+    pxRect(sx - 5, sy + 1, 14, 2, '#ffffff');
+
+    // Cozy Stardew Cabin (left courtyard)
+    const hx = Math.round(vW * 0.06 + cam.x);
+    const hy = Math.round(groundY - 4 + roofBounce);
+    const hw = 68;
+    const hh = 44;
+    pxRect(hx, hy, hw, hh, '#824620');
+    pxRect(hx + 3, hy + 3, hw - 6, hh - 6, '#a45d2e');
+    for (let ly = hy + 8; ly < hy + hh - 4; ly += 6) pxRect(hx + 3, ly, hw - 6, 1, '#6a3415');
+    // Chimney + rising smoke puffs
+    const chimX = hx + 48;
+    const chimY = hy - 25;
+    pxRect(chimX, chimY, 10, 20, '#6d4745');
+    pxRect(chimX - 1, chimY - 2, 12, 3, '#eef6fd');
+
+    if (!reduceMotion()) {
+      smokeTimer += dt;
+      if (smokeTimer >= 0.42) {
+        smokeTimer = 0;
+        smokePuffs.push({ x: chimX + 3 + (Math.random() - 0.5) * 2, y: chimY - 5, vx: 4 + Math.random() * 4, vy: -14 - Math.random() * 6, size: 4, life: 0 });
+      }
+      for (let i = smokePuffs.length - 1; i >= 0; i--) {
+        const p = smokePuffs[i];
+        p.life += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.size = 4 + Math.floor(p.life * 3);
+        const a = Math.max(0, 0.72 - p.life * 0.34);
+        if (a <= 0.02) {
+          smokePuffs.splice(i, 1);
+          continue;
+        }
+        pxRect(p.x, p.y, p.size, p.size - 1, `rgba(236,245,255,${a.toFixed(2)})`);
+      }
+    }
+
+    // Cabin snow gable roof
+    pxRect(hx - 5, hy - 15, hw + 10, 17, '#b53c34');
+    pxRect(hx - 2, hy - 19, hw + 4, 12, '#eef5fc');
+    pxRect(hx + 5, hy - 23, hw - 10, 6, '#ffffff');
+    // Glowing window + flicker
+    const flicker = 0.9 + Math.sin(elapsed * 5.2) * 0.1;
+    pxRect(hx + 10, hy + 15, 15, 15, '#4a210c');
+    pxRect(hx + 12, hy + 17, 11, 11, light ? '#f4d987' : `rgba(255,218,115,${flicker.toFixed(2)})`);
+    pxRect(hx + 17, hy + 17, 1.5, 11, '#6a3415');
+    pxRect(hx + 12, hy + 22, 11, 1.5, '#6a3415');
+    pxRect(hx + 36, hy + 17, 15, 27, '#4a210c');
+    pxRect(hx + 38, hy + 19, 11, 23, '#854a23');
+    pxRect(hx + 46, hy + 29, 2, 2, '#ffe16b');
+    if (!light) pxRect(hx + 5, hy + hh, 28, 10, 'rgba(255, 214, 104, 0.34)');
+
+    // Blinking cabin eaves bulbs
+    const eaveShift = Math.floor(elapsed * (isUrgent ? 4.2 : 1.8));
+    for (let bx = hx; bx < hx + hw; bx += 8) {
+      const col = ((Math.floor(bx / 8) + eaveShift) % 2 === 0) ? '#ff595e' : '#ffe16b';
+      pxRect(bx, hy + 1, 2, 2, col);
+    }
+    hitZones.cabin = { x: hx - 6, y: hy - 32, w: hw + 12, h: hh + 34 };
+
+    // Ginger pixel cat curled up by cabin doorway
+    const cx = hx + 55;
+    const cy = Math.round(hy + hh + catJumpY);
+    pxRect(cx, cy - 6, 7, 6, '#e27f32'); // body
+    pxRect(cx + 1, cy - 10, 5, 4, '#ea9146'); // head
+    pxRect(cx + 1, cy - 12, 1, 2, '#e27f32'); // left ear
+    pxRect(cx + 5, cy - 12, 1, 2, '#e27f32'); // right ear
+    if ((elapsed % 5.2) < 4.95) {
+      pxRect(cx + 2, cy - 9, 1, 1, '#2b1305');
+      pxRect(cx + 4, cy - 9, 1, 1, '#2b1305');
+    }
+    const tailWag = Math.sin(elapsed * 3.4) > 0 ? -1 : 1;
+    pxRect(cx + 7, cy - 3 + tailWag, 3, 2, '#d16a24');
+    hitZones.cat = { x: cx - 5, y: cy - 16, w: 18, h: 20 };
+
+    // Symmetrical warm lanterns framing the village courtyard
+    drawLantern(Math.round(pX - 24), groundY + 11, light);
+    drawLantern(Math.round(pX + 26), groundY + 12, light);
+
+    // Giant Winter Star Tree on right courtyard
+    const tx = Math.round(vW * 0.75 + cam.x);
+    const ty = Math.round(groundY + 38);
+    drawPine(tx, ty, 1.9, true, light);
+    if (!light) pxRect(tx - 26, ty - 2, 52, 12, 'rgba(255, 224, 112, 0.2)');
+    pxRect(tx - 24, ty - 2, 10, 8, '#c93434');
+    pxRect(tx - 20, ty - 2, 2, 8, '#ffe16b');
+    pxRect(tx - 24, ty + 1, 10, 2, '#ffe16b');
+    pxRect(tx + 16, ty, 9, 7, '#2e7d44');
+    pxRect(tx + 19, ty, 2, 7, '#ff6464');
+    hitZones.tree = { x: tx - 26, y: ty - 86, w: 52, h: 92 };
+
+    // Snowy owl perched on right fence post
+    const ox = Math.round(vW * 0.62 + cam.x + 1);
+    const oy = Math.round(groundY + 41 - (owlFlutter > 0 ? Math.abs(Math.sin(elapsed * 22)) * 3 : 0));
+    pxRect(ox - 2, oy - 8, 6, 7, '#f5f9ff');
+    pxRect(ox - 1, oy - 11, 5, 4, '#ffffff');
+    pxRect(ox - 1, oy - 12, 1, 1, '#c8d6e8');
+    pxRect(ox + 3, oy - 12, 1, 1, '#c8d6e8');
+    pxRect(ox + 1, oy - 9, 1, 1, '#f29e2e'); // beak
+    if ((elapsed % 3.8) < 3.6) {
+      pxRect(ox, oy - 10, 1, 1, '#1d2740');
+      pxRect(ox + 2, oy - 10, 1, 1, '#1d2740');
+    }
+    if (owlFlutter > 0 || Math.sin(elapsed * 1.1) > 0.94) {
+      pxRect(ox - 4, oy - 7, 2, 4, '#dbe7f5');
+      pxRect(ox + 4, oy - 7, 2, 4, '#dbe7f5');
+    }
+    hitZones.owl = { x: ox - 8, y: oy - 18, w: 20, h: 22 };
+
+    // Pixel Snowman with interactive bounce top hat!
+    const smX = Math.round(pX - 5);
+    const smY = Math.round(groundY + 32);
+    const breathe = Math.sin(elapsed * 2.2) > 0.6 ? -1 : 0;
+    pxRect(smX - 5, smY - 12, 12, 12, '#f2f7fc');
+    pxRect(smX - 3, smY - 21 + breathe, 9, 9, '#ffffff');
+    pxRect(smX - 4, smY - 13, 10, 2, '#d13434');
+    const blink = (elapsed % 4.5) > 4.35;
+    if (!blink) {
+      pxRect(smX - 1, smY - 18 + breathe, 1, 1, '#222');
+      pxRect(smX + 2, smY - 18 + breathe, 1, 1, '#222');
+    }
+    pxRect(smX + 1, smY - 16 + breathe, 3, 1, '#f28b30');
+    const hatY = smY - 24 + breathe + snowmanHopY;
+    pxRect(smX - 4, hatY, 11, 2, '#2d3142');
+    pxRect(smX - 2, hatY - 5, 7, 5, '#2d3142');
+    hitZones.snowman = { x: smX - 10, y: smY - 32, w: 22, h: 36 };
+
+    // Floating golden fireflies near the Winter Star tree
+    if (!light) {
+      for (const f of FIREFLIES) {
+        const fx = f.bx * vW + Math.sin(elapsed * f.speed + f.phase) * 9 + cam.x;
+        const fy = (f.by * vH) + Math.cos(elapsed * (f.speed * 0.8) + f.phase) * 6 + cam.y * 0.8;
+        const a = (Math.sin(elapsed * 2.5 + f.phase) + 1) * 0.5;
+        pxRect(fx, fy, 2, 2, `rgba(255,232,120,${(a * 0.85).toFixed(2)})`);
+      }
+    }
+  }
+
+  function step(now) {
+    if (!running) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    elapsed += dt;
+
+    updateCameraTargets();
+    const spring = reduceMotion() ? 1 : Math.min(1, dt * 4.5);
+    cam.x += (cam.tx - cam.x) * spring;
+    cam.y += (cam.ty - cam.y) * spring;
+    cam.zoom += (cam.tzoom - cam.zoom) * spring;
+
+    if (treeFlashTimer > 0) treeFlashTimer = Math.max(0, treeFlashTimer - dt);
+    if (freezeFlash > 0) freezeFlash = Math.max(0, freezeFlash - dt * 1.5);
+    if (roofBounce > 0) roofBounce = Math.max(0, roofBounce - dt * 12);
+    if (owlFlutter > 0) owlFlutter = Math.max(0, owlFlutter - dt);
+
+    if (snowmanHopY < 0 || snowmanHopVel !== 0) {
+      snowmanHopVel += 120 * dt;
+      snowmanHopY += snowmanHopVel * dt;
+      if (snowmanHopY >= 0) {
+        snowmanHopY = 0;
+        snowmanHopVel = 0;
+      }
+    }
+    if (catJumpY < 0 || catJumpVel !== 0) {
+      catJumpVel += 130 * dt;
+      catJumpY += catJumpVel * dt;
+      if (catJumpY >= 0) {
+        catJumpY = 0;
+        catJumpVel = 0;
+      }
+    }
+
+    const light = isLightTheme();
+    ctx.save();
+    if (cam.zoom !== 1) {
+      ctx.translate(vW * 0.5, vH * 0.5);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-vW * 0.5, -vH * 0.5);
+    }
+
+    drawSkyAndAurora(dt, light);
+    drawCloudsAndBirds(dt, light);
+
+    const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
+    const groundRatio = isVictory ? 0.72 : scene === 'home' ? 0.56 : 0.60;
+    const groundY = Math.round(vH * groundRatio + cam.y * 0.7);
+    drawMountains(groundY, light);
+    drawSceneObjects(dt, groundY, light);
+
+    // Two-depth pixel snow drift (accelerates smoothly during countdown or urgent final 10s)
+    const stormBoost = scene === 'countdown' ? 3.2 : isUrgent ? 2.4 : 1.0;
+    const windShift = scene === 'countdown' || isUrgent ? 0.045 : 0;
+    for (const s of SNOW) {
+      if (!reduceMotion()) {
+        s.y += s.vy * stormBoost * dt;
+        s.x += (Math.sin(elapsed * 1.4 + s.phase) * 0.012 + windShift) * dt;
+        if (s.y > 1.02) { s.y = -0.02; s.x = Math.random(); }
+        if (s.x < -0.02) s.x = 1.02;
+        if (s.x > 1.02) s.x = -0.02;
+      }
+      const alpha = s.depth === 2 ? 0.92 : 0.62;
+      pxRect(s.x * vW, s.y * vH, s.depth, s.depth, `rgba(255,255,255,${alpha})`);
+    }
+
+    drawBubbles(dt);
+
+    ctx.restore();
+
+    // Foreground pixel overlay: fireworks & answer/tap particle bursts appear ABOVE UI panels
+    const overlayCtx = fxCtx || ctx;
+    if (fxCtx) {
+      fxCtx.clearRect(0, 0, vW, vH);
+    }
+
+    if (!reduceMotion() && (isVictory || now < celebrationEnd)) {
+      fwCooldown -= dt;
+      if (fwCooldown <= 0) {
+        launchFirework();
+        fwCooldown = 0.45 + Math.random() * 0.55;
+      }
+    }
+    for (let i = fireworks.length - 1; i >= 0; i--) {
+      const fw = fireworks[i];
+      fw.y += fw.vy * dt;
+      pxRect(fw.x, fw.y, 2, 5, '#fff8d4', overlayCtx);
+      pxRect(fw.x, fw.y + 4, 1, 3, fw.color, overlayCtx);
+      if (fw.y <= fw.targetY) {
+        spawnPixelParticles(fw.x, fw.y, 'win', 26);
+        fireworks.splice(i, 1);
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        particles.splice(i, 1);
+        continue;
+      }
+      p.vy += 85 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      overlayCtx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+      pxRect(p.x, p.y, p.size, p.size, p.color, overlayCtx);
+      overlayCtx.globalAlpha = 1;
+    }
+
+    if (freezeFlash > 0) {
+      overlayCtx.fillStyle = `rgba(175, 224, 255, ${(freezeFlash * 0.28).toFixed(2)})`;
+      overlayCtx.fillRect(0, 0, vW, vH);
+    }
+
+    rafId = requestAnimationFrame(step);
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    lastTime = performance.now();
+    rafId = requestAnimationFrame(step);
+  }
+
+  function stop() {
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  const onResize = () => resize();
+  const onVis = () => (document.hidden ? stop() : start());
+  window.addEventListener('resize', onResize);
+  document.addEventListener('visibilitychange', onVis);
+
+  resize();
+  start();
+
+  const inside = (z, x, y) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
+
+  return {
+    setScene(nextScene) {
+      const next = nextScene || 'home';
+      if (next !== scene && ['finished', 'roundFinished', 'roundResult'].includes(next)) {
+        celebrationEnd = performance.now() + 2600;
+        launchFirework(0.28);
+        launchFirework(0.72);
+      }
+      scene = next;
+    },
+    setTeamColor(color) {
+      if (color) teamColorHex = color;
+    },
+    setUrgent(urgent) {
+      isUrgent = Boolean(urgent);
+    },
+    burstAt(normX = 0.5, normY = 0.5, tone = 'gold', count = 20) {
+      spawnPixelParticles(normX * vW, normY * vH, tone, count);
+    },
+    triggerTimeFreeze() {
+      freezeFlash = 1;
+      spawnPixelParticles(vW * 0.5, vH * 0.36, 'frost', 28);
+      spawnBubble(vW * 0.5, vH * 0.34, 'star');
+    },
+    burstCelebration(count = 50) {
+      celebrationEnd = performance.now() + 3000;
+      launchFirework(0.25);
+      launchFirework(0.5);
+      launchFirework(0.75);
+      spawnPixelParticles(vW * 0.5, vH * 0.35, 'win', Math.min(40, count));
+    },
+    interactAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const vx = ((clientX - rect.left) / rect.width) * vW;
+      const vy = ((clientY - rect.top) / rect.height) * vH;
+      if (inside(hitZones.cat, vx, vy)) {
+        catJumpVel = -54;
+        catJumpY = -1;
+        spawnPixelParticles(hitZones.cat.x + 8, hitZones.cat.y + 8, 'coral', 12);
+        spawnBubble(hitZones.cat.x + 8, hitZones.cat.y - 4, 'heart');
+        return 'cat';
+      }
+      if (inside(hitZones.owl, vx, vy)) {
+        owlFlutter = 1.2;
+        spawnPixelParticles(hitZones.owl.x + 8, hitZones.owl.y + 8, 'frost', 14);
+        spawnBubble(hitZones.owl.x + 8, hitZones.owl.y - 6, 'note');
+        return 'owl';
+      }
+      if (inside(hitZones.tree, vx, vy)) {
+        treeFlashTimer = 1.6;
+        spawnPixelParticles(hitZones.tree.x + hitZones.tree.w * 0.5, hitZones.tree.y + 18, 'gold', 24);
+        spawnBubble(hitZones.tree.x + hitZones.tree.w * 0.5, hitZones.tree.y + 8, 'star');
+        return 'tree';
+      }
+      if (inside(hitZones.snowman, vx, vy)) {
+        snowmanHopVel = -56;
+        snowmanHopY = -1;
+        spawnPixelParticles(hitZones.snowman.x + 10, hitZones.snowman.y + 8, 'frost', 18);
+        spawnBubble(hitZones.snowman.x + 10, hitZones.snowman.y - 4, 'heart');
+        return 'snowman';
+      }
+      if (inside(hitZones.cabin, vx, vy)) {
+        roofBounce = 1.5;
+        spawnPixelParticles(hitZones.cabin.x + hitZones.cabin.w * 0.72, hitZones.cabin.y + 8, 'gold', 14);
+        spawnBubble(hitZones.cabin.x + hitZones.cabin.w * 0.45, hitZones.cabin.y, 'note');
+        return 'cabin';
+      }
+      return null;
+    },
+    destroy() {
+      stop();
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVis);
+    }
+  };
+}

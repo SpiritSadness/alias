@@ -11,8 +11,8 @@
     "games",
     "entertainment"
   ],
-  "background_color": "#101629",
-  "theme_color": "#101629",
+  "background_color": "#182447",
+  "theme_color": "#182447",
   "icons": [
     {
       "src": "./icon-192-v18.png",

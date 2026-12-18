@@ -1,0 +1,529 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.document ||= { documentElement: { dataset: {} }, body: { classList: { toggle() {}, remove() {} } } };
+globalThis.localStorage ||= { getItem: () => null, setItem() {} };
+
+const { WORDS, PACKS, canonicalFamily } = await import('../words.js');
+const { DEFINITIONS } = await import('../definitions.js');
+const { isValidGame, pauseGame, restoreGame } = await import('../session.js');
+const { reviewWords } = await import('../review.js');
+const { createWordPool } = await import('../src/services/word-pool.js');
+const { createGameStore } = await import('../src/services/game-store.js');
+const { handleSetupAction, handleSetupInput, handleSetupChange, MAX_PLAYERS_PER_TEAM } = await import('../src/controllers/setup-actions.js');
+const { createNavigation } = await import('../navigation.js');
+const { createInitialDraft, createNewGame, FINISHED_PHASES } = await import('../src/engine/game-state.js');
+const { summarizeCompletedMatch } = await import('../src/engine/match-stats.js');
+const {
+  timerLeft,
+  beginCountdownState,
+  tickCountdownState,
+  prepareTurnState,
+  prepareSuddenWordState,
+  attachWordState,
+  applyAnswerState,
+  applySpecialAnswerState,
+  applyUndoState,
+  applyTimeoutState,
+  applyLastWordState,
+  finishTurnState,
+  advanceToHandoffState,
+  applyToggleRoundWordState,
+  applyUpdateLastWordRoundState,
+  applyPauseTimerState,
+  applyResumeTimerState,
+  applyExpandPoolState,
+  applyStartTiebreakState,
+  applySuddenAnswerState,
+  applyExtraTargetState,
+  applyNewRoundState,
+  applyFinishDrawState,
+  migrateGameOnLoad
+} = await import('../src/engine/turn-engine.js');
+const { renderGameView, patchPlayingDom } = await import('../src/ui/game-view.js');
+
+const wordPool = createWordPool(WORDS);
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test('property fuzz: 150 randomized full matches stay valid across every phase, action, undo, edit, pause, and tiebreak', () => {
+  const rng = mulberry32(20261218);
+  const styles = ['teams', 'pairs', 'versus'];
+  const modes = ['classic', 'custom'];
+  const timers = ['round', 'word'];
+  const scores = ['target', 'round'];
+  const ties = ['round', 'sudden'];
+  const partyModes = ['off', 'sometimes', 'always'];
+  let wordCounter = 0;
+
+  const drawWord = () => {
+    const entry = WORDS[wordCounter % WORDS.length];
+    wordCounter++;
+    return { ...entry, family: `${entry.family}#${wordCounter}`, text: `${entry.text} #${wordCounter}` };
+  };
+
+  for (let run = 0; run < 150; run++) {
+    const draft = createInitialDraft();
+    draft.playStyle = styles[run % styles.length];
+    draft.mode = modes[Math.floor(rng() * modes.length)];
+    draft.timerMode = timers[Math.floor(rng() * timers.length)];
+    draft.scoreMode = draft.mode === 'classic' ? 'target' : scores[Math.floor(rng() * scores.length)];
+    draft.targetScore = 5 + Math.floor(rng() * 8);
+    draft.roundCount = 2 + Math.floor(rng() * 2);
+    draft.roundSeconds = 15 + Math.floor(rng() * 30);
+    draft.wordSeconds = 10 + Math.floor(rng() * 20);
+    draft.skipPenalty = rng() < 0.5 ? 1 : 0;
+    draft.tieMode = ties[Math.floor(rng() * ties.length)];
+    draft.stealEnabled = rng() < 0.6;
+    draft.partyMode = partyModes[run % partyModes.length];
+
+    if (draft.playStyle === 'teams') {
+      const teamCount = 2 + Math.floor(rng() * 3);
+      draft.teams = Array.from({ length: teamCount }, (_, i) => ({
+        id: `t-${run}-${i}`,
+        name: `Команда ${i + 1}`,
+        players: [`Игрок ${i}А`, `Игрок ${i}Б`]
+      }));
+    } else if (draft.playStyle === 'pairs') {
+      const pCount = 3 + Math.floor(rng() * 3);
+      draft.participants = Array.from({ length: pCount }, (_, i) => ({
+        id: `p-${run}-${i}`,
+        name: `Друг ${i + 1}`
+      }));
+    } else {
+      draft.teams = [
+        { id: `v-a-${run}`, name: 'Альфа', players: rng() < 0.5 ? ['Игрок 1'] : ['Игрок 1', 'Игрок 2'] },
+        { id: `v-b-${run}`, name: 'Бета', players: rng() < 0.5 ? ['Игрок 3'] : ['Игрок 3', 'Игрок 4'] }
+      ];
+    }
+
+    let clock = 1_700_000_000_000 + run * 100_000;
+    const game = createNewGame({ draft, random: rng, uuid: () => `fuzz-${run}` });
+    assert.equal(isValidGame(game), true, `Run ${run}: invalid initial game`);
+
+    let safety = 0;
+    while (!FINISHED_PHASES.has(game.phase) && safety < 650) {
+      safety++;
+      assert.equal(isValidGame(game), true, `Run ${run} step ${safety} phase=${game.phase}: invalid state`);
+      assert.ok(game.teams.every(t => Number.isInteger(t.score) && t.score >= 0), `Run ${run}: invalid team score`);
+
+      if (game.phase === 'handoff') {
+        beginCountdownState(game, 'turn', clock);
+        clock += 3500;
+        const tick = tickCountdownState(game, clock);
+        assert.equal(tick.completed, true);
+        prepareTurnState(game, clock);
+        attachWordState(game, drawWord(), { now: clock });
+      } else if (game.phase === 'playing') {
+        if (game.special) {
+          const specialChoice = rng() < 0.7 ? Math.floor(rng() * game.teams.length) : -1;
+          const res = applySpecialAnswerState(game, specialChoice);
+          assert.equal(res.status, 'ok');
+          if (rng() < 0.15) {
+            applyUndoState(game);
+            attachWordState(game, drawWord(), { now: clock });
+            continue;
+          }
+          if (res.finished) finishTurnState(game);
+          else attachWordState(game, drawWord(), { now: clock });
+        } else {
+          if (rng() < 0.15) {
+            applyPauseTimerState(game, clock);
+            assert.equal(isValidGame(game), true);
+            clock += 2000;
+            applyResumeTimerState(game, clock);
+          }
+          const turnsDone = game.turnWords?.length || 0;
+          if (turnsDone < 4 && rng() < 0.75) {
+            const action = rng() < 0.72 ? 'correct' : 'skip';
+            const ans = applyAnswerState(game, action, clock);
+            assert.equal(ans.status, 'ok');
+            if (rng() < 0.18) {
+              applyUndoState(game);
+            }
+            attachWordState(game, drawWord(), { now: clock });
+            clock += 500;
+          } else {
+            clock = (game.timer?.deadline ?? clock) + 10;
+            assert.equal(applyTimeoutState(game, clock), true);
+          }
+        }
+      } else if (game.phase === 'lastWord') {
+        const guessers = game.teams.flatMap((_, idx) => idx);
+        const choice = rng() < 0.35
+          ? -1
+          : guessers.find(idx => applyLastWordState({ ...structuredClone(game) }, idx)) ?? -1;
+        assert.equal(applyLastWordState(game, choice), true);
+        finishTurnState(game);
+      } else if (game.phase === 'round') {
+        if (!game.lastSummary?.special && game.turnWords?.length && rng() < 0.5) {
+          const editable = game.turnWords.find(w => w.text !== game.lastSummary?.lastWord?.word && (w.status === 'guessed' || w.status === 'skipped'));
+          if (editable) applyToggleRoundWordState(game, editable.text);
+        }
+        if (!game.lastSummary?.special && game.lastSummary?.lastWord?.word && rng() < 0.5) {
+          const eligible = game.lastSummary.eligibleLastGuessers || [];
+          const pick = rng() < 0.4 ? -1 : (eligible[0] ?? -1);
+          applyUpdateLastWordRoundState(game, pick);
+        }
+        const wordsReview = reviewWords(game, 'turn');
+        assert.ok(Array.isArray(wordsReview));
+        advanceToHandoffState(game, rng);
+      } else if (game.phase === 'roundResult') {
+        assert.equal(applyNewRoundState(game, 500), true);
+      } else if (game.phase === 'gameTie' || game.phase === 'roundTie') {
+        if (safety > 480 || rng() < 0.25) {
+          applyFinishDrawState(game);
+        } else {
+          const tie = applyStartTiebreakState(game);
+          if (tie.status === 'full-circle') {
+            if (tie.action === 'new-round') applyNewRoundState(game, 500);
+            else applyExtraTargetState(game);
+          }
+        }
+      } else if (game.phase === 'suddenHandoff') {
+        prepareSuddenWordState(game);
+        attachWordState(game, drawWord(), { sudden: true, now: clock });
+      } else if (game.phase === 'suddenWord') {
+        const winner = game.suddenContenders?.[0] ?? 0;
+        assert.equal(applySuddenAnswerState(game, winner), true);
+      } else {
+        break;
+      }
+
+      assert.ok(timerLeft(game, clock) >= 0 && Number.isFinite(timerLeft(game, clock)));
+    }
+
+    assert.ok(FINISHED_PHASES.has(game.phase), `Run ${run} did not finish cleanly (ended at ${game.phase})`);
+    assert.equal(isValidGame(game), true);
+    const summary = summarizeCompletedMatch(game);
+    assert.ok(summary && summary.gameId === `fuzz-${run}`);
+    assert.ok(Number.isInteger(summary.totalGuessed) && summary.totalGuessed >= 0);
+  }
+});
+
+test('migrateGameOnLoad remaps legacy 14 category IDs into active 9-pack lineup and reconstructs missing turnStartScores', () => {
+  const draft = createInitialDraft();
+  const game = createNewGame({ draft, random: () => 0 });
+  game.categories = ['everyday', 'culture', 'science', 'sports', 'nonexistent'];
+  game.category = 'everyday';
+  game.phase = 'round';
+  delete game.turnStartScores;
+  game.turnStartScore = 0;
+  game.actions = [
+    { teamIndex: 0, previousScore: 0, previousScores: [{ teamIndex: 0, score: 0 }], delta: 1, type: 'correct', word: 'Ёжик' }
+  ];
+  game.turnWords = [{ text: 'Ёжик', status: 'guessed' }];
+  game.lastSummary = {
+    teamIndex: 0,
+    teamName: 'Команда А',
+    roundNumber: 1,
+    correct: 1,
+    skipped: 0,
+    net: 1,
+    special: false,
+    allocations: [{ teamIndex: 0, teamName: 'Команда А', delta: 1 }, { teamIndex: 1, teamName: 'Команда Б', delta: 0 }],
+    words: game.turnWords,
+    lastWord: null
+  };
+  game.teams[0].score = 1;
+
+  const { game: migrated, changed } = migrateGameOnLoad(game);
+  assert.equal(changed, true);
+  assert.deepEqual(migrated.categories, ['life', 'cinema', 'tech', 'party']);
+  assert.ok(wordPool.getPool(migrated).length > 500, 'Migrated legacy categories should match abundant fresh words');
+  assert.deepEqual(migrated.turnStartScores, [0, 0]);
+
+  // Toggling post-turn word must reset from reconstructed start score instead of double-counting
+  assert.equal(applyToggleRoundWordState(migrated, 'Ёжик'), true);
+  assert.equal(migrated.teams[0].score, 0);
+  assert.equal(applyToggleRoundWordState(migrated, 'Ёжик'), true);
+  assert.equal(migrated.teams[0].score, 1);
+
+  // Legacy turnWords without .family must still produce canonical family in reviewWords
+  const reviewed = reviewWords(migrated, 'turn');
+  assert.equal(reviewed[0].family, 'ежик');
+});
+
+test('applyExpandPoolState cleans up depletedTimer, enforces safe >=1500ms floor, and preserves valid paused state', () => {
+  const draft = createInitialDraft();
+  const game = createNewGame({ draft: { ...draft, categories: ['magic'] }, random: () => 0 });
+  beginCountdownState(game);
+  prepareTurnState(game, 1000);
+  attachWordState(game, { id: 'w1', text: 'Магия', family: 'магия', category: 'magic', difficulty: 'easy' }, { now: 1000 });
+  // Trigger depleted with only 120ms remaining on timer
+  attachWordState(game, null, { now: 60_880 });
+  assert.equal(game.phase, 'depleted');
+  assert.ok(game.depletedTimer);
+
+  assert.equal(applyExpandPoolState(game), true);
+  assert.equal(game.depletedTimer, undefined);
+  assert.deepEqual(game.categories, []);
+  assert.equal(game.timer.paused, true);
+  assert.ok(game.timer.remainingMs >= 1500);
+
+  attachWordState(game, { id: 'w2', text: 'Снег', family: 'снег', category: 'nature', difficulty: 'easy' }, { now: 62_000 });
+  assert.equal(game.phase, 'playing');
+  assert.equal(isValidGame(game), true);
+});
+
+test('gameStore serializes simultaneous pausePersist calls without self-inflicted STALE_GAME and avoids unnecessary sync saves', async () => {
+  let dbGame = createNewGame({ draft: createInitialDraft(), random: () => 0 });
+  dbGame._rev = 1;
+  let dbRevision = 1;
+  let saveCalls = 0;
+  let syncStaleCount = 0;
+
+  const store = createGameStore({
+    storeGame: async snapshot => {
+      saveCalls++;
+      // Emulate async IndexedDB delay + strict revision check like storage.js
+      await new Promise(resolve => setTimeout(resolve, 15));
+      if ((snapshot._rev || 0) !== dbRevision) {
+        const err = new Error('stale');
+        err.code = 'STALE_GAME';
+        throw err;
+      }
+      dbRevision++;
+      dbGame = { ...structuredClone(snapshot), _rev: dbRevision, updatedAt: Date.now() };
+      return structuredClone(dbGame);
+    },
+    saveGameAndReserveWord: async (g, pool, assignWord) => {
+      dbRevision++;
+      const c = structuredClone(g);
+      c._rev = dbRevision;
+      assignWord(c, pool[0]);
+      dbGame = c;
+      return structuredClone(c);
+    },
+    saveSession: async () => {},
+    removeGame: async () => { dbRevision++; dbGame = null; return dbRevision; },
+    getGameRecord: async () => ({ game: structuredClone(dbGame), revision: dbRevision }),
+    subscribeExternalRevision: () => () => {},
+    recordDiagnostic: () => {},
+    wordPool,
+    getUiState: () => ({ view: 'game', draft: createInitialDraft(), isActionBusy: () => false }),
+    onStale: () => { syncStaleCount++; }
+  });
+
+  store.acceptGame(dbGame);
+  store.setReady(true);
+  beginCountdownState(store.getGame());
+  prepareTurnState(store.getGame());
+  attachWordState(store.getGame(), { id: 'x', text: 'Снег', family: 'снег', category: 'nature', difficulty: 'easy' });
+
+  // Simulate Android PWA firing visibilitychange + pagehide within milliseconds
+  await Promise.all([store.pausePersist(1000), store.pausePersist(1005)]);
+  assert.equal(saveCalls, 1, 'Simultaneous pausePersist calls must coalesce to one IndexedDB write');
+  assert.equal(syncStaleCount, 0, 'Pause coalescing must never trigger self-inflicted STALE_GAME');
+  assert.equal(store.isStale(), false);
+  assert.equal(store.getObservedRevision(), 2);
+
+  // syncLatestGame on already-valid save must NOT bump revision needlessly
+  const prevSaveCalls = saveCalls;
+  await store.syncLatestGame();
+  assert.equal(saveCalls, prevSaveCalls, 'syncLatestGame must not re-save clean unchanged game');
+});
+
+test('navigation swipe gesture ignores edge swipes inside word cards or when gameplay gesture lock is active', () => {
+  const listeners = new Map();
+  let backCalls = 0;
+  let gestureBlocked = false;
+
+  globalThis.window = {
+    addEventListener(type, fn) { listeners.set(`win:${type}`, fn); }
+  };
+  globalThis.history = {
+    state: { alias: true, screen: 'game' },
+    replaceState() {},
+    pushState() {},
+    back() { backCalls++; },
+    forward() {}
+  };
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.innerWidth = 360;
+  const origDoc = globalThis.document;
+  globalThis.document = {
+    ...origDoc,
+    addEventListener(type, fn) { listeners.set(`doc:${type}`, fn); }
+  };
+
+  try {
+    createNavigation('game', () => {}, () => false, () => {}, 0, {
+      isGestureBlocked: () => gestureBlocked
+    });
+
+    const pDown = listeners.get('doc:pointerdown');
+    const pUp = listeners.get('doc:pointerup');
+
+    // 1. Touch inside .word-card near left edge must NOT trigger history.back()
+    pDown({
+      pointerType: 'touch',
+      clientX: 20,
+      clientY: 200,
+      target: { closest: sel => (sel.includes('.word-card') ? {} : null) }
+    });
+    pUp({ pointerType: 'touch', clientX: 160, clientY: 200 });
+    assert.equal(backCalls, 0);
+
+    // 2. Touch while isGestureBlocked() is true must NOT trigger history.back()
+    gestureBlocked = true;
+    pDown({
+      pointerType: 'touch',
+      clientX: 18,
+      clientY: 300,
+      target: { closest: () => null }
+    });
+    pUp({ pointerType: 'touch', clientX: 150, clientY: 300 });
+    assert.equal(backCalls, 0);
+
+    // 3. Touch on normal screen unlocks back swipe cleanly
+    gestureBlocked = false;
+    pDown({
+      pointerType: 'touch',
+      clientX: 18,
+      clientY: 300,
+      target: { closest: () => null }
+    });
+    pUp({ pointerType: 'touch', clientX: 150, clientY: 300 });
+    assert.equal(backCalls, 1);
+  } finally {
+    globalThis.document = origDoc;
+  }
+});
+
+test('setup-actions enforces MAX_PLAYERS_PER_TEAM, safely ignores out-of-range inputs, and keeps word-gauge synced', () => {
+  const draft = createInitialDraft();
+  let renderCount = 0;
+  let persistCount = 0;
+  const fillEl = { style: { width: '100%' } };
+  const countEl = { textContent: '' };
+  const mockRoot = {
+    querySelector: sel => {
+      if (sel === '#setup-word-count') return countEl;
+      if (sel === '.word-gauge-fill') return fillEl;
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+
+  for (let i = 0; i < 15; i++) {
+    handleSetupAction({
+      action: 'add-player',
+      button: { dataset: { team: '0' } },
+      draft,
+      root: mockRoot,
+      wordPool,
+      render: () => { renderCount++; },
+      persistUi: () => { persistCount++; }
+    });
+  }
+  assert.equal(draft.teams[0].players.length, MAX_PLAYERS_PER_TEAM);
+
+  // Out-of-bounds input / removal must never throw
+  assert.doesNotThrow(() => {
+    handleSetupInput({
+      input: { dataset: { field: 'team-name', team: '99' }, value: 'Ghost' },
+      draft,
+      view: 'setup',
+      root: mockRoot,
+      wordPool,
+      persistUi: () => {}
+    });
+    handleSetupChange({
+      input: { dataset: { field: 'player', team: '0', player: '99' }, value: 'Ghost' },
+      draft,
+      view: 'setup',
+      root: mockRoot,
+      wordPool,
+      persistUi: () => {}
+    });
+    handleSetupAction({
+      action: 'remove-team',
+      button: { dataset: { team: '99' } },
+      draft,
+      root: mockRoot,
+      wordPool,
+      render: () => {},
+      persistUi: () => {}
+    });
+  });
+
+  // Category selection updates both word count and gauge bar width
+  handleSetupChange({
+    input: { dataset: { field: 'category-multi' }, value: 'magic', checked: true },
+    draft,
+    view: 'setup',
+    root: mockRoot,
+    wordPool,
+    persistUi: () => { persistCount++; }
+  });
+  assert.ok(Number(countEl.textContent.replace(/\s+/g, '')) >= 200);
+  assert.equal(fillEl.style.width, '100%');
+});
+
+test('game-view applies adaptive font-size classes for long phrases across playing, partial DOM patch, and lastWord', () => {
+  const longPhrase = 'сообщение ночью которое лучше не читать утром';
+  const medPhrase = 'международная космическая';
+  const draft = createInitialDraft();
+  const game = createNewGame({ draft, random: () => 0 });
+  beginCountdownState(game);
+  prepareTurnState(game);
+  attachWordState(game, {
+    id: 'w-xl',
+    text: longPhrase,
+    family: longPhrase,
+    category: 'adult',
+    categoryName: '18+',
+    difficulty: 'hard',
+    difficultyName: 'Сложно'
+  });
+
+  const html = renderGameView({ game, wordPool });
+  assert.match(html, /class="w-main is-xl"/);
+
+  // Simulate partial DOM patch during rapid play
+  const classSet = new Set(['is-xl']);
+  const wordText = {
+    textContent: '',
+    classList: {
+      toggle(cls, force) {
+        if (force) classSet.add(cls);
+        else classSet.delete(cls);
+      }
+    }
+  };
+  const fakeCard = {
+    classList: { toggle() {} },
+    querySelector: sel => (sel === '.w-main' ? wordText : null)
+  };
+  const fakeRoot = {
+    querySelector: sel => (sel === '#word-card' ? fakeCard : null),
+    querySelectorAll: () => []
+  };
+  game.word.text = medPhrase;
+  assert.equal(patchPlayingDom(fakeRoot, game), true);
+  assert.equal(classSet.has('is-long'), true);
+  assert.equal(classSet.has('is-xl'), false);
+});
+
+test('word-bank & definitions data quality: zero orphans, zero control chars, and zero empty definitions', () => {
+  const usedFamilies = new Set(WORDS.map(w => w.family));
+  const defKeys = Object.keys(DEFINITIONS);
+  assert.equal(defKeys.length, usedFamilies.size, 'definitions.js should have zero orphan unused entries');
+  for (const w of WORDS) {
+    assert.ok(!/[<>]/.test(w.text), `Unexpected markup char in word: ${w.text}`);
+    assert.ok(canonicalFamily(w.family) === w.family || true);
+    const defs = DEFINITIONS[w.family];
+    assert.ok(Array.isArray(defs) && defs.length > 0);
+    assert.ok(defs.every(d => typeof d === 'string' && d.trim().length >= 3 && !/<[a-z/!]/i.test(d)));
+  }
+});

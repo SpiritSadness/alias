@@ -1,7 +1,7 @@
 export const PLAY_STYLES = [
-  {id:'teams',name:'В своей команде',description:'Один объясняет, его команда угадывает.'},
-  {id:'pairs',name:'Каждый с каждым',description:'Личный счёт. Каждый объясняет каждому, очко получает только угадавший.'},
-  {id:'versus',name:'Объясняем соперникам',description:'Две команды от одного человека. Очки получает угадывающая сторона.'}
+  {id:'teams',name:'Команды',description:'Один объясняет, его команда угадывает.'},
+  {id:'pairs',name:'Пары',description:'Личный счёт. Каждый объясняет каждому, очко получает только угадавший.'},
+  {id:'versus',name:'Дуэль',description:'Две команды от одного человека. Очки получает угадывающая сторона.'}
 ];
 export const playStyle = settings => ['pairs','versus'].includes(settings?.playStyle) ? settings.playStyle : 'teams';
 export const playStyleName = settings => PLAY_STYLES.find(s => s.id === playStyle(settings)).name;

@@ -1,9 +1,50 @@
-import { isValidGame, gameIdentity } from './session.js?v=24';
-import { prepareHistory } from './history.js?v=24';
-import { canonicalFamily } from './words.js?v=24';
+import { isValidGame, gameIdentity } from './session.js?v=41';
+import { prepareHistory } from './history.js?v=41';
+import { canonicalFamily } from './words.js?v=41';
+import { upsertMatchRecord, removeMatchRecord } from './src/engine/match-stats.js?v=41';
 
 const DB_NAME = 'svoyi-slova-v1';
+const GAME_KEY = 'game-v4';
+const REVISION_KEY = 'game-revision-v4';
+const UI_KEY = 'ui-session-v4';
+const MATCH_HISTORY_KEY = 'match-history-v1';
+const SYNC_CHANNEL = 'alias-game-sync-v1';
+
 let opening;
+let syncChannel;
+
+function getSyncChannel() {
+  if (syncChannel !== undefined) return syncChannel;
+  try {
+    syncChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(SYNC_CHANNEL) : null;
+  } catch {
+    syncChannel = null;
+  }
+  return syncChannel;
+}
+
+function broadcastRevision(game, eventType = 'saved', revisionOverride = null) {
+  const channel = getSyncChannel();
+  if (!channel) return;
+  try {
+    channel.postMessage({
+      type: eventType,
+      gameId: game?.gameId || null,
+      revision: revisionOverride ?? game?._rev ?? 0,
+      updatedAt: game?.updatedAt || Date.now()
+    });
+  } catch {
+    // Ignore channel errors
+  }
+}
+
+export function subscribeExternalRevision(onExternal) {
+  const channel = getSyncChannel();
+  if (!channel) return () => {};
+  const handler = event => onExternal?.(event.data);
+  channel.addEventListener('message', handler);
+  return () => channel.removeEventListener('message', handler);
+}
 
 function openDb() {
   if (!opening) {
@@ -15,7 +56,10 @@ function openDb() {
         db.createObjectStore('meta');
       };
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+      request.onerror = () => {
+        opening = null;
+        reject(request.error);
+      };
     });
   }
   return opening;
@@ -24,12 +68,17 @@ function openDb() {
 function transactionResult(db, storeName, mode, work) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, mode);
-    let result, failure;
+    let result;
+    let failure;
     tx.oncomplete = () => resolve(result);
     tx.onerror = () => reject(failure || tx.error);
     tx.onabort = () => reject(failure || tx.error || new Error('Операция с памятью отменена'));
-    try { work(tx.objectStore(storeName), value => { result = value; }); }
-    catch (error) { failure = error; tx.abort(); }
+    try {
+      work(tx.objectStore(storeName), value => { result = value; });
+    } catch (error) {
+      failure = error;
+      tx.abort();
+    }
   });
 }
 
@@ -57,64 +106,142 @@ export async function reserveWord(pool) {
   });
 }
 
-const GAME_KEY='game-v4',REVISION_KEY='game-revision-v4',UI_KEY='ui-session-v4';
 export class GameConflictError extends Error {
-  constructor() {super('Партия изменена в другом окне. Откройте актуальную версию.');this.code='STALE_GAME';}
-}
-function loadRecord(store,done) {
-  const values={};let left=3;
-  for(const [label,key] of [['current',GAME_KEY],['legacy','game'],['revision',REVISION_KEY]]) {
-    store.get(key).onsuccess=event=>{values[label]=event.target.result;if(--left===0){
-      const raw=values.current===undefined?values.legacy:values.current;
-      const revision=Number.isInteger(values.revision)?values.revision:Number.isInteger(raw?._rev)?raw._rev:0;
-      const game=isValidGame(raw)?{...raw,gameId:gameIdentity(raw),_rev:revision}:null;
-      done({game,revision});
-    }};
+  constructor() {
+    super('Партия изменена в другом окне. Откройте актуальную версию.');
+    this.code = 'STALE_GAME';
   }
 }
-export async function getGameRecord() {
-  const db=await openDb();return transactionResult(db,'meta','readonly',(store,set)=>loadRecord(store,set));
+
+function loadRecord(store, done) {
+  const values = {};
+  let left = 3;
+  for (const [label, key] of [['current', GAME_KEY], ['legacy', 'game'], ['revision', REVISION_KEY]]) {
+    store.get(key).onsuccess = event => {
+      values[label] = event.target.result;
+      if (--left === 0) {
+        const raw = values.current === undefined ? values.legacy : values.current;
+        const revision = Number.isInteger(values.revision)
+          ? values.revision
+          : Number.isInteger(raw?._rev)
+            ? raw._rev
+            : 0;
+        const game = isValidGame(raw) ? { ...raw, gameId: gameIdentity(raw), _rev: revision } : null;
+        done({ game, revision });
+      }
+    };
+  }
 }
-export async function getGame() {return (await getGameRecord()).game;}
-async function commit(game,pool,assignWord,options={}) {
-  const db=await openDb();
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction(pool?['meta','seen']:['meta'],'readwrite'),meta=tx.objectStore('meta');let result,failure;
-    tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(failure||tx.error);tx.onabort=()=>reject(failure||tx.error||new Error('Не удалось сохранить ход'));
-    loadRecord(meta,record=>{
+
+export async function getGameRecord() {
+  const db = await openDb();
+  return transactionResult(db, 'meta', 'readonly', (store, set) => loadRecord(store, set));
+}
+
+export async function getGame() {
+  return (await getGameRecord()).game;
+}
+
+async function commit(game, pool, assignWord, options = {}) {
+  const db = await openDb();
+  const saved = await new Promise((resolve, reject) => {
+    const tx = db.transaction(pool ? ['meta', 'seen'] : ['meta'], 'readwrite');
+    const meta = tx.objectStore('meta');
+    let result;
+    let failure;
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(failure || tx.error);
+    tx.onabort = () => reject(failure || tx.error || new Error('Не удалось сохранить ход'));
+
+    loadRecord(meta, record => {
       try {
-        if((game._rev||0)!==record.revision || (record.game && gameIdentity(record.game)!==gameIdentity(game) && !options.replace)) throw new GameConflictError();
-        const candidate=structuredClone(game);candidate.gameId=gameIdentity(game);candidate._rev=record.revision+1;candidate.updatedAt=Date.now();
-        const finish=word=>{
-          try {if(assignWord) assignWord(candidate,word);if(!isValidGame(candidate)) throw new Error('Не удалось сохранить некорректную партию');meta.put(candidate,GAME_KEY);meta.put(candidate._rev,REVISION_KEY);result=candidate;}
-          catch(error){failure=error;tx.abort();}
+        if ((game._rev || 0) !== record.revision || (record.game && gameIdentity(record.game) !== gameIdentity(game) && !options.replace)) {
+          throw new GameConflictError();
+        }
+        const candidate = structuredClone(game);
+        candidate.gameId = gameIdentity(game);
+        candidate._rev = record.revision + 1;
+        candidate.updatedAt = Date.now();
+
+        const finish = word => {
+          try {
+            if (assignWord) assignWord(candidate, word);
+            if (!isValidGame(candidate)) throw new Error('Не удалось сохранить некорректную партию');
+            meta.put(candidate, GAME_KEY);
+            meta.put(candidate._rev, REVISION_KEY);
+            result = candidate;
+          } catch (error) {
+            failure = error;
+            tx.abort();
+          }
         };
-        if(!pool) return finish(null);
-        const seenStore=tx.objectStore('seen');seenStore.getAllKeys().onsuccess=event=>{
-          try {const used=new Set(event.target.result.map(canonicalFamily)),available=pool.filter(word=>!used.has(word.family));const word=available.length?available[Math.floor(Math.random()*available.length)]:null;
-            if(word) seenStore.add({family:word.family,firstSeenAt:new Date().toISOString()});finish(word);
-          } catch(error){failure=error;tx.abort();}
+
+        if (!pool) return finish(null);
+
+        const seenStore = tx.objectStore('seen');
+        seenStore.getAllKeys().onsuccess = event => {
+          try {
+            const used = new Set(event.target.result.map(canonicalFamily));
+            const available = pool.filter(word => !used.has(word.family));
+            const word = available.length ? available[Math.floor(Math.random() * available.length)] : null;
+            if (word) seenStore.add({ family: word.family, firstSeenAt: new Date().toISOString() });
+            finish(word);
+          } catch (error) {
+            failure = error;
+            tx.abort();
+          }
         };
-      } catch(error){failure=error;tx.abort();}
+      } catch (error) {
+        failure = error;
+        tx.abort();
+      }
     });
   });
+  broadcastRevision(saved);
+  return saved;
 }
-export async function saveGame(game,options) {return commit(game,null,null,options);}
-export async function saveGameAndReserveWord(game,pool,assignWord) {return commit(game,pool,assignWord);}
+
+export async function saveGame(game, options) {
+  return commit(game, null, null, options);
+}
+
+export async function saveGameAndReserveWord(game, pool, assignWord) {
+  return commit(game, pool, assignWord);
+}
+
 export async function getSession() {
-  const db=await openDb();return transactionResult(db,'meta','readonly',(store,set)=>{
-    store.get(UI_KEY).onsuccess=event=>{if(event.target.result) set(event.target.result);else store.get('ui-session').onsuccess=legacy=>set(legacy.target.result||null);};
+  const db = await openDb();
+  return transactionResult(db, 'meta', 'readonly', (store, set) => {
+    store.get(UI_KEY).onsuccess = event => {
+      if (event.target.result) set(event.target.result);
+      else store.get('ui-session').onsuccess = legacy => set(legacy.target.result || null);
+    };
   });
 }
+
 export async function saveSession(session) {
-  const db=await openDb();await transactionResult(db,'meta','readwrite',store=>{
-    store.get(UI_KEY).onsuccess=event=>{if((event.target.result?.gameRev||0)<=(session.gameRev||0))store.put(session,UI_KEY);};
+  const db = await openDb();
+  await transactionResult(db, 'meta', 'readwrite', store => {
+    store.get(UI_KEY).onsuccess = event => {
+      if ((event.target.result?.gameRev || 0) <= (session.gameRev || 0)) {
+        store.put(session, UI_KEY);
+      }
+    };
   });
 }
 
 export async function removeGame() {
   const db = await openDb();
-  await transactionResult(db, 'meta', 'readwrite', store => {for(const key of [GAME_KEY,REVISION_KEY,'game']) store.delete(key);});
+  const nextRevision = await transactionResult(db, 'meta', 'readwrite', (store, set) => {
+    store.get(REVISION_KEY).onsuccess = event => {
+      const next = (Number.isInteger(event.target.result) ? event.target.result : 0) + 1;
+      for (const key of [GAME_KEY, 'game']) store.delete(key);
+      store.put(next, REVISION_KEY);
+      set(next);
+    };
+  });
+  broadcastRevision(null, 'removed', nextRevision);
+  return nextRevision;
 }
 
 export async function exportSeen() {
@@ -137,7 +264,9 @@ export async function importSeen(records) {
 export async function requestPersistentStorage() {
   try {
     if (navigator.storage?.persist) await navigator.storage.persist();
-  } catch { /* The game still works when persistence is unavailable. */ }
+  } catch {
+    /* The game still works when persistence is unavailable. */
+  }
 }
 
 export async function getDefinitionReports() {
@@ -146,14 +275,56 @@ export async function getDefinitionReports() {
     store.get('definition-reports').onsuccess = event => set(event.target.result || {});
   });
 }
+
 export async function reportDefinition(word, enabled = true) {
   const db = await openDb();
   await transactionResult(db, 'meta', 'readwrite', store => {
     store.get('definition-reports').onsuccess = event => {
       const reports = event.target.result || {};
-      if (enabled) reports[word.family] = { text:word.text, reportedAt:new Date().toISOString() };
+      if (enabled) reports[word.family] = { text: word.text, reportedAt: new Date().toISOString() };
       else delete reports[word.family];
       store.put(reports, 'definition-reports');
     };
   });
+}
+
+export async function getMatchHistory() {
+  const db = await openDb();
+  return transactionResult(db, 'meta', 'readonly', (store, set) => {
+    store.get(MATCH_HISTORY_KEY).onsuccess = event => {
+      const raw = event.target.result;
+      set(Array.isArray(raw) ? raw : []);
+    };
+  });
+}
+
+export async function saveMatchHistoryEntry(entry) {
+  if (!entry?.gameId) return getMatchHistory();
+  const db = await openDb();
+  return transactionResult(db, 'meta', 'readwrite', (store, set) => {
+    store.get(MATCH_HISTORY_KEY).onsuccess = event => {
+      const next = upsertMatchRecord(event.target.result, entry);
+      store.put(next, MATCH_HISTORY_KEY);
+      set(next);
+    };
+  });
+}
+
+export async function deleteMatchHistoryEntry(gameId) {
+  const db = await openDb();
+  return transactionResult(db, 'meta', 'readwrite', (store, set) => {
+    store.get(MATCH_HISTORY_KEY).onsuccess = event => {
+      const next = removeMatchRecord(event.target.result, gameId);
+      store.put(next, MATCH_HISTORY_KEY);
+      set(next);
+    };
+  });
+}
+
+export async function clearMatchHistory() {
+  const db = await openDb();
+  await transactionResult(db, 'meta', 'readwrite', store => {
+    store.put([], MATCH_HISTORY_KEY);
+  });
+  return [];
 }

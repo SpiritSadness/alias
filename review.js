@@ -16,6 +16,10 @@ export function reviewWords(game, scope = 'all') {
   if (['depleted','empty'].includes(game.phase)) words.push(...turnWords(game));
   if (scope === 'all') words.push(...(game.decidingWords || (game.tiebreak ? [{text:game.tiebreak.word,status:'guessed'}] : [])));
   const unique = new Map();
-  for (const word of words) if (word?.text) unique.set(word.family || word.text, {...word});
+  for (const word of words) {
+    if (!word?.text) continue;
+    const key = word.family || String(word.text).toLowerCase().replace(/ё/g, 'е').trim();
+    unique.set(key, { family: key, ...word });
+  }
   return [...unique.values()].sort((a,b) => Number(a.status === 'guessed') - Number(b.status === 'guessed'));
 }
