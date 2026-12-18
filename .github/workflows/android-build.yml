@@ -30,8 +30,15 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Prepare Android SDK & licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SM=$(command -v sdkmanager || ls "$SDK_DIR"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
+          echo "Using sdkmanager: $SM"
+          yes | "$SM" --licenses >/dev/null || true
+          "$SM" "platform-tools" "platforms;android-37"
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
@@ -39,11 +46,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run full test suite
-        run: npm test
-
       - name: Build web dist and sync Capacitor Android
         run: npm run cap:sync
+
+      - name: Run full test suite
+        run: npm test
 
       - name: Build installable Debug APK
         working-directory: android

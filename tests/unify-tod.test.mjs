@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=46';
 import {
@@ -499,6 +501,7 @@ test('Store release readiness: privacy policy link, reset data confirm, native A
   assert.equal(minimized, 1);
 
   // Verify clean dist/ excludes dev, tests, node_modules, and includes privacy & sw.js
+  await promisify(execFile)(process.execPath, [path.join(ROOT_DIR, 'scripts/build-dist.mjs')]);
   await fs.access(path.join(ROOT_DIR, 'dist/index.html'));
   await fs.access(path.join(ROOT_DIR, 'dist/privacy.html'));
   await fs.access(path.join(ROOT_DIR, 'dist/sw.js'));
