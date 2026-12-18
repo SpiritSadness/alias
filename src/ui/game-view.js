@@ -23,7 +23,7 @@ import {
   roundName,
   renderHeader,
   teamIcon
-} from './dom.js?v=41';
+} from './dom.js?v=44';
 
 export function currentStreak(game) {
   const actions = game?.actions;
@@ -164,6 +164,17 @@ function renderHandoff(game) {
   </main>`;
 }
 
+export const COUNTDOWN_RING_CIRCUMFERENCE = 490.1;
+
+export function countdownCue(step) {
+  switch (Number(step) || 0) {
+    case 3: return 'На старт';
+    case 2: return 'Внимание';
+    case 1: return 'Почти!';
+    default: return 'Поехали!';
+  }
+}
+
 function renderCountdown(game) {
   const team = game.teams[game.activeTeam];
   const roles = turnRoles(game);
@@ -178,13 +189,30 @@ function renderCountdown(game) {
   const challengeNote = game.countdownNext !== 'sudden' && !game.special && game.turnChallenge
     ? `<p class="countdown-challenge">Задание: ${esc(game.turnChallenge.title)}</p>`
     : '';
+  const step = game.countdownValue ?? 3;
+  const accent = teamColor(game.activeTeam);
+  const bulbs = Array.from({ length: 12 }, (_, index) => `<span class="cd-bulb" style="--i:${index}" aria-hidden="true"></span>`).join('');
   return `${gameHeader(game, 'Приготовьтесь')}<main class="game-frame countdown-screen">
-    <section class="countdown-stage center" aria-label="Обратный отсчёт">
+    <section class="countdown-stage center" aria-label="Обратный отсчёт" data-cd-step="${step}" style="--cd-accent:${accent}">
       <p class="countdown-who">${esc(heading)}</p>
       ${challengeNote}
-      <div class="countdown-box countdown-medallion">
-        <div class="countdown-value countdown-pop" id="countdown-value" role="status" aria-live="polite">${game.countdownValue || 'Вперёд'}</div>
+      <div class="countdown-orb-stage is-pulsing" id="countdown-orb-stage">
+        <div class="countdown-aura" aria-hidden="true"></div>
+        <span class="countdown-ripple" aria-hidden="true"></span>
+        <span class="countdown-ripple delay" aria-hidden="true"></span>
+        <div class="countdown-garland" aria-hidden="true">${bulbs}</div>
+        <div class="countdown-orb countdown-medallion">
+          <div class="countdown-crest" aria-hidden="true">${HOLLY_SVG}</div>
+          <svg class="countdown-ring-svg" viewBox="0 0 180 180" aria-hidden="true">
+            <circle class="countdown-ring-track" cx="90" cy="90" r="78" />
+            <circle class="countdown-ring-fill" id="countdown-ring" cx="90" cy="90" r="78" style="stroke-dasharray:${COUNTDOWN_RING_CIRCUMFERENCE};stroke-dashoffset:0" />
+          </svg>
+          <div class="countdown-core">
+            <div class="countdown-value countdown-pop${step === 0 ? ' go' : ''}" id="countdown-value" role="status" aria-live="polite">${step || 'Вперёд!'}</div>
+          </div>
+        </div>
       </div>
+      <p class="countdown-cue" id="countdown-cue">${countdownCue(step)}</p>
     </section>
   </main>`;
 }

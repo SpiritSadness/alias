@@ -6,8 +6,8 @@ import {
   exportSeen, importSeen, requestPersistentStorage, subscribeExternalRevision,
   removeGame, getMatchHistory, saveMatchHistoryEntry, deleteMatchHistoryEntry, clearMatchHistory
 } from './storage.js?v=41';
-import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=41';
-import { togglePreference, unlockAudio, playSound } from './preferences.js?v=30';
+import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=44';
+import { togglePreference, unlockAudio, playSound } from './preferences.js?v=44';
 import { TEAM_COLORS, teamColor, selectedCategories } from './game-rules.js?v=41';
 import {
   pauseGame, readCheckpoint, restoreGame, normaliseSettings, gameIdentity
@@ -36,18 +36,19 @@ import { createWordPool } from './src/services/word-pool.js?v=30';
 import { createActionRunner } from './src/services/action-queue.js?v=41';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=41';
 import { createGameStore } from './src/services/game-store.js?v=41';
-import { handleSetupAction, handleSetupInput, handleSetupChange } from './src/controllers/setup-actions.js?v=41';
-import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=41';
-import { renderHomeView } from './src/ui/home-view.js?v=41';
-import { renderStatsView } from './src/ui/stats-view.js?v=41';
-import { renderWordsView } from './src/ui/words-view.js?v=41';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=41';
+import { handleSetupAction, handleSetupInput, handleSetupChange } from './src/controllers/setup-actions.js?v=44';
+import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=44';
+import { renderHomeView } from './src/ui/home-view.js?v=44';
+import { renderStatsView } from './src/ui/stats-view.js?v=44';
+import { renderWordsView } from './src/ui/words-view.js?v=44';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=44';
 import {
   renderGameView, renderStaleView, updateTimerDom,
-  getRenderSignature, patchPlayingDom, currentStreak
-} from './src/ui/game-view.js?v=43';
+  getRenderSignature, patchPlayingDom, currentStreak,
+  COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
+} from './src/ui/game-view.js?v=44';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=38';
-import { openColorsDialog, openDefinitionDialog } from './src/ui/dialogs.js?v=41';
+import { openColorsDialog, openDefinitionDialog } from './src/ui/dialogs.js?v=44';
 import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=30';
 import {
   triggerHaptic, animateScreenEnter,
@@ -355,11 +356,21 @@ async function reserveSuddenWord() {
   render(true);
 }
 
+function syncCountdownRing(endsAt) {
+  const ring = root.querySelector('#countdown-ring');
+  if (!ring || !endsAt) return;
+  const remaining = Math.max(0, endsAt - Date.now());
+  const ratio = Math.min(1, remaining / 3400);
+  ring.style.strokeDashoffset = (COUNTDOWN_RING_CIRCUMFERENCE * (1 - ratio)).toFixed(1);
+}
+
 async function beginCountdown(next = 'turn') {
   const game = store.getGame();
   beginCountdownState(game, next);
   await store.saveGame(game);
   render(true);
+  syncCountdownRing(game.countdownEndsAt);
+  winterCanvas.burstAt(0.5, 0.48, 'frost', 14);
   playSound('tick');
   triggerHaptic('tap');
 }
@@ -832,17 +843,34 @@ setInterval(() => {
   if (view === 'game' && game?.phase === 'countdown') {
     if (document.hidden) return;
     const tick = tickCountdownState(game);
+    syncCountdownRing(game.countdownEndsAt);
     if (tick.changed) {
+      const stage = root.querySelector('.countdown-stage');
+      if (stage) stage.dataset.cdStep = String(tick.value ?? 0);
+      const orbStage = root.querySelector('#countdown-orb-stage');
+      if (orbStage) {
+        orbStage.classList.remove('is-pulsing');
+        void orbStage.offsetWidth;
+        orbStage.classList.add('is-pulsing');
+      }
       const node = root.querySelector('#countdown-value');
       if (node) {
-        node.textContent = tick.value || 'Вперёд';
+        node.textContent = tick.value || 'Вперёд!';
         node.classList.toggle('go', !tick.value);
         node.classList.remove('countdown-pop');
         void node.offsetWidth;
         node.classList.add('countdown-pop');
       }
+      const cue = root.querySelector('#countdown-cue');
+      if (cue) cue.textContent = countdownCue(tick.value);
+      winterCanvas.burstAt(
+        0.5,
+        0.48,
+        tick.value === 0 ? 'gold' : tick.value === 1 ? 'coral' : 'frost',
+        tick.value === 0 ? 22 : 12
+      );
       playSound(tick.value ? 'tick' : 'go');
-      triggerHaptic('tap');
+      triggerHaptic(tick.value ? 'tap' : 'correct');
     }
     if (tick.completed) actionRunner.runExclusive(startTurn);
     return;

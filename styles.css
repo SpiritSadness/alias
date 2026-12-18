@@ -1575,19 +1575,37 @@ body.is-urgent .edge-pulse {
 }
 
 .countdown-stage {
+  --cd-ring: #7ee2ff;
+  --cd-glow: rgba(126, 226, 255, 0.34);
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  padding: 12px 0;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.countdown-stage[data-cd-step="2"] {
+  --cd-ring: #ffd45c;
+  --cd-glow: rgba(255, 212, 92, 0.38);
+}
+
+.countdown-stage[data-cd-step="1"] {
+  --cd-ring: #ff8e5c;
+  --cd-glow: rgba(255, 142, 92, 0.42);
+}
+
+.countdown-stage[data-cd-step="0"] {
+  --cd-ring: #8cf06c;
+  --cd-glow: rgba(140, 240, 108, 0.48);
 }
 
 .countdown-who {
   margin: 0;
   padding: 8px 16px;
-  background: rgba(24, 36, 71, 0.88);
+  background: rgba(24, 36, 71, 0.9);
   border: 3px solid var(--wood-bevel);
+  border-radius: 8px;
   color: #fff6dc;
   font-family: var(--font-display);
   font-weight: 700;
@@ -1595,44 +1613,222 @@ body.is-urgent .edge-pulse {
   box-shadow: 0 5px 0 rgba(10, 14, 32, 0.5);
 }
 
-.countdown-box {
-  margin: 8px auto;
-  width: 146px;
-  height: 146px;
-  background: linear-gradient(180deg, #4b220c 0%, #2b1105 100%);
-  border: 5px solid var(--wood-bevel);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow:
-    inset 0 4px 0 #78421b,
-    inset 0 -4px 0 #1c0a03,
-    0 10px 0 rgba(10, 14, 32, 0.55);
+.countdown-orb-stage {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  margin: 4px auto;
+  display: grid;
+  place-items: center;
 }
 
-.countdown-caption {
-  margin: 0;
-  padding: 6px 12px;
-  background: rgba(24, 36, 71, 0.78);
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  color: #eef5fc;
-  font-size: 13px;
-  font-weight: 600;
+.countdown-aura {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--cd-glow) 0%, color-mix(in srgb, var(--cd-accent, #ffd45c) 24%, transparent) 46%, transparent 72%);
+  filter: blur(2px);
+  pointer-events: none;
+  animation: cdAuraBreath 1.05s ease-in-out infinite alternate;
+}
+
+.countdown-ripple {
+  position: absolute;
+  inset: 24px;
+  border-radius: 50%;
+  border: 3px solid var(--cd-ring);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.countdown-orb-stage.is-pulsing .countdown-ripple {
+  animation: cdRipple 0.86s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.countdown-orb-stage.is-pulsing .countdown-ripple.delay {
+  border-width: 2px;
+  border-color: var(--gold);
+  animation-delay: 0.11s;
+}
+
+.countdown-garland {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: cdGarlandSpin 18s linear infinite;
+}
+
+.cd-bulb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  border: 2px solid #221006;
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(255, 224, 114, 0.7);
+  transform: rotate(calc(var(--i) * 30deg)) translateY(-102px);
+  animation: cdBulbTwinkle 1.2s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.18s);
+}
+
+.cd-bulb:nth-child(3n + 1) {
+  background: #80e5ff;
+  box-shadow: 0 0 8px rgba(128, 229, 255, 0.7);
+}
+
+.cd-bulb:nth-child(3n + 2) {
+  background: #ff7e67;
+  box-shadow: 0 0 8px rgba(255, 126, 103, 0.7);
+}
+
+.countdown-orb {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 38% 30%, #2b4a4b 0%, #162b30 56%, #0d1824 100%);
+  border: 5px solid var(--wood-bevel);
+  box-shadow:
+    inset 0 0 0 3px #6b3818,
+    inset 0 6px 14px rgba(128, 229, 255, 0.16),
+    inset 0 -8px 14px rgba(5, 10, 18, 0.75),
+    0 0 0 3px #f6ca5d,
+    0 12px 0 rgba(10, 14, 32, 0.56);
+}
+
+.countdown-orb-stage.is-pulsing .countdown-orb {
+  animation: cdOrbBeat 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.countdown-stage[data-cd-step="0"] .countdown-orb {
+  background:
+    radial-gradient(circle at 50% 35%, #2b593c 0%, #16332a 60%, #0d1d22 100%);
+  box-shadow:
+    inset 0 0 0 3px #7a4218,
+    inset 0 0 22px rgba(140, 240, 108, 0.25),
+    0 0 0 3px #ffe885,
+    0 12px 0 rgba(10, 14, 32, 0.56);
+}
+
+.countdown-crest {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  width: 42px;
+  height: 24px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 0 #1b0b04);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.countdown-ring-svg {
+  position: absolute;
+  inset: 7px;
+  width: calc(100% - 14px);
+  height: calc(100% - 14px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.countdown-ring-track {
+  fill: none;
+  stroke: rgba(255, 246, 220, 0.14);
+  stroke-width: 9;
+}
+
+.countdown-ring-fill {
+  fill: none;
+  stroke: var(--cd-ring);
+  stroke-width: 9;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px var(--cd-glow));
+  transition: stroke-dashoffset 0.14s linear, stroke 0.22s ease;
+}
+
+.countdown-core {
+  position: relative;
+  z-index: 1;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, rgba(255, 245, 210, 0.08) 0%, transparent 72%);
+  border: 2px dashed rgba(246, 202, 93, 0.26);
 }
 
 .countdown-value {
   font-family: var(--font-pixel);
-  font-size: 52px;
+  font-size: 56px;
+  line-height: 1;
   color: var(--gold);
-  text-shadow: 0 4px 0 #8a4412, 0 7px 0 #1c0a03;
+  text-shadow: 0 4px 0 #8a4412, 0 7px 0 #120905;
 }
 
-.countdown-value.go { font-size: 19px; }
-.countdown-pop { animation: cdPop 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+.countdown-stage[data-cd-step="1"] .countdown-value {
+  color: #ffb86c;
+}
+
+.countdown-value.go {
+  font-size: 13.5px;
+  letter-spacing: 0;
+  color: #b7ff8d;
+  text-shadow: 0 3px 0 #1f6127, 0 5px 0 #0c1f10;
+}
+
+.countdown-pop { animation: cdPop 0.4s cubic-bezier(0.22, 1.32, 0.36, 1); }
+
+.countdown-cue {
+  margin: 0;
+  padding: 6px 16px;
+  background: linear-gradient(180deg, #fff5d8 0%, #f3d799 100%);
+  border: 2px solid var(--wood-bevel);
+  border-radius: 999px;
+  color: var(--wood-dark);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 3px 0 rgba(10, 14, 32, 0.42);
+}
 
 @keyframes cdPop {
-  from { transform: scale(0.6); opacity: 0.4; }
-  to { transform: scale(1); opacity: 1; }
+  0% { transform: scale(0.42) rotate(-6deg); opacity: 0.25; }
+  65% { transform: scale(1.12) rotate(1.5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes cdOrbBeat {
+  0% { transform: scale(0.95); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes cdRipple {
+  0% { transform: scale(0.86); opacity: 0.85; }
+  100% { transform: scale(1.36); opacity: 0; }
+}
+
+@keyframes cdAuraBreath {
+  from { transform: scale(0.94); opacity: 0.72; }
+  to { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes cdGarlandSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes cdBulbTwinkle {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
 }
 
 .last-word-card {
@@ -2532,11 +2728,20 @@ dialog::backdrop {
   .home-sky-spacer { min-height: 70px; }
   .word-scroll { min-height: 196px; }
   .deck-area { min-height: 196px; }
+  .countdown-orb-stage { width: 186px; height: 186px; }
+  .countdown-orb { width: 146px; height: 146px; }
+  .countdown-core { width: 102px; height: 102px; }
+  .cd-bulb { transform: rotate(calc(var(--i) * 30deg)) translateY(-85px); }
+  .countdown-value { font-size: 46px; }
+  .countdown-value.go { font-size: 11.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  .countdown-ripple, .countdown-garland, .countdown-aura {
+    animation: none !important;
   }
 }

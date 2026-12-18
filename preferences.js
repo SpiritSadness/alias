@@ -3,6 +3,7 @@ let soundEnabled = true;
 try { soundEnabled = localStorage.getItem('alias-sound') !== 'off'; } catch { /* Defaults are usable without storage. */ }
 let audioContext;
 let masterGain;
+const ACTIVE_MASTER_GAIN = 2.4;
 
 const icon = enabled => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/>${enabled ? '<path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>' : '<path d="m16 9 5 6m0-6-5 6"/>'}</svg>`;
 const themeIcon = isDark => isDark
@@ -19,67 +20,87 @@ export function unlockAudio() {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
     if (!masterGain) {
       masterGain = audioContext.createGain();
-      masterGain.connect(audioContext.destination);
+      masterGain.gain.setValueAtTime(soundEnabled ? ACTIVE_MASTER_GAIN : 0, audioContext.currentTime);
+      if (typeof audioContext.createDynamicsCompressor === 'function') {
+        const compressor = audioContext.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-6, audioContext.currentTime);
+        compressor.knee.setValueAtTime(6, audioContext.currentTime);
+        compressor.ratio.setValueAtTime(12, audioContext.currentTime);
+        compressor.attack.setValueAtTime(0.002, audioContext.currentTime);
+        compressor.release.setValueAtTime(0.09, audioContext.currentTime);
+        masterGain.connect(compressor).connect(audioContext.destination);
+      } else {
+        masterGain.connect(audioContext.destination);
+      }
     }
     if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
   } catch { /* Audio is optional. */ }
 }
 
-// Crisp 16-bit Stardew wooden-marimba and winter chime synth (offline, zero files)
+// Crisp 16-bit Stardew wooden-marimba and winter chime synth boosted & limited for mobile speakers
 const melodies = {
   tap: [
-    { f: 480, slideTo: 320, d: 0, dur: 0.045, type: 'triangle', gain: 0.065 }
+    { f: 480, slideTo: 320, d: 0, dur: 0.05, type: 'triangle', gain: 0.24 },
+    { f: 960, slideTo: 620, d: 0, dur: 0.038, type: 'sine', gain: 0.16 }
   ],
   swoosh: [
-    { f: 290, slideTo: 520, d: 0, dur: 0.065, type: 'triangle', gain: 0.045 }
+    { f: 360, slideTo: 760, d: 0, dur: 0.075, type: 'triangle', gain: 0.22 },
+    { f: 720, slideTo: 1320, d: 0.005, dur: 0.065, type: 'sine', gain: 0.15 }
   ],
   correct: [
-    { f: 523.25, d: 0, dur: 0.085, type: 'triangle', gain: 0.07 },
-    { f: 659.25, d: 0.048, dur: 0.11, type: 'triangle', gain: 0.065 },
-    { f: 1046.5, d: 0.095, dur: 0.17, type: 'sine', gain: 0.055 }
+    { f: 523.25, d: 0, dur: 0.095, type: 'triangle', gain: 0.28 },
+    { f: 659.25, d: 0.045, dur: 0.12, type: 'triangle', gain: 0.28 },
+    { f: 1046.5, d: 0.09, dur: 0.19, type: 'triangle', gain: 0.30 },
+    { f: 1567.98, d: 0.115, dur: 0.16, type: 'sine', gain: 0.18 }
   ],
   streak: [
-    { f: 659.25, d: 0, dur: 0.085, type: 'triangle', gain: 0.065 },
-    { f: 783.99, d: 0.045, dur: 0.10, type: 'triangle', gain: 0.065 },
-    { f: 987.77, d: 0.09, dur: 0.12, type: 'sine', gain: 0.06 },
-    { f: 1318.5, d: 0.135, dur: 0.21, type: 'sine', gain: 0.06 }
+    { f: 659.25, d: 0, dur: 0.09, type: 'triangle', gain: 0.28 },
+    { f: 783.99, d: 0.045, dur: 0.11, type: 'triangle', gain: 0.28 },
+    { f: 1046.5, d: 0.09, dur: 0.14, type: 'triangle', gain: 0.28 },
+    { f: 1318.51, d: 0.135, dur: 0.23, type: 'sine', gain: 0.30 },
+    { f: 1975.53, d: 0.155, dur: 0.19, type: 'sine', gain: 0.16 }
   ],
   skip: [
-    { f: 310, slideTo: 205, d: 0, dur: 0.09, type: 'triangle', gain: 0.065 },
-    { f: 233.08, d: 0.045, dur: 0.11, type: 'sine', gain: 0.045 }
+    { f: 360, slideTo: 225, d: 0, dur: 0.10, type: 'triangle', gain: 0.26 },
+    { f: 720, slideTo: 450, d: 0, dur: 0.085, type: 'sine', gain: 0.20 },
+    { f: 523.25, slideTo: 392, d: 0.045, dur: 0.12, type: 'triangle', gain: 0.22 }
   ],
   bell: [
-    { f: 1174.66, d: 0, dur: 0.12, type: 'sine', gain: 0.05 },
-    { f: 1567.98, d: 0.045, dur: 0.15, type: 'sine', gain: 0.05 },
-    { f: 2093.0, d: 0.09, dur: 0.24, type: 'sine', gain: 0.04 }
+    { f: 1174.66, d: 0, dur: 0.14, type: 'triangle', gain: 0.24 },
+    { f: 1567.98, d: 0.045, dur: 0.17, type: 'sine', gain: 0.24 },
+    { f: 2093.0, d: 0.09, dur: 0.26, type: 'sine', gain: 0.22 }
   ],
   tick: [
-    { f: 880, d: 0, dur: 0.075, type: 'triangle', gain: 0.055 },
-    { f: 1760, d: 0, dur: 0.05, type: 'sine', gain: 0.02 }
+    { f: 880, d: 0, dur: 0.095, type: 'triangle', gain: 0.30 },
+    { f: 1760, d: 0, dur: 0.075, type: 'sine', gain: 0.22 }
   ],
   urgent: [
-    { f: 620, slideTo: 540, d: 0, dur: 0.04, type: 'triangle', gain: 0.032 }
+    { f: 740, slideTo: 620, d: 0, dur: 0.055, type: 'triangle', gain: 0.22 },
+    { f: 1480, slideTo: 1240, d: 0, dur: 0.045, type: 'sine', gain: 0.15 }
   ],
   go: [
-    { f: 587.33, d: 0, dur: 0.1, type: 'triangle', gain: 0.065 },
-    { f: 880, d: 0.055, dur: 0.14, type: 'triangle', gain: 0.065 },
-    { f: 1174.66, d: 0.11, dur: 0.25, type: 'sine', gain: 0.06 }
+    { f: 587.33, d: 0, dur: 0.11, type: 'triangle', gain: 0.30 },
+    { f: 880, d: 0.05, dur: 0.15, type: 'triangle', gain: 0.32 },
+    { f: 1174.66, d: 0.10, dur: 0.26, type: 'triangle', gain: 0.34 },
+    { f: 1760, d: 0.12, dur: 0.22, type: 'sine', gain: 0.20 }
   ],
   time: [
-    { f: 987.77, d: 0, dur: 0.14, type: 'triangle', gain: 0.07 },
-    { f: 739.99, d: 0.11, dur: 0.16, type: 'triangle', gain: 0.06 },
-    { f: 587.33, d: 0.22, dur: 0.28, type: 'sine', gain: 0.055 }
+    { f: 987.77, d: 0, dur: 0.15, type: 'triangle', gain: 0.32 },
+    { f: 739.99, d: 0.11, dur: 0.18, type: 'triangle', gain: 0.30 },
+    { f: 587.33, d: 0.22, dur: 0.30, type: 'triangle', gain: 0.28 },
+    { f: 1174.66, d: 0.01, dur: 0.14, type: 'sine', gain: 0.16 }
   ],
   win: [
-    { f: 523.25, d: 0, dur: 0.14, type: 'triangle', gain: 0.065 },
-    { f: 659.25, d: 0.08, dur: 0.16, type: 'triangle', gain: 0.065 },
-    { f: 783.99, d: 0.16, dur: 0.2, type: 'sine', gain: 0.065 },
-    { f: 1046.5, d: 0.24, dur: 0.34, type: 'sine', gain: 0.07 },
-    { f: 1567.98, d: 0.32, dur: 0.38, type: 'sine', gain: 0.045 }
+    { f: 523.25, d: 0, dur: 0.15, type: 'triangle', gain: 0.28 },
+    { f: 659.25, d: 0.075, dur: 0.17, type: 'triangle', gain: 0.28 },
+    { f: 783.99, d: 0.15, dur: 0.22, type: 'triangle', gain: 0.30 },
+    { f: 1046.5, d: 0.23, dur: 0.36, type: 'triangle', gain: 0.34 },
+    { f: 1567.98, d: 0.30, dur: 0.40, type: 'sine', gain: 0.24 }
   ],
   turn: [
-    { f: 523.25, d: 0, dur: 0.09, type: 'triangle', gain: 0.06 },
-    { f: 783.99, d: 0.07, dur: 0.16, type: 'sine', gain: 0.055 }
+    { f: 523.25, d: 0, dur: 0.10, type: 'triangle', gain: 0.26 },
+    { f: 783.99, d: 0.065, dur: 0.18, type: 'triangle', gain: 0.28 },
+    { f: 1046.5, d: 0.09, dur: 0.16, type: 'sine', gain: 0.16 }
   ]
 };
 
@@ -100,8 +121,8 @@ export function playSound(kind = 'tap') {
         oscillator.frequency.exponentialRampToValueAtTime(Math.max(40, note.slideTo), now + note.d + note.dur);
       }
       gain.gain.setValueAtTime(0, now + note.d);
-      gain.gain.linearRampToValueAtTime(note.gain ?? 0.06, now + note.d + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + note.d + note.dur);
+      gain.gain.linearRampToValueAtTime(note.gain ?? 0.24, now + note.d + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0012, now + note.d + note.dur);
       oscillator.connect(gain).connect(masterGain);
       oscillator.start(now + note.d);
       oscillator.stop(now + note.d + note.dur + 0.02);
@@ -123,7 +144,7 @@ export function togglePreference(action) {
   } else {
     soundEnabled = !soundEnabled;
     if (masterGain && audioContext) {
-      masterGain.gain.setValueAtTime(soundEnabled ? 1 : 0, audioContext.currentTime);
+      masterGain.gain.setValueAtTime(soundEnabled ? ACTIVE_MASTER_GAIN : 0, audioContext.currentTime);
     }
     try { localStorage.setItem('alias-sound', soundEnabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
   }

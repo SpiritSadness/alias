@@ -40,7 +40,8 @@ const {
   applyFinishDrawState,
   migrateGameOnLoad
 } = await import('../src/engine/turn-engine.js');
-const { renderGameView, patchPlayingDom } = await import('../src/ui/game-view.js');
+const { renderGameView, patchPlayingDom, countdownCue, COUNTDOWN_RING_CIRCUMFERENCE } = await import('../src/ui/game-view.js');
+const { unlockAudio, playSound, togglePreference } = await import('../preferences.js');
 
 const wordPool = createWordPool(WORDS);
 
@@ -558,4 +559,120 @@ test('negative team score keeps 2 guessed minus 3 skipped equal to -1 across liv
   game.activeTeam = 0;
   prepareTurnState(game);
   assert.ok(game.slot >= 1 && game.slot <= 8);
+});
+
+test('countdown renders winter medallion stage, orbital ring, and step cues', () => {
+  const draft = createInitialDraft();
+  const game = createNewGame({ draft, random: () => 0 });
+  beginCountdownState(game);
+  const html3 = renderGameView({ game, wordPool });
+  assert.match(html3, /id="countdown-orb-stage"/);
+  assert.match(html3, /id="countdown-ring"/);
+  assert.match(html3, /id="countdown-cue">На старт</);
+  assert.match(html3, /data-cd-step="3"/);
+  assert.ok(COUNTDOWN_RING_CIRCUMFERENCE > 480);
+
+  game.countdownValue = 0;
+  const htmlGo = renderGameView({ game, wordPool });
+  assert.match(htmlGo, /data-cd-step="0"/);
+  assert.match(htmlGo, /class="countdown-value countdown-pop go"/);
+  assert.match(htmlGo, /id="countdown-value"[^>]*>Вперёд!</);
+  assert.equal(countdownCue(3), 'На старт');
+  assert.equal(countdownCue(2), 'Внимание');
+  assert.equal(countdownCue(1), 'Почти!');
+  assert.equal(countdownCue(0), 'Поехали!');
+});
+
+test('preferences WebAudio connects DynamicsCompressorNode and boosts mobile gain safely', () => {
+  const origWindow = globalThis.window;
+  const origDoc = globalThis.document;
+  const origRaf = globalThis.requestAnimationFrame;
+  const created = { compressors: [], gains: [], oscillators: [] };
+  const makeParam = initial => {
+    const events = [];
+    return {
+      value: initial,
+      events,
+      setValueAtTime(v, t) { this.value = v; events.push(['set', v, t]); },
+      linearRampToValueAtTime(v, t) { events.push(['lin', v, t]); },
+      exponentialRampToValueAtTime(v, t) { events.push(['exp', v, t]); }
+    };
+  };
+  class FakeAudioContext {
+    constructor() {
+      this.currentTime = 0;
+      this.state = 'running';
+      this.destination = { kind: 'destination' };
+    }
+    createGain() {
+      const node = {
+        kind: 'gain',
+        gain: makeParam(1),
+        connectedTo: null,
+        connect(dest) { this.connectedTo = dest; return dest; },
+        disconnect() {}
+      };
+      created.gains.push(node);
+      return node;
+    }
+    createDynamicsCompressor() {
+      const node = {
+        kind: 'compressor',
+        threshold: makeParam(-24),
+        knee: makeParam(30),
+        ratio: makeParam(12),
+        attack: makeParam(0.003),
+        release: makeParam(0.25),
+        connectedTo: null,
+        connect(dest) { this.connectedTo = dest; return dest; }
+      };
+      created.compressors.push(node);
+      return node;
+    }
+    createOscillator() {
+      const node = {
+        kind: 'osc',
+        type: 'sine',
+        frequency: makeParam(440),
+        connect(dest) { this.connectedTo = dest; return dest; },
+        disconnect() {},
+        start() {},
+        stop() {}
+      };
+      created.oscillators.push(node);
+      return node;
+    }
+    resume() { return Promise.resolve(); }
+  }
+  globalThis.window = { AudioContext: FakeAudioContext };
+  globalThis.document = {
+    hidden: false,
+    documentElement: { dataset: { theme: 'dark' }, classList: { add() {}, remove() {} } },
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+  globalThis.requestAnimationFrame = fn => fn();
+
+  try {
+    unlockAudio();
+    assert.equal(created.compressors.length, 1);
+    const master = created.gains[0];
+    assert.ok(master.gain.value >= 2.0, `Expected boosted master gain >= 2.0, got ${master.gain.value}`);
+    assert.equal(master.connectedTo, created.compressors[0]);
+
+    playSound('go');
+    const noteGains = created.gains.slice(1).map(g => g.gain.events.find(e => e[0] === 'lin')?.[1] || 0);
+    assert.ok(noteGains.length >= 3);
+    assert.ok(Math.max(...noteGains) >= 0.25, 'Countdown go sound should use boosted mobile note gain');
+
+    // Mute and unmute restore boosted master gain cleanly
+    togglePreference('toggle-sound');
+    assert.equal(master.gain.value, 0);
+    togglePreference('toggle-sound');
+    assert.ok(master.gain.value >= 2.0);
+  } finally {
+    globalThis.window = origWindow;
+    globalThis.document = origDoc;
+    globalThis.requestAnimationFrame = origRaf;
+  }
 });
