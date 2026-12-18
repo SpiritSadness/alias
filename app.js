@@ -3,10 +3,11 @@ import { WORDS } from './words.js?v=41';
 import {
   getSeen, saveGameAndReserveWord, getGameRecord, saveGame as storeGame,
   getSession, saveSession,
-  exportSeen, importSeen, requestPersistentStorage, subscribeExternalRevision,
+  exportSeen, importSeen, markSeenBatch, clearSeenFamilies,
+  requestPersistentStorage, subscribeExternalRevision,
   removeGame, getMatchHistory, saveMatchHistoryEntry, deleteMatchHistoryEntry, clearMatchHistory
-} from './storage.js?v=41';
-import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=44';
+} from './storage.js?v=45';
+import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=45';
 import { togglePreference, unlockAudio, playSound } from './preferences.js?v=44';
 import { TEAM_COLORS, teamColor, selectedCategories } from './game-rules.js?v=41';
 import {
@@ -19,34 +20,34 @@ import {
   createInitialDraft, settingsSnapshot, clampInt,
   validateDraft, validateRoster, validateRules, validateWords,
   createNewGame, starterKey, isGameResumable, isGameFinished
-} from './src/engine/game-state.js?v=41';
+} from './src/engine/game-state.js?v=45';
 import { normalizePartyMode } from './src/engine/party-challenges.js?v=41';
 import {
   timerLeft, beginCountdownState, tickCountdownState, prepareTurnState,
-  prepareSuddenWordState, attachWordState, applyAnswerState,
+  prepareSuddenWordState, attachWordState, guessedTurnFamilies, applyAnswerState,
   applySpecialAnswerState, applyUndoState, applyTimeoutState,
   applyLastWordState, finishTurnState, advanceToHandoffState,
   applyToggleRoundWordState, applyUpdateLastWordRoundState, applyPauseTimerState,
-  applyResumeTimerState, applyStopDepletedState, applyExpandPoolState,
+  applyResumeTimerState, applyStopDepletedState, applyExpandPoolState, applyRestartPoolState,
   applyStartTiebreakState, applySuddenAnswerState, applyExtraTargetState,
   applyNewRoundState, applyFinishDrawState, migrateGameOnLoad
-} from './src/engine/turn-engine.js?v=43';
-import { summarizeCompletedMatch, removeMatchRecord } from './src/engine/match-stats.js?v=41';
-import { createWordPool } from './src/services/word-pool.js?v=30';
+} from './src/engine/turn-engine.js?v=45';
+import { summarizeCompletedMatch, removeMatchRecord } from './src/engine/match-stats.js?v=45';
+import { createWordPool } from './src/services/word-pool.js?v=45';
 import { createActionRunner } from './src/services/action-queue.js?v=41';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=41';
-import { createGameStore } from './src/services/game-store.js?v=41';
-import { handleSetupAction, handleSetupInput, handleSetupChange } from './src/controllers/setup-actions.js?v=44';
+import { createGameStore } from './src/services/game-store.js?v=45';
+import { handleSetupAction, handleSetupInput, handleSetupChange } from './src/controllers/setup-actions.js?v=45';
 import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=44';
-import { renderHomeView } from './src/ui/home-view.js?v=44';
-import { renderStatsView } from './src/ui/stats-view.js?v=44';
-import { renderWordsView } from './src/ui/words-view.js?v=44';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=44';
+import { renderHomeView } from './src/ui/home-view.js?v=45';
+import { renderStatsView } from './src/ui/stats-view.js?v=45';
+import { renderWordsView } from './src/ui/words-view.js?v=45';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=45';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
   COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
-} from './src/ui/game-view.js?v=44';
+} from './src/ui/game-view.js?v=45';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=38';
 import { openColorsDialog, openDefinitionDialog } from './src/ui/dialogs.js?v=44';
 import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=30';
@@ -74,6 +75,7 @@ let toastTimer;
 let colorTeamIndex = 0;
 let startingConfirmed = false;
 let pendingHistory = null;
+let pendingWordReset = null;
 let lastUrgentSecond = -1;
 let wordsFilter = 'mixed';
 let matchHistory = [];
@@ -88,6 +90,8 @@ const store = createGameStore({
   getGameRecord,
   subscribeExternalRevision,
   recordDiagnostic,
+  markSeenBatch,
+  clearSeenFamilies,
   wordPool,
   getUiState: () => ({ view, draft, isActionBusy: () => actionRunner.isBusy() }),
   onStale: () => render(true)
@@ -317,7 +321,6 @@ function resolvedReviewWord(text) {
 
 async function nextWord({ flyDirection = null, prevWordText = '', scoreDelta = 0, teamIndex = null } = {}) {
   const saved = await store.reserveAndSaveWord(wordPool.getPool(store.getGame()), (candidate, word) => attachWordState(candidate, word));
-  if (saved.word) wordPool.markSeen(saved.word.family);
   actionRunner.markWordShown();
   render();
   if (flyDirection && saved.phase === 'playing') {
@@ -351,9 +354,12 @@ async function reserveSuddenWord() {
   const game = store.getGame();
   prepareSuddenWordState(game);
   const saved = await store.reserveAndSaveWord(wordPool.getPool(game), (candidate, word) => attachWordState(candidate, word, { sudden: true }));
-  if (saved.word) wordPool.markSeen(saved.word.family);
   actionRunner.markWordShown();
   render(true);
+}
+
+async function flushTurnSeen(targetGame) {
+  return store.commitSeenFamilies(guessedTurnFamilies(targetGame));
 }
 
 function syncCountdownRing(endsAt) {
@@ -401,6 +407,7 @@ async function recordFinishedMatch(value) {
 async function finishTurn() {
   const game = store.getGame();
   if (['empty', 'depleted'].includes(game?.phase)) {
+    await flushTurnSeen(game);
     applyStopDepletedState(game);
     await recordFinishedMatch(game);
     await store.saveGame(game);
@@ -408,6 +415,7 @@ async function finishTurn() {
     return;
   }
   if (!finishTurnState(game)) return;
+  if (game.phase !== 'round') await flushTurnSeen(game);
   const isWinPhase = ['finished', 'roundFinished', 'roundResult'].includes(game.phase);
   playSound(isWinPhase ? 'win' : 'turn');
   triggerHaptic(isWinPhase ? 'win' : 'tap');
@@ -473,6 +481,7 @@ async function handleAction(action, button) {
   if (store.isStale()) return;
 
   if (action === 'stop-depleted') {
+    await flushTurnSeen(game);
     if (!applyStopDepletedState(game)) return;
     await recordFinishedMatch(game);
     await store.saveGame(game);
@@ -481,6 +490,18 @@ async function handleAction(action, button) {
   }
   if (action === 'expand-pool') {
     if (!applyExpandPoolState(game)) return;
+    return nextWord();
+  }
+  if (action === 'restart-pool') {
+    if (!['empty', 'depleted', 'tieEmpty'].includes(game?.phase)) return;
+    const wasTieEmpty = game.phase === 'tieEmpty';
+    const families = wordPool.getFamiliesForSettings(game);
+    if (!game.allowRepeats) {
+      await store.resetSeenFamilies(families);
+    }
+    if (!applyRestartPoolState(game, families)) return;
+    showToast('Набор обновлён · 2-й круг');
+    if (wasTieEmpty) return reserveSuddenWord();
     return nextWord();
   }
   if (action.startsWith('install-')) return handleInstallAction(action);
@@ -508,7 +529,39 @@ async function handleAction(action, button) {
   if (action === 'back') return ['setup', 'stats', 'words'].includes(view) ? showHome() : navigation?.back();
   if (action === 'close-dialog') {
     pendingHistory = null;
+    pendingWordReset = null;
     closeOverlay();
+    return;
+  }
+  if (action === 'ask-reset-pack') {
+    const packId = button.dataset.pack;
+    const packName = button.dataset.packName || packId;
+    if (!packId) return;
+    pendingWordReset = { packId, packName };
+    const title = root.querySelector('#reset-words-title');
+    const desc = root.querySelector('#reset-words-description');
+    if (title) title.textContent = `Сбросить тему «${packName}»?`;
+    if (desc) desc.textContent = 'Все сыгранные слова из этой темы снова начнут выпадать. Остальные темы и статистика побед сохранятся.';
+    root.querySelector('#reset-words-dialog')?.showModal();
+    return;
+  }
+  if (action === 'ask-reset-all-words') {
+    pendingWordReset = { packId: null, packName: '' };
+    const title = root.querySelector('#reset-words-title');
+    const desc = root.querySelector('#reset-words-description');
+    if (title) title.textContent = 'Сбросить всю историю слов?';
+    if (desc) desc.textContent = 'Все сыгранные слова во всех темах (включая 18+) снова станут доступными. Статистика побед сохранится.';
+    root.querySelector('#reset-words-dialog')?.showModal();
+    return;
+  }
+  if (action === 'confirm-reset-words' && pendingWordReset) {
+    const { packId, packName } = pendingWordReset;
+    pendingWordReset = null;
+    const families = packId ? wordPool.getCategoryFamilies(packId) : null;
+    await store.resetSeenFamilies(families);
+    closeOverlay();
+    render(true);
+    showToast(packId ? `Тема «${packName}» сброшена` : 'История слов сброшена');
     return;
   }
   if (action === 'open-categories') {
@@ -549,6 +602,7 @@ async function handleAction(action, button) {
   if (action === 'ask-discard-game') { root.querySelector('#discard-game-dialog')?.showModal(); return; }
   if (action === 'confirm-discard-game') {
     closeOverlay();
+    if (['round', 'playing', 'lastWord', 'depleted', 'empty'].includes(game?.phase)) await flushTurnSeen(game);
     await store.discardGame();
     render(true);
     showToast('Незавершённая партия убрана');
@@ -641,6 +695,7 @@ async function handleAction(action, button) {
       return;
     }
     startingConfirmed = false;
+    if (['round', 'playing', 'lastWord', 'depleted', 'empty'].includes(game?.phase)) await flushTurnSeen(game);
     const nextGame = createNewGame({
       draft,
       observedRevision: store.getObservedRevision(),
@@ -667,6 +722,7 @@ async function handleAction(action, button) {
   if (action === 'skip-sudden' && game?.phase === 'suddenWord') return reserveSuddenWord();
   if (action === 'sudden-answer') {
     if (!applySuddenAnswerState(game, Number(button.dataset.index))) return;
+    await flushTurnSeen(game);
     await recordFinishedMatch(game);
     await store.saveGame(game);
     playSound('win');
@@ -695,6 +751,7 @@ async function handleAction(action, button) {
   }
   if (action === 'end-turn') return finishTurn();
   if (action === 'next-turn') {
+    await flushTurnSeen(game);
     advanceToHandoffState(game);
     await store.saveGame(game);
     render(true);
@@ -935,6 +992,7 @@ async function init() {
         ];
       }
       draft.categories = selectedCategories(ui.draft).filter(id => wordPool.getPool({ categories: [id] }).length > 0);
+      draft.allowRepeats = Boolean(ui.draft.allowRepeats);
       draft.tieMode = draft.tieMode === 'sudden' ? 'sudden' : 'round';
     }
     draft.partyMode = normalizePartyMode(draft.partyMode);
@@ -986,7 +1044,6 @@ async function init() {
         wordPool.getPool(nextGame),
         (candidate, word) => attachWordState(candidate, word, { sudden })
       );
-      if (updated.word) wordPool.markSeen(updated.word.family);
       needsSave = false;
     }
     if (store.getGame() && isGameFinished(store.getGame()) && !store.getGame().recordedMatch) {

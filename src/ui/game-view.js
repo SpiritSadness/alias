@@ -1,8 +1,8 @@
 import { buildTurnSummary, teamColor, additionalTurnChanges } from '../../game-rules.js?v=41';
 import { playStyle, turnRoles, lastGuessers } from '../../play-modes.js?v=43';
 import { reviewWords } from '../../review.js?v=41';
-import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=41';
-import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=43';
+import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=45';
+import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=45';
 import {
   HOLLY_SVG,
   PIXEL_SNOW_CAP,
@@ -519,13 +519,16 @@ function renderSuddenWord(game) {
   </main>`;
 }
 
-function renderTieEmpty(game) {
+function renderTieEmpty(game, canRestart) {
   return `${gameHeader(game, 'Итоги')}<main class="game-frame">
     <section class="sd-panel turn-card center">
       <h1>Новые слова закончились</h1>
-      <p>Для решающего слова нужен свежий набор. Партию можно завершить вничью.</p>
+      <p>Для решающего слова нужен свежий набор. Можно начать набор заново или завершить партию вничью.</p>
       ${renderWordReview(game)}
-      <button class="sd-btn button-full" type="button" data-action="finish-draw">Завершить вничью</button>
+      <div class="game-actions">
+        ${canRestart ? '<button class="sd-btn green button-full" type="button" data-action="restart-pool">Начать набор заново · 2-й круг</button>' : ''}
+        <button class="sd-btn ${canRestart ? 'parchment ' : ''}button-full" type="button" data-action="finish-draw">Завершить вничью</button>
+      </div>
     </section>
   </main>`;
 }
@@ -569,18 +572,22 @@ function renderFinished(game) {
   </main>`;
 }
 
-function renderEmpty(game, canExpand) {
+function renderEmpty(game, { canExpand, canRestart }) {
   const stopped = game.phase === 'stopped';
   return `${gameHeader(game, 'Пауза')}<main class="game-frame">
     <section class="sd-panel turn-card center">
       ${PIXEL_SNOW_CAP}
       <h1>${stopped ? 'Партия остановлена' : 'Новые слова закончились'}</h1>
-      <p>${stopped ? 'Набранные очки и разбор слов сохранены.' : 'В выбранных темах нет свежих слов. Можно включить все обычные темы или завершить партию.'}</p>
+      <p>${stopped
+        ? 'Набранные очки и разбор слов сохранены.'
+        : canExpand
+          ? 'В выбранном наборе слова закончились. Можно подключить остальные темы, пойти на 2-й круг или завершить партию.'
+          : 'В этом наборе слова закончились. Можно пойти на 2-й круг или завершить партию.'}</p>
       ${renderWordReview(game)}
       <div class="game-actions">
         ${stopped
           ? '<button class="sd-btn button-full" type="button" data-action="new-game">Новая партия</button>'
-          : `${canExpand ? '<button class="sd-btn green button-full" type="button" data-action="expand-pool">Все обычные темы · продолжить</button>' : ''}<button class="sd-btn parchment button-full" type="button" data-action="stop-depleted">Завершить без победителя</button>`}
+          : `${canExpand ? '<button class="sd-btn green button-full" type="button" data-action="expand-pool">Все обычные темы · продолжить</button>' : ''}${canRestart ? `<button class="sd-btn ${canExpand ? 'parchment' : 'green'} button-full" type="button" data-action="restart-pool">Начать набор заново · 2-й круг</button>` : ''}<button class="sd-btn parchment button-full" type="button" data-action="stop-depleted">Завершить без победителя</button>`}
       </div>
     </section>
   </main>`;
@@ -609,10 +616,13 @@ export function renderGameView({ game, wordPool }) {
     case 'gameTie': return renderGameTie(game);
     case 'suddenHandoff': return renderSuddenHandoff(game);
     case 'suddenWord': return renderSuddenWord(game);
-    case 'tieEmpty': return renderTieEmpty(game);
+    case 'tieEmpty': return renderTieEmpty(game, wordPool.getPool(game).length > 0);
     case 'drawFinished': return renderDrawFinished(game);
     case 'finished': return renderFinished(game);
-    default: return renderEmpty(game, wordPool.hasExpandableFresh());
+    default: return renderEmpty(game, {
+      canExpand: wordPool.hasExpandableFresh(game),
+      canRestart: wordPool.getPool(game).length > 0
+    });
   }
 }
 

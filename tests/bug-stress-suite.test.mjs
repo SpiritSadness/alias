@@ -12,7 +12,7 @@ const { createWordPool } = await import('../src/services/word-pool.js');
 const { createGameStore } = await import('../src/services/game-store.js');
 const { handleSetupAction, handleSetupInput, handleSetupChange, MAX_PLAYERS_PER_TEAM } = await import('../src/controllers/setup-actions.js');
 const { createNavigation } = await import('../navigation.js');
-const { createInitialDraft, createNewGame, FINISHED_PHASES } = await import('../src/engine/game-state.js');
+const { createInitialDraft, createNewGame, validateWords, FINISHED_PHASES } = await import('../src/engine/game-state.js');
 const { summarizeCompletedMatch } = await import('../src/engine/match-stats.js');
 const {
   timerLeft,
@@ -33,6 +33,8 @@ const {
   applyPauseTimerState,
   applyResumeTimerState,
   applyExpandPoolState,
+  applyRestartPoolState,
+  guessedTurnFamilies,
   applyStartTiebreakState,
   applySuddenAnswerState,
   applyExtraTargetState,
@@ -41,6 +43,8 @@ const {
   migrateGameOnLoad
 } = await import('../src/engine/turn-engine.js');
 const { renderGameView, patchPlayingDom, countdownCue, COUNTDOWN_RING_CIRCUMFERENCE } = await import('../src/ui/game-view.js');
+const { renderSetupView } = await import('../src/ui/setup-view.js');
+const { renderWordsView } = await import('../src/ui/words-view.js');
 const { unlockAudio, playSound, togglePreference } = await import('../preferences.js');
 
 const wordPool = createWordPool(WORDS);
@@ -675,4 +679,132 @@ test('preferences WebAudio connects DynamicsCompressorNode and boosts mobile gai
     globalThis.document = origDoc;
     globalThis.requestAnimationFrame = origRaf;
   }
+});
+
+test('word-pool tracks matchWords separately from seen, respects allowRepeats, and resets packs selectively', () => {
+  const localPool = createWordPool(WORDS);
+  const foodFams = localPool.getCategoryFamilies('food');
+  const partyFams = localPool.getCategoryFamilies('party');
+  assert.ok(foodFams.length > 50 && partyFams.length > 50);
+
+  localPool.markSeenMany([foodFams[0], foodFams[1], partyFams[0]]);
+  assert.equal(localPool.countFresh({ categories: ['food'], difficulty: 'mixed', allowRepeats: false }), foodFams.length - 2);
+  // Repeats enabled ignores eternal seen, while still deducting in-match matchWords
+  assert.equal(localPool.countFresh({ categories: ['food'], difficulty: 'mixed', allowRepeats: true }), foodFams.length);
+  assert.equal(
+    localPool.countFresh({ categories: ['food'], difficulty: 'mixed', allowRepeats: true, matchWords: [foodFams[2]] }),
+    foodFams.length - 1
+  );
+
+  // Validate refuses empty category unless allowRepeats is turned on
+  const adultSet = new Set(localPool.getCategoryFamilies('adult'));
+  const baseDraft = { ...createInitialDraft(), mode: 'custom', categories: ['adult'], category: 'adult', difficulty: 'mixed' };
+  assert.ok(validateWords({ ...baseDraft, allowRepeats: false }, WORDS, adultSet));
+  assert.equal(validateWords({ ...baseDraft, allowRepeats: true }, WORDS, adultSet), null);
+
+  // Clearing only 'food' leaves 'party' seen intact
+  localPool.clearSeen(foodFams);
+  assert.equal(localPool.hasSeen(foodFams[0]), false);
+  assert.equal(localPool.hasSeen(partyFams[0]), true);
+  assert.equal(localPool.countFresh({ categories: ['food'], difficulty: 'mixed' }), foodFams.length);
+
+  // Words view shows per-pack reset button only on packs with used words
+  const wordsHtml = renderWordsView({ wordPool: localPool, wordsFilter: 'mixed' });
+  assert.match(wordsHtml, /data-action="ask-reset-pack" data-pack="party"/);
+  assert.doesNotMatch(wordsHtml, /data-action="ask-reset-pack" data-pack="food"/);
+  assert.match(wordsHtml, /data-action="ask-reset-all-words"/);
+  assert.match(wordsHtml, /id="reset-words-dialog"/);
+
+  localPool.clearSeen();
+  assert.equal(localPool.hasSeen(partyFams[0]), false);
+});
+
+test('setup allowRepeats toggle, deferred guessed seen commit, and restart-pool 2nd lap work cleanly', async () => {
+  const localPool = createWordPool(WORDS);
+  let draft = createInitialDraft();
+  draft.setupStep = 2;
+  let rendered = 0;
+
+  assert.equal(handleSetupAction({
+    action: 'set-allow-repeats',
+    button: { dataset: { value: '1' } },
+    draft,
+    root: { querySelector: () => null, querySelectorAll: () => [] },
+    wordPool: localPool,
+    render: () => { rendered++; },
+    persistUi: () => {}
+  }), true);
+  assert.equal(draft.allowRepeats, true);
+  assert.equal(rendered, 1);
+
+  const setupHtml = renderSetupView({ draft, wordPool: localPool });
+  assert.match(setupHtml, /data-action="set-allow-repeats" data-value="1"[^>]*aria-pressed="true"/);
+
+  // Verify deferred commit records ONLY guessed words (honoring round-screen flips)
+  const game = createNewGame({ draft: { ...draft, allowRepeats: false, mode: 'classic' }, random: () => 0 });
+  beginCountdownState(game);
+  prepareTurnState(game, 1000);
+  const wA = { id: 'a', text: 'Альфа', family: 'альфа', category: 'party', categoryName: 'Вечеринка', difficulty: 'easy', difficultyName: 'Лёгкое' };
+  const wB = { id: 'b', text: 'Бета', family: 'бета', category: 'party', categoryName: 'Вечеринка', difficulty: 'easy', difficultyName: 'Лёгкое' };
+  const wC = { id: 'c', text: 'Гамма', family: 'гамма', category: 'party', categoryName: 'Вечеринка', difficulty: 'easy', difficultyName: 'Лёгкое' };
+
+  attachWordState(game, wA);
+  applyAnswerState(game, 'correct', 2000);
+  attachWordState(game, wB);
+  applyAnswerState(game, 'skip', 3000);
+  attachWordState(game, wC);
+  applyTimeoutState(game, 70000);
+  applyLastWordState(game, 1);
+  finishTurnState(game);
+  assert.deepEqual(game.matchWords, ['альфа', 'бета', 'гамма']);
+
+  // Flip Альфа -> skip, flip Бета -> guessed on round screen before committing
+  assert.equal(applyToggleRoundWordState(game, 'Альфа'), true);
+  assert.equal(applyToggleRoundWordState(game, 'Бета'), true);
+  assert.deepEqual(guessedTurnFamilies(game).sort(), ['бета', 'гамма']);
+
+  const savedBatches = [];
+  const clearedBatches = [];
+  const testStore = createGameStore({
+    storeGame: async val => ({ ...val, _rev: (val._rev || 0) + 1 }),
+    saveGameAndReserveWord: async val => val,
+    saveSession: async () => {},
+    removeGame: async () => 1,
+    getGameRecord: async () => ({ game: null, revision: 0 }),
+    subscribeExternalRevision: () => () => {},
+    recordDiagnostic: () => {},
+    markSeenBatch: async fams => { savedBatches.push(fams); return fams.length; },
+    clearSeenFamilies: async fams => { clearedBatches.push(fams); return fams?.length || 0; },
+    wordPool: localPool,
+    getUiState: () => ({ view: 'game', draft, isActionBusy: () => false }),
+    onStale: () => {}
+  });
+  testStore.setGame(game);
+
+  await testStore.commitSeenFamilies(guessedTurnFamilies(game));
+  assert.deepEqual(savedBatches.length, 1);
+  assert.equal(localPool.hasSeen('бета'), true);
+  assert.equal(localPool.hasSeen('гамма'), true);
+  assert.equal(localPool.hasSeen('альфа'), false);
+
+  // Repeat-mode game must NOT write eternal seen or clear it on commit
+  const repGame = createNewGame({ draft: { ...draft, allowRepeats: true }, random: () => 0 });
+  testStore.setGame(repGame);
+  const committedInRep = await testStore.commitSeenFamilies(['альфа']);
+  assert.equal(committedInRep, 0);
+  assert.equal(localPool.hasSeen('альфа'), false);
+
+  // Depleted restart-pool removes only target families from matchWords and restores paused timer safely
+  repGame.matchWords = ['альфа', 'дельта'];
+  beginCountdownState(repGame);
+  prepareTurnState(repGame, 1000);
+  attachWordState(repGame, null, { now: 60900 });
+  assert.equal(repGame.phase, 'depleted');
+  const depletedHtml = renderGameView({ game: repGame, wordPool: localPool });
+  assert.match(depletedHtml, /data-action="restart-pool"/);
+  assert.equal(applyRestartPoolState(repGame, ['альфа']), true);
+  assert.deepEqual(repGame.matchWords, ['дельта']);
+  assert.equal(repGame.depletedTimer, undefined);
+  assert.equal(repGame.timer.paused, true);
+  assert.equal(repGame.timer.remainingMs, 1500);
 });

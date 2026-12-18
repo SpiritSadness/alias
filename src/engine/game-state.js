@@ -9,7 +9,7 @@ export const SETUP_STEPS = ['Участники', 'Правила', 'Слова'
 export const SNAPSHOT_KEYS = [
   'playStyle', 'mode', 'timerMode', 'roundSeconds', 'wordSeconds',
   'scoreMode', 'roundCount', 'targetScore', 'category', 'categories',
-  'difficulty', 'skipPenalty', 'tieMode', 'stealEnabled', 'partyMode',
+  'difficulty', 'allowRepeats', 'skipPenalty', 'tieMode', 'stealEnabled', 'partyMode',
   'participants', 'teams'
 ];
 
@@ -34,6 +34,7 @@ export function createInitialDraft() {
     category: 'all',
     categories: [],
     difficulty: 'mixed',
+    allowRepeats: false,
     skipPenalty: 0,
     tieMode: 'round',
     stealEnabled: false,
@@ -142,10 +143,17 @@ export function validateRules(draft) {
   return null;
 }
 
-/** Validate that at least one unseen word matches the selected filters. */
+/** Validate that at least one playable word matches the selected filters. */
 export function validateWords(draft, words, seenSet) {
-  const hasFresh = words.some(word => !seenSet.has(word.family) && matchesWordSettings(word, draft));
-  if (!hasFresh) return 'В этом наборе больше нет новых слов. Выберите другую тему или сложность.';
+  const allowRepeats = Boolean(draft?.allowRepeats);
+  const hasFresh = words.some(word =>
+    (allowRepeats || !seenSet.has(word.family)) && matchesWordSettings(word, draft)
+  );
+  if (!hasFresh) {
+    return allowRepeats
+      ? 'В этом фильтре нет подходящих слов.'
+      : 'В этом наборе больше нет новых слов. Выберите другую тему, сбросьте её в «Словаре» или включите повторы.';
+  }
   return null;
 }
 
@@ -212,6 +220,8 @@ export function createNewGame({
     gameId: uuid(),
     _rev: observedRevision,
     categories: selectedCategories(draft),
+    allowRepeats: Boolean(draft.allowRepeats),
+    matchWords: [],
     tieMode: draft.mode === 'classic' ? 'sudden' : draft.tieMode,
     stealEnabled: draft.mode === 'classic' ? true : Boolean(draft.stealEnabled),
     partyMode: normalizePartyMode(draft.partyMode),

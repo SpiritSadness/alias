@@ -1,7 +1,7 @@
 import { PACKS } from '../../words.js?v=41';
 import { selectedCategories, teamColor } from '../../game-rules.js?v=41';
 import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=43';
-import { SETUP_STEPS } from '../engine/game-state.js?v=41';
+import { SETUP_STEPS } from '../engine/game-state.js?v=45';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=41';
 import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=44';
 
@@ -145,10 +145,18 @@ function setupWordsTab(draft, wordPool) {
       </button>
     </div>
     ${draft.mode === 'custom' ? `<div class="wizard-option" style="margin-top:10px"><span class="field-label">Сложность</span><div class="segmented">${[['mixed', 'Любая'], ['easy', 'Лёгко'], ['medium', 'Средне'], ['hard', 'Сложно']].map(([id, name]) => `<button type="button" class="${draft.difficulty === id ? 'active' : ''}" data-action="set-difficulty" data-value="${id}" aria-pressed="${draft.difficulty === id}">${name}</button>`).join('')}</div></div>` : ''}
+    <div class="wizard-option" style="margin-top:10px">
+      <span class="field-label">Сыгранные</span>
+      <div class="segmented" role="group" aria-label="Сыгранные ранее слова">
+        <button type="button" class="${!draft.allowRepeats ? 'active' : ''}" data-action="set-allow-repeats" data-value="0" aria-pressed="${!draft.allowRepeats}">Только новые</button>
+        <button type="button" class="${draft.allowRepeats ? 'active' : ''}" data-action="set-allow-repeats" data-value="1" aria-pressed="${Boolean(draft.allowRepeats)}">Разрешить</button>
+      </div>
+    </div>
     <div class="word-gauge">
       <div class="word-gauge-head"><span>Подходящих слов</span><strong id="setup-word-count">${fresh.toLocaleString('ru')}</strong></div>
       <div class="word-gauge-track"><div class="word-gauge-fill" style="width:${pct}%"></div></div>
-    </div>`;
+    </div>
+    ${draft.allowRepeats ? '<p class="field-note">Повторы включены: слова не повторятся в этой партии, а запас в «Словаре» не изменится.</p>' : ''}`;
 }
 
 export function renderSetupView({ draft, wordPool }) {

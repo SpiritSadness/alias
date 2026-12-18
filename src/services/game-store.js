@@ -1,5 +1,5 @@
 import { pauseGame, writeCheckpoint, restoreGame } from '../../session.js?v=43';
-import { migrateGameOnLoad } from '../engine/turn-engine.js?v=43';
+import { migrateGameOnLoad } from '../engine/turn-engine.js?v=45';
 
 /**
  * Coordinates in-memory game/UI state with IndexedDB revisions, localStorage checkpoints,
@@ -14,6 +14,8 @@ export function createGameStore({
   getGameRecord,
   subscribeExternalRevision,
   recordDiagnostic,
+  markSeenBatch,
+  clearSeenFamilies,
   wordPool,
   getUiState,
   onStale
@@ -74,9 +76,12 @@ export function createGameStore({
 
   async function reserveAndSaveWord(pool, assignWord) {
     if (sandboxMode) {
-      const available = pool.filter(word => !wordPool.hasSeen(word.family));
+      const excluded = new Set([
+        ...(game?.allowRepeats ? [] : wordPool.getSeenSet()),
+        ...(game?.matchWords || [])
+      ]);
+      const available = pool.filter(word => !excluded.has(word.family));
       const word = available.length ? available[Math.floor(Math.random() * available.length)] : null;
-      if (word) wordPool.markSeen(word.family);
       const candidate = structuredClone(game);
       assignWord(candidate, word);
       game = candidate;
@@ -162,6 +167,19 @@ export function createGameStore({
     });
   }
 
+  async function commitSeenFamilies(families = []) {
+    const list = Array.isArray(families) ? families.filter(Boolean) : [];
+    if (!list.length || game?.allowRepeats) return 0;
+    if (!sandboxMode && markSeenBatch) await markSeenBatch(list);
+    wordPool.markSeenMany(list);
+    return list.length;
+  }
+
+  async function resetSeenFamilies(families = null) {
+    if (!sandboxMode && clearSeenFamilies) await clearSeenFamilies(families);
+    wordPool.clearSeen(families);
+  }
+
   return {
     getGame: () => game,
     setGame(next) { game = next; },
@@ -181,6 +199,8 @@ export function createGameStore({
     persistUi,
     saveGame,
     reserveAndSaveWord,
+    commitSeenFamilies,
+    resetSeenFamilies,
     pausePersist,
     discardGame,
     syncLatestGame,

@@ -1,8 +1,8 @@
 import { selectedCategories } from '../../game-rules.js?v=41';
 import { playStyle } from '../../play-modes.js?v=43';
-import { clampInt } from '../engine/game-state.js?v=41';
+import { clampInt } from '../engine/game-state.js?v=45';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=41';
-import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=44';
+import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=45';
 
 export const MAX_PLAYERS_PER_TEAM = 10;
 
@@ -129,6 +129,11 @@ export function handleSetupAction({ action, button, draft, root, wordPool, rende
   }
   if (action === 'set-difficulty') {
     draft.difficulty = ['easy', 'medium', 'hard'].includes(button.dataset.value) ? button.dataset.value : 'mixed';
+    render(true);
+    return true;
+  }
+  if (action === 'set-allow-repeats') {
+    draft.allowRepeats = Number(button.dataset.value) === 1;
     render(true);
     return true;
   }

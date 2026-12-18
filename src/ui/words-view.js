@@ -1,5 +1,5 @@
 import { PACKS } from '../../words.js?v=41';
-import { PIXEL_SNOW_CAP, PX_SCROLL, esc, packIcon, renderHeader } from './dom.js?v=44';
+import { PIXEL_SNOW_CAP, PX_SCROLL, PX_TRASH, PX_UNDO, esc, packIcon, renderHeader } from './dom.js?v=44';
 
 export function renderWordsView({ wordPool, wordsFilter = 'mixed' }) {
   const breakdown = wordPool.getBreakdown(PACKS, wordsFilter);
@@ -9,6 +9,7 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed' }) {
     ['medium', 'Средние'],
     ['hard', 'Сложные']
   ];
+  const anyUsed = breakdown.usedPlayable + breakdown.adultUsed > 0;
 
   return `${renderHeader('words', 'Словарь')}<main class="library-page">
     <section class="sd-panel library-panel">
@@ -30,22 +31,26 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed' }) {
 
       <div class="pack-list">${breakdown.packs.map((pack, idx) => {
         const pct = pack.total ? Math.round((pack.fresh / pack.total) * 100) : 0;
+        const resetBtn = pack.used > 0
+          ? `<button class="pack-reset-btn" type="button" data-action="ask-reset-pack" data-pack="${esc(pack.id)}" data-pack-name="${esc(pack.name)}" aria-label="Сбросить тему ${esc(pack.name)}" title="Начать тему заново">${PX_UNDO}<span>Сброс</span></button>`
+          : '';
         return `<div class="pack-row ${pack.optIn ? 'is-adult' : ''}">
           <div class="pack-head">
             <span class="pack-name">${pack.optIn ? '<span class="adult-tag">18+</span>' : packIcon(pack.id, idx)}<span>${esc(pack.name)}</span></span>
-            <span class="pack-nums"><b>${pack.fresh.toLocaleString('ru')}</b></span>
+            <span class="pack-right">${resetBtn}<span class="pack-nums"><b>${pack.fresh.toLocaleString('ru')}</b></span></span>
           </div>
           <div class="word-gauge-track"><div class="word-gauge-fill" style="width:${Math.max(pack.fresh ? 3 : 0, pct)}%"></div></div>
         </div>`;
       }).join('')}</div>
 
       <details class="setup-more">
-        <summary>${PX_SCROLL}<span>Перенос истории слов</span></summary>
-        <p class="field-note">Сыгранные слова не повторяются в партиях. Историю можно перенести на другой телефон файлом JSON.</p>
+        <summary>${PX_SCROLL}<span>История и сброс слов</span></summary>
+        <p class="field-note">Угаданные слова не повторяются в следующих партиях (пропущенные возвращаются). Историю можно перенести файлом JSON или сбросить.</p>
         <div class="settings-tools">
           <button class="sd-btn parchment btn-sm" type="button" data-action="export-history">Скачать историю</button>
           <button class="sd-btn parchment btn-sm" type="button" data-action="import-history">Загрузить историю</button>
           <input type="file" id="history-file" accept="application/json,.json">
+          ${anyUsed ? `<button class="stats-clear-btn" type="button" data-action="ask-reset-all-words">${PX_TRASH}<span>Сбросить всё</span></button>` : ''}
         </div>
         <p class="field-note"><a href="./word-data-notice.txt" target="_blank" rel="noopener noreferrer">Источник словаря и лицензия</a></p>
       </details>
@@ -55,5 +60,10 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed' }) {
     <h2 id="history-import-title">Загрузить историю?</h2>
     <p id="history-import-description"></p>
     <div class="dialog-actions"><button class="sd-btn green" type="button" data-action="confirm-history-import">Добавить</button><button class="sd-btn parchment" type="button" data-action="close-dialog">Отмена</button></div>
+  </dialog>
+  <dialog class="sd-panel sheet-dialog" id="reset-words-dialog" aria-labelledby="reset-words-title">
+    <h2 id="reset-words-title">Сбросить сыгранные слова?</h2>
+    <p id="reset-words-description"></p>
+    <div class="dialog-actions"><button class="sd-btn red" type="button" data-action="confirm-reset-words">Сбросить</button><button class="sd-btn parchment" type="button" data-action="close-dialog">Отмена</button></div>
   </dialog>`;
 }

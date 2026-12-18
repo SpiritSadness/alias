@@ -1,7 +1,7 @@
 import { buildTurnSummary, targetOutcome, tieContenders } from '../../game-rules.js?v=41';
 import { playStyle, turnRoles, advanceTurn, nextCycle, lastGuessers, applyScore, undoScore } from '../../play-modes.js?v=43';
 import { turnWords } from '../../review.js?v=41';
-import { defaultRoles, stealSpaces, stealsEnabled, needsFullCircle, cycleSize } from './game-state.js?v=41';
+import { defaultRoles, stealSpaces, stealsEnabled, needsFullCircle, cycleSize } from './game-state.js?v=45';
 import { pickTurnChallenge, shouldAssignChallenge } from './party-challenges.js?v=41';
 
 function assignUpcomingChallenge(game, random = Math.random) {
@@ -122,6 +122,10 @@ export function attachWordState(candidate, word, { sudden = false, now = Date.no
     }
   }
   if (word) {
+    candidate.matchWords ||= [];
+    if (!candidate.matchWords.includes(word.family)) {
+      candidate.matchWords.push(word.family);
+    }
     const key = sudden ? 'decidingWords' : 'turnWords';
     candidate[key] ||= [];
     if (!candidate[key].some(entry => entry.family === word.family)) {
@@ -129,6 +133,18 @@ export function attachWordState(candidate, word, { sudden = false, now = Date.no
     }
   }
   return candidate;
+}
+
+/** Return unique canonical families of guessed words from the current turn (plus guessed sudden-death words). */
+export function guessedTurnFamilies(game) {
+  const result = new Set();
+  for (const item of game?.turnWords || []) {
+    if (item?.status === 'guessed' && item.family) result.add(item.family);
+  }
+  for (const item of game?.decidingWords || []) {
+    if (item?.status === 'guessed' && item.family) result.add(item.family);
+  }
+  return [...result];
 }
 
 /** Record a score action and sync review status / turn stats. */
@@ -475,11 +491,7 @@ export function applyStopDepletedState(game) {
   return true;
 }
 
-export function applyExpandPoolState(game) {
-  if (!['empty', 'depleted'].includes(game?.phase)) return false;
-  game.categories = [];
-  game.category = 'all';
-  game.difficulty = 'mixed';
+function restoreDepletedTimer(game) {
   game.timer = game.depletedTimer || null;
   delete game.depletedTimer;
   if (game.timer) {
@@ -487,6 +499,27 @@ export function applyExpandPoolState(game) {
     game.timer.paused = true;
     game.timer.deadline = null;
   }
+}
+
+export function applyExpandPoolState(game) {
+  if (!['empty', 'depleted'].includes(game?.phase)) return false;
+  game.categories = [];
+  game.category = 'all';
+  game.difficulty = 'mixed';
+  restoreDepletedTimer(game);
+  return true;
+}
+
+/** Clear exhausted words from matchWords so players can continue cleanly on a second lap. */
+export function applyRestartPoolState(game, resetFamilies = null) {
+  if (!['empty', 'depleted', 'tieEmpty'].includes(game?.phase)) return false;
+  if (Array.isArray(resetFamilies)) {
+    const resetSet = new Set(resetFamilies);
+    game.matchWords = (game.matchWords || []).filter(family => !resetSet.has(family));
+  } else {
+    game.matchWords = [];
+  }
+  if (game.phase !== 'tieEmpty') restoreDepletedTimer(game);
   return true;
 }
 
@@ -620,6 +653,14 @@ export function migrateGameOnLoad(game) {
   if (['suddenHandoff', 'suddenWord'].includes(game.phase) && needsFullCircle(game)) {
     game.phase = game.mode === 'custom' && game.scoreMode === 'round' ? 'roundTie' : 'gameTie';
     game.word = null;
+    changed = true;
+  }
+  if (!Array.isArray(game.matchWords)) {
+    const backfilled = new Set();
+    for (const item of game.turnWords || []) if (item?.family) backfilled.add(item.family);
+    for (const item of game.decidingWords || []) if (item?.family) backfilled.add(item.family);
+    if (game.word?.family) backfilled.add(game.word.family);
+    game.matchWords = [...backfilled];
     changed = true;
   }
   return { game, changed };

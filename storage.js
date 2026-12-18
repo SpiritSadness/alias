@@ -1,7 +1,7 @@
 import { isValidGame, gameIdentity } from './session.js?v=43';
 import { prepareHistory } from './history.js?v=41';
 import { canonicalFamily } from './words.js?v=41';
-import { upsertMatchRecord, removeMatchRecord } from './src/engine/match-stats.js?v=41';
+import { upsertMatchRecord, removeMatchRecord } from './src/engine/match-stats.js?v=45';
 
 const DB_NAME = 'svoyi-slova-v1';
 const GAME_KEY = 'game-v4';
@@ -145,7 +145,7 @@ export async function getGame() {
 async function commit(game, pool, assignWord, options = {}) {
   const db = await openDb();
   const saved = await new Promise((resolve, reject) => {
-    const tx = db.transaction(pool ? ['meta', 'seen'] : ['meta'], 'readwrite');
+    const tx = db.transaction(pool && !game?.allowRepeats ? ['meta', 'seen'] : ['meta'], 'readwrite');
     const meta = tx.objectStore('meta');
     let result;
     let failure;
@@ -178,13 +178,20 @@ async function commit(game, pool, assignWord, options = {}) {
 
         if (!pool) return finish(null);
 
+        const matchUsed = new Set((game.matchWords || []).map(canonicalFamily));
+        if (game.allowRepeats) {
+          const available = pool.filter(word => !matchUsed.has(word.family));
+          const word = available.length ? available[Math.floor(Math.random() * available.length)] : null;
+          finish(word);
+          return;
+        }
+
         const seenStore = tx.objectStore('seen');
         seenStore.getAllKeys().onsuccess = event => {
           try {
             const used = new Set(event.target.result.map(canonicalFamily));
-            const available = pool.filter(word => !used.has(word.family));
+            const available = pool.filter(word => !used.has(word.family) && !matchUsed.has(word.family));
             const word = available.length ? available[Math.floor(Math.random() * available.length)] : null;
-            if (word) seenStore.add({ family: word.family, firstSeenAt: new Date().toISOString() });
             finish(word);
           } catch (error) {
             failure = error;
@@ -259,6 +266,64 @@ export async function importSeen(records) {
     for (const record of prepared.records) store.put(record);
   });
   return prepared.records.length;
+}
+
+export async function markSeenBatch(families = []) {
+  const unique = [...new Set(
+    (Array.isArray(families) ? families : [...families])
+      .filter(Boolean)
+      .map(canonicalFamily)
+  )];
+  if (!unique.length) return 0;
+  const db = await openDb();
+  return transactionResult(db, 'seen', 'readwrite', (store, set) => {
+    store.getAllKeys().onsuccess = event => {
+      const existing = new Set(event.target.result.map(canonicalFamily));
+      const nowIso = new Date().toISOString();
+      let added = 0;
+      for (const family of unique) {
+        if (!existing.has(family)) {
+          store.add({ family, firstSeenAt: nowIso });
+          existing.add(family);
+          added++;
+        }
+      }
+      set(added);
+    };
+  });
+}
+
+export async function clearSeenFamilies(families = null) {
+  const db = await openDb();
+  return transactionResult(db, 'seen', 'readwrite', (store, set) => {
+    if (families == null) {
+      store.getAllKeys().onsuccess = event => {
+        const count = event.target.result.length;
+        store.clear();
+        set(count);
+      };
+      return;
+    }
+    const target = new Set(
+      (Array.isArray(families) ? families : [...families])
+        .filter(Boolean)
+        .map(canonicalFamily)
+    );
+    if (!target.size) {
+      set(0);
+      return;
+    }
+    store.getAllKeys().onsuccess = event => {
+      let removed = 0;
+      for (const rawKey of event.target.result) {
+        if (target.has(canonicalFamily(rawKey))) {
+          store.delete(rawKey);
+          removed++;
+        }
+      }
+      set(removed);
+    };
+  });
 }
 
 export async function requestPersistentStorage() {

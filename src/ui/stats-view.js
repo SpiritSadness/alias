@@ -1,4 +1,4 @@
-import { computeLibraryStats } from '../engine/match-stats.js?v=41';
+import { computeLibraryStats } from '../engine/match-stats.js?v=45';
 import { PIXEL_SNOW_CAP, PX_CHART, PX_TRASH, PX_TROPHY, esc, renderHeader } from './dom.js?v=44';
 
 function formatMatchDate(iso) {

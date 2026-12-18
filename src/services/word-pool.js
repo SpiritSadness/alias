@@ -31,6 +31,14 @@ export function createWordPool(words, initialSeen = new Set()) {
     return base.filter(word => word.difficulty === settings.difficulty);
   }
 
+  function buildExcluder(settings) {
+    const allowRepeats = Boolean(settings?.allowRepeats);
+    const matchWords = Array.isArray(settings?.matchWords) && settings.matchWords.length
+      ? new Set(settings.matchWords)
+      : null;
+    return word => (!allowRepeats && seen.has(word.family)) || Boolean(matchWords?.has(word.family));
+  }
+
   return {
     getSeenSet() {
       return seen;
@@ -41,26 +49,51 @@ export function createWordPool(words, initialSeen = new Set()) {
     markSeen(family) {
       if (family) seen.add(family);
     },
+    markSeenMany(families = []) {
+      for (const family of families) {
+        if (family) seen.add(family);
+      }
+    },
+    clearSeen(families = null) {
+      if (families == null) {
+        seen.clear();
+        return;
+      }
+      for (const family of families) {
+        if (family) seen.delete(family);
+      }
+    },
     hasSeen(family) {
       return seen.has(family);
+    },
+    getCategoryFamilies(categoryId) {
+      return [...new Set((byCategory.get(categoryId) || []).map(word => word.family))];
+    },
+    getFamiliesForSettings(settings) {
+      return [...new Set(candidatesForSettings(settings).map(word => word.family))];
     },
     getPool(settings) {
       return candidatesForSettings(settings);
     },
     countFresh(settings) {
       const pool = candidatesForSettings(settings);
+      const isExcluded = buildExcluder(settings);
       let count = 0;
       for (const word of pool) {
-        if (!seen.has(word.family)) count++;
+        if (!isExcluded(word)) count++;
       }
       return count;
     },
     hasAnyFresh(settings) {
       const pool = candidatesForSettings(settings);
-      return pool.some(word => !seen.has(word.family));
+      const isExcluded = buildExcluder(settings);
+      return pool.some(word => !isExcluded(word));
     },
-    hasExpandableFresh() {
-      return nonAdultWords.some(word => !seen.has(word.family) && matchesWordSettings(word, { categories: [], category: 'all', difficulty: 'mixed', mode: 'custom' }));
+    hasExpandableFresh(settings = null) {
+      const isExcluded = buildExcluder({ allowRepeats: settings?.allowRepeats, matchWords: settings?.matchWords });
+      return nonAdultWords.some(word =>
+        !isExcluded(word) && matchesWordSettings(word, { categories: [], category: 'all', difficulty: 'mixed', mode: 'custom' })
+      );
     },
     getBreakdown(packs = [], difficulty = 'mixed') {
       const matchesDiff = word => difficulty === 'mixed' || word.difficulty === difficulty;
