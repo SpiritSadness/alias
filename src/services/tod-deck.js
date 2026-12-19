@@ -1,4 +1,5 @@
 import { TOD_PROMPTS } from '../data/tod-prompts.js?v=46';
+import { createCardDeck } from './card-deck.js?v=51';
 
 const SEEN_STORAGE_KEY = 'unify-tod-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-custom-tod-v1';
@@ -87,190 +88,110 @@ export function totalTodDeckSize({ hideAdult = false } = {}) {
 
 /** Persistent non-repeating Truth-or-Dare deck manager with custom cards. */
 export function createTodDeck({ storage = null, random = Math.random } = {}) {
-  const seen = new Set();
-  let customCards = [];
+  const VALID_HEATS = ['chill', 'party', 'hot'];
 
-  function load() {
-    if (!storage) return;
-    try {
-      const raw = storage.getItem(SEEN_STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed)) {
-        for (const id of parsed) {
-          if (typeof id === 'string' && id) seen.add(id);
-        }
-      }
-      const rawCustom = storage.getItem(CUSTOM_STORAGE_KEY);
-      const parsedCustom = rawCustom ? JSON.parse(rawCustom) : [];
-      if (Array.isArray(parsedCustom)) {
-        customCards = parsedCustom
-          .filter(c => c && typeof c.id === 'string' && ['chill', 'party', 'hot'].includes(c.heat) && ['truth', 'dare'].includes(c.kind) && typeof c.text === 'string' && c.text.trim().length >= 4)
-          .map(c => ({ id: c.id, heat: c.heat, kind: c.kind, text: c.text.trim().slice(0, 140) }));
-      }
-    } catch {
-      // Optional storage persistence
+  function normalizeCard(raw, { requireId = false } = {}) {
+    if (!raw || typeof raw.text !== 'string') return null;
+    if (requireId && typeof raw.id !== 'string') return null;
+    const clean = raw.text.trim().slice(0, 140);
+    if (clean.length < 4) return null;
+    if (requireId && (!VALID_HEATS.includes(raw.heat) || !['truth', 'dare'].includes(raw.kind))) {
+      return null;
     }
+    const base = {
+      heat: VALID_HEATS.includes(raw.heat) ? raw.heat : 'party',
+      kind: raw.kind === 'dare' ? 'dare' : 'truth',
+      text: clean
+    };
+    return requireId ? { id: raw.id, ...base } : base;
   }
 
-  function save() {
-    if (!storage) return;
-    try {
-      storage.setItem(SEEN_STORAGE_KEY, JSON.stringify([...seen]));
-    } catch {
-      // Ignore quota errors
-    }
-  }
-
-  function saveCustom() {
-    if (!storage) return;
-    try {
-      storage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customCards));
-    } catch {
-      // Ignore quota errors
-    }
-  }
-
-  load();
+  const deck = createCardDeck({
+    seenStorageKey: SEEN_STORAGE_KEY,
+    customStorageKey: CUSTOM_STORAGE_KEY,
+    storage,
+    random,
+    idPrefix: 'custom',
+    normalizeStoredCustom: c => normalizeCard(c, { requireId: true }),
+    normalizeNewCustom: c => normalizeCard(c, { requireId: false }),
+    dedupeKey: c => `${c.heat}|${c.kind}|${c.text.toLocaleLowerCase('ru')}`
+  });
 
   function bucketFor(heat, kind) {
     if (kind === 'fant') return TOD_PROMPTS.fants;
     const h = TOD_PROMPTS[heat] ? heat : 'party';
     const k = kind === 'dare' ? 'dare' : 'truth';
     const base = TOD_PROMPTS[h][k] || TOD_PROMPTS.party.truth;
-    const extra = customCards.filter(c => c.heat === h && c.kind === k);
+    const extra = deck.getCustomCards(c => c.heat === h && c.kind === k);
     return extra.length ? [...base, ...extra] : base;
   }
 
   return {
     /** Draw an unseen card for (heat, kind), cycling only that bucket cleanly when exhausted. */
     draw({ heat = 'party', kind = 'truth', excludeId = null } = {}) {
-      const cards = bucketFor(heat, kind);
-      let pool = cards.filter(c => !seen.has(c.id) && c.id !== excludeId);
-      let cycled = false;
-      if (!pool.length) {
-        const anyUnseenWithoutExclude = cards.filter(c => !seen.has(c.id));
-        if (anyUnseenWithoutExclude.length) {
-          pool = anyUnseenWithoutExclude;
-        } else {
-          for (const c of cards) seen.delete(c.id);
-          cycled = true;
-          pool = cards.filter(c => c.id !== excludeId);
-          if (!pool.length) pool = cards;
-        }
-      }
-      const chosen = pool[Math.floor(random() * pool.length) % pool.length];
-      if (chosen?.id) {
-        seen.add(chosen.id);
-        save();
-      }
-      const remaining = cards.filter(c => !seen.has(c.id)).length;
-      return { card: chosen, remaining, total: cards.length, cycled };
+      return deck.drawFromBucket(bucketFor(heat, kind), { excludeId });
     },
 
     /** Count fresh & total cards per heat tier (including custom user cards). */
     getStats({ hideAdult = false } = {}) {
       const stats = {};
-      for (const heat of ['chill', 'party', 'hot']) {
+      const allCustom = deck.getCustomCards();
+      for (const heat of VALID_HEATS) {
         const truth = bucketFor(heat, 'truth');
         const dare = bucketFor(heat, 'dare');
-        const total = truth.length + dare.length;
-        const fresh = truth.filter(c => !seen.has(c.id)).length + dare.filter(c => !seen.has(c.id)).length;
-        const custom = customCards.filter(c => c.heat === heat).length;
-        stats[heat] = { fresh, total, custom };
+        stats[heat] = {
+          fresh: deck.countFresh(truth) + deck.countFresh(dare),
+          total: truth.length + dare.length,
+          custom: allCustom.filter(c => c.heat === heat).length
+        };
       }
       stats.fants = {
-        fresh: TOD_PROMPTS.fants.filter(c => !seen.has(c.id)).length,
+        fresh: deck.countFresh(TOD_PROMPTS.fants),
         total: TOD_PROMPTS.fants.length
       };
       stats.customTotal = hideAdult
-        ? customCards.filter(c => c.heat !== 'hot').length
-        : customCards.length;
+        ? allCustom.filter(c => c.heat !== 'hot').length
+        : allCustom.length;
       return stats;
     },
 
     /** List custom cards (all or filtered by heat tier). */
     getCustomCards(heat = null) {
-      return heat ? customCards.filter(c => c.heat === heat) : [...customCards];
+      return deck.getCustomCards(heat ? c => c.heat === heat : null);
     },
 
     /** Add a custom card to a specific heat/kind bucket. */
     addCustomCard({ heat = 'party', kind = 'truth', text = '' } = {}) {
-      const clean = String(text || '').trim().slice(0, 140);
-      if (clean.length < 4) return null;
-      const safeHeat = ['chill', 'party', 'hot'].includes(heat) ? heat : 'party';
-      const safeKind = kind === 'dare' ? 'dare' : 'truth';
-      const card = {
-        id: `custom-${Date.now().toString(36)}-${Math.floor(random() * 99999).toString(36)}`,
-        heat: safeHeat,
-        kind: safeKind,
-        text: clean
-      };
-      customCards.unshift(card);
-      saveCustom();
-      return card;
+      return deck.addCustomCard({ heat, kind, text });
     },
 
     /** Import multiple custom cards cleanly, skipping duplicates. */
     importCustomCards(list = []) {
-      const existing = new Set(customCards.map(c => `${c.heat}|${c.kind}|${c.text.toLocaleLowerCase('ru')}`));
-      let addedCount = 0;
-      let skippedCount = 0;
-      for (const raw of Array.isArray(list) ? list : []) {
-        const clean = String(raw?.text || '').trim().slice(0, 140);
-        if (clean.length < 4) { skippedCount += 1; continue; }
-        const safeHeat = ['chill', 'party', 'hot'].includes(raw?.heat) ? raw.heat : 'party';
-        const safeKind = raw?.kind === 'dare' ? 'dare' : 'truth';
-        const key = `${safeHeat}|${safeKind}|${clean.toLocaleLowerCase('ru')}`;
-        if (existing.has(key)) { skippedCount += 1; continue; }
-        existing.add(key);
-        customCards.unshift({
-          id: `custom-${Date.now().toString(36)}-${Math.floor(random() * 99999).toString(36)}-${addedCount}`,
-          heat: safeHeat,
-          kind: safeKind,
-          text: clean
-        });
-        addedCount += 1;
-      }
-      if (addedCount) saveCustom();
-      return { addedCount, skippedCount };
+      return deck.importCustomCards(list);
     },
 
     /** Remove a custom card by ID. */
     removeCustomCard(id) {
-      const before = customCards.length;
-      customCards = customCards.filter(c => c.id !== id);
-      if (customCards.length !== before) {
-        seen.delete(id);
-        saveCustom();
-        save();
-        return true;
-      }
-      return false;
+      return deck.removeCustomCard(id);
     },
 
     /** Reset seen cards for one heat tier or the entire ToD deck. */
     reset(heat = null) {
       if (!heat) {
-        seen.clear();
+        deck.resetBucket(null);
       } else if (TOD_PROMPTS[heat]) {
-        for (const c of [...bucketFor(heat, 'truth'), ...bucketFor(heat, 'dare')]) {
-          seen.delete(c.id);
-        }
+        deck.resetBucket([...bucketFor(heat, 'truth'), ...bucketFor(heat, 'dare')]);
       }
-      save();
     },
 
     /** Snapshot seen IDs (useful in tests). */
     getSeenIds() {
-      return [...seen];
+      return deck.getSeenIds();
     },
 
     /** Clear all seen history and custom user cards. */
     clearAll() {
-      seen.clear();
-      customCards = [];
-      save();
-      saveCustom();
+      deck.clearAll();
     }
   };
 }

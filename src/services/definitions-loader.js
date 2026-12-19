@@ -1,7 +1,7 @@
 let loadingPromise = null;
 
 /**
- * Lazily import the ~2.4 MB definitions dictionary only when the user opens
+ * Lazily import the ~1.2 MB definitions dictionary only when the user opens
  * a word definition in review, keeping initial startup light and fast.
  */
 export async function loadDefinitions() {

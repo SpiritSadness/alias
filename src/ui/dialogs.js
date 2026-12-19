@@ -1,5 +1,5 @@
 import { TEAM_COLORS, teamColor } from '../../game-rules.js?v=41';
-import { getWordDefinitions } from '../services/definitions-loader.js?v=41';
+import { getWordDefinitions } from '../services/definitions-loader.js?v=51';
 import { esc } from './dom.js?v=46';
 
 export function openColorsDialog(root, draft, colorTeamIndex) {

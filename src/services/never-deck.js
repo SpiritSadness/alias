@@ -1,7 +1,9 @@
 import { NEVER_PROMPTS } from '../data/never-prompts.js?v=46';
+import { createCardDeck } from './card-deck.js?v=51';
 
 const SEEN_STORAGE_KEY = 'unify-never-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-never-custom-v1';
+const VALID_VIBES = ['company', 'life', 'spicy', 'all'];
 
 export function totalNeverDeckSize({ hideAdult = false } = {}) {
   const vibes = hideAdult ? ['company', 'life'] : ['company', 'life', 'spicy'];
@@ -13,51 +15,6 @@ export function totalNeverDeckSize({ hideAdult = false } = {}) {
 
 /** Persistent non-repeating deck manager for «Я никогда не…» with custom cards. */
 export function createNeverDeck({ storage = null, random = Math.random } = {}) {
-  const seen = new Set();
-  let customCards = [];
-
-  function load() {
-    if (!storage) return;
-    try {
-      const raw = storage.getItem(SEEN_STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed)) {
-        for (const id of parsed) {
-          if (typeof id === 'string' && id) seen.add(id);
-        }
-      }
-      const rawCustom = storage.getItem(CUSTOM_STORAGE_KEY);
-      const parsedCustom = rawCustom ? JSON.parse(rawCustom) : [];
-      if (Array.isArray(parsedCustom)) {
-        customCards = parsedCustom
-          .filter(c => c && typeof c.id === 'string' && ['company', 'life', 'spicy', 'all'].includes(c.vibe) && typeof c.text === 'string' && c.text.trim().length >= 4)
-          .map(c => ({ id: c.id, vibe: c.vibe, text: c.text.trim().slice(0, 140) }));
-      }
-    } catch {
-      // Optional storage persistence
-    }
-  }
-
-  function save() {
-    if (!storage) return;
-    try {
-      storage.setItem(SEEN_STORAGE_KEY, JSON.stringify([...seen]));
-    } catch {
-      // Ignore quota errors
-    }
-  }
-
-  function saveCustom() {
-    if (!storage) return;
-    try {
-      storage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customCards));
-    } catch {
-      // Ignore quota errors
-    }
-  }
-
-  load();
-
   function cleanCardText(raw) {
     return String(raw || '')
       .trim()
@@ -67,10 +24,34 @@ export function createNeverDeck({ storage = null, random = Math.random } = {}) {
       .slice(0, 140);
   }
 
+  const deck = createCardDeck({
+    seenStorageKey: SEEN_STORAGE_KEY,
+    customStorageKey: CUSTOM_STORAGE_KEY,
+    storage,
+    random,
+    idPrefix: 'ncustom',
+    normalizeStoredCustom: c => {
+      if (!c || typeof c.id !== 'string' || !VALID_VIBES.includes(c.vibe) || typeof c.text !== 'string') {
+        return null;
+      }
+      const clean = c.text.trim().slice(0, 140);
+      return clean.length >= 4 ? { id: c.id, vibe: c.vibe, text: clean } : null;
+    },
+    normalizeNewCustom: raw => {
+      const clean = cleanCardText(raw?.text);
+      if (clean.length < 4) return null;
+      return {
+        vibe: VALID_VIBES.includes(raw?.vibe) ? raw.vibe : 'company',
+        text: clean
+      };
+    },
+    dedupeKey: c => `${c.vibe}|${c.text.toLocaleLowerCase('ru')}`
+  });
+
   function bucketFor(vibe, { hideAdult = false } = {}) {
     if (vibe === 'all') {
       const baseSpicy = hideAdult ? [] : NEVER_PROMPTS.spicy.map(c => ({ ...c, vibe: 'spicy' }));
-      const allowedCustom = hideAdult ? customCards.filter(c => c.vibe !== 'spicy') : customCards;
+      const allowedCustom = deck.getCustomCards(c => !hideAdult || c.vibe !== 'spicy');
       return [
         ...NEVER_PROMPTS.company.map(c => ({ ...c, vibe: 'company' })),
         ...NEVER_PROMPTS.life.map(c => ({ ...c, vibe: 'life' })),
@@ -81,126 +62,67 @@ export function createNeverDeck({ storage = null, random = Math.random } = {}) {
     const rawKey = hideAdult && vibe === 'spicy' ? 'company' : vibe;
     const key = NEVER_PROMPTS[rawKey] ? rawKey : 'company';
     const base = NEVER_PROMPTS[key].map(c => ({ ...c, vibe: key }));
-    const extra = customCards.filter(c => (c.vibe === key || c.vibe === 'all') && (!hideAdult || c.vibe !== 'spicy'));
+    const extra = deck.getCustomCards(c => (c.vibe === key || c.vibe === 'all') && (!hideAdult || c.vibe !== 'spicy'));
     return extra.length ? [...base, ...extra] : base;
   }
 
   return {
     draw({ vibe = 'company', excludeId = null, hideAdult = false } = {}) {
-      const cards = bucketFor(vibe, { hideAdult });
-      let pool = cards.filter(c => !seen.has(c.id) && c.id !== excludeId);
-      let cycled = false;
-      if (!pool.length) {
-        const unseenAny = cards.filter(c => !seen.has(c.id));
-        if (unseenAny.length) {
-          pool = unseenAny;
-        } else {
-          for (const c of cards) seen.delete(c.id);
-          cycled = true;
-          pool = cards.filter(c => c.id !== excludeId);
-          if (!pool.length) pool = cards;
-        }
-      }
-      const chosen = pool[Math.floor(random() * pool.length) % pool.length];
-      if (chosen?.id) {
-        seen.add(chosen.id);
-        save();
-      }
-      const remaining = cards.filter(c => !seen.has(c.id)).length;
-      return { card: chosen, remaining, total: cards.length, cycled };
+      return deck.drawFromBucket(bucketFor(vibe, { hideAdult }), { excludeId });
     },
 
     getStats({ hideAdult = false } = {}) {
       const stats = {};
+      const allCustom = deck.getCustomCards();
       for (const vibe of ['company', 'life', 'spicy']) {
         const cards = bucketFor(vibe, { hideAdult: false });
         stats[vibe] = {
-          fresh: cards.filter(c => !seen.has(c.id)).length,
+          fresh: deck.countFresh(cards),
           total: cards.length,
-          custom: customCards.filter(c => c.vibe === vibe).length
+          custom: allCustom.filter(c => c.vibe === vibe).length
         };
       }
       const allCards = bucketFor('all', { hideAdult });
       stats.all = {
-        fresh: allCards.filter(c => !seen.has(c.id)).length,
+        fresh: deck.countFresh(allCards),
         total: allCards.length,
-        custom: hideAdult ? customCards.filter(c => c.vibe !== 'spicy').length : customCards.length
+        custom: hideAdult ? allCustom.filter(c => c.vibe !== 'spicy').length : allCustom.length
       };
       stats.customTotal = stats.all.custom;
       return stats;
     },
 
     getCustomCards(vibe = null) {
-      if (!vibe || vibe === 'all') return [...customCards];
-      return customCards.filter(c => c.vibe === vibe || c.vibe === 'all');
+      if (!vibe || vibe === 'all') return deck.getCustomCards();
+      return deck.getCustomCards(c => c.vibe === vibe || c.vibe === 'all');
     },
 
     addCustomCard({ vibe = 'company', text = '' } = {}) {
-      const clean = cleanCardText(text);
-      if (clean.length < 4) return null;
-      const safeVibe = ['company', 'life', 'spicy', 'all'].includes(vibe) ? vibe : 'company';
-      const card = {
-        id: `ncustom-${Date.now().toString(36)}-${Math.floor(random() * 99999).toString(36)}`,
-        vibe: safeVibe,
-        text: clean
-      };
-      customCards.unshift(card);
-      saveCustom();
-      return card;
+      return deck.addCustomCard({ vibe, text });
     },
 
     importCustomCards(list = []) {
-      const existing = new Set(customCards.map(c => `${c.vibe}|${c.text.toLocaleLowerCase('ru')}`));
-      let addedCount = 0;
-      let skippedCount = 0;
-      for (const raw of Array.isArray(list) ? list : []) {
-        const clean = cleanCardText(raw?.text);
-        if (clean.length < 4) { skippedCount += 1; continue; }
-        const safeVibe = ['company', 'life', 'spicy', 'all'].includes(raw?.vibe) ? raw.vibe : 'company';
-        const key = `${safeVibe}|${clean.toLocaleLowerCase('ru')}`;
-        if (existing.has(key)) { skippedCount += 1; continue; }
-        existing.add(key);
-        customCards.unshift({
-          id: `ncustom-${Date.now().toString(36)}-${Math.floor(random() * 99999).toString(36)}-${addedCount}`,
-          vibe: safeVibe,
-          text: clean
-        });
-        addedCount += 1;
-      }
-      if (addedCount) saveCustom();
-      return { addedCount, skippedCount };
+      return deck.importCustomCards(list);
     },
 
     removeCustomCard(id) {
-      const before = customCards.length;
-      customCards = customCards.filter(c => c.id !== id);
-      if (customCards.length !== before) {
-        seen.delete(id);
-        saveCustom();
-        save();
-        return true;
-      }
-      return false;
+      return deck.removeCustomCard(id);
     },
 
     reset(vibe = null) {
       if (!vibe || vibe === 'all') {
-        seen.clear();
+        deck.resetBucket(null);
       } else if (NEVER_PROMPTS[vibe]) {
-        for (const c of bucketFor(vibe)) seen.delete(c.id);
+        deck.resetBucket(bucketFor(vibe));
       }
-      save();
     },
 
     getSeenIds() {
-      return [...seen];
+      return deck.getSeenIds();
     },
 
     clearAll() {
-      seen.clear();
-      customCards = [];
-      save();
-      saveCustom();
+      deck.clearAll();
     }
   };
 }

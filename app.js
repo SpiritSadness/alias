@@ -3,17 +3,17 @@ import { PACKS, WORDS } from './words.js?v=41';
 import {
   getSeen, saveGameAndReserveWord, getGameRecord, saveGame as storeGame,
   getSession, saveSession,
-  exportSeen, importSeen, markSeenBatch, clearSeenFamilies,
+  importSeen, markSeenBatch, clearSeenFamilies,
   requestPersistentStorage, subscribeExternalRevision,
-  removeGame, getMatchHistory, saveMatchHistoryEntry, deleteMatchHistoryEntry,
-  clearMatchHistory, clearAllDatabaseData
+  removeGame, getMatchHistory, saveMatchHistoryEntry,
+  clearAllDatabaseData
 } from './storage.js?v=49';
 import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=47';
 import {
   togglePreference, unlockAudio, playSound, isSoundEnabled,
   setAmbientEnabled, syncAudioVisibility
 } from './preferences.js?v=47';
-import { TEAM_COLORS, teamColor, selectedCategories } from './game-rules.js?v=41';
+import { teamColor, selectedCategories } from './game-rules.js?v=41';
 import {
   pauseGame, readCheckpoint, restoreGame, normaliseSettings, gameIdentity
 } from './session.js?v=43';
@@ -21,33 +21,29 @@ import { createNavigation } from './navigation.js?v=46';
 import { canReview, reviewWords } from './review.js?v=41';
 import { playStyle } from './play-modes.js?v=43';
 import {
-  createInitialDraft, settingsSnapshot, clampInt,
-  validateDraft, validateRoster, validateRules, validateWords,
-  createNewGame, starterKey, isGameResumable, isGameFinished
+  createInitialDraft, settingsSnapshot, starterKey, clampInt, isGameResumable, isGameFinished
 } from './src/engine/game-state.js?v=46';
 import { normalizePartyMode } from './src/engine/party-challenges.js?v=41';
 import {
   timerLeft, beginCountdownState, tickCountdownState, prepareTurnState,
   prepareSuddenWordState, attachWordState, guessedTurnFamilies, applyAnswerState,
-  applySpecialAnswerState, applyUndoState, applyTimeoutState,
-  applyLastWordState, finishTurnState, advanceToHandoffState,
-  applyToggleRoundWordState, applyUpdateLastWordRoundState, applyPauseTimerState,
-  applyResumeTimerState, applyStopDepletedState, applyExpandPoolState, applyRestartPoolState,
-  applyStartTiebreakState, applySuddenAnswerState, applyExtraTargetState,
-  applyNewRoundState, applyFinishDrawState, migrateGameOnLoad
+  applyTimeoutState, finishTurnState, applyStopDepletedState, migrateGameOnLoad
 } from './src/engine/turn-engine.js?v=45';
-import { summarizeCompletedMatch, removeMatchRecord } from './src/engine/match-stats.js?v=45';
+import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=45';
 import { createWordPool } from './src/services/word-pool.js?v=45';
 import { createAppSettings } from './src/services/app-settings.js?v=47';
 import { createEntitlementService } from './src/services/entitlements.js?v=47';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=47';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=49';
-import { extractAliasRosterNames } from './src/services/tod-deck.js?v=47';
-import { createPartyGamesController } from './src/controllers/party-games-controller.js?v=47';
+import { extractAliasRosterNames } from './src/services/tod-deck.js?v=51';
+import { createPartyGamesController } from './src/controllers/party-games-controller.js?v=51';
+import { handleSystemAction } from './src/controllers/app-system-actions.js?v=51';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=51';
+import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=51';
 import { createActionRunner } from './src/services/action-queue.js?v=41';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=41';
 import { createGameStore } from './src/services/game-store.js?v=49';
-import { handleSetupAction, handleSetupInput, handleSetupChange } from './src/controllers/setup-actions.js?v=47';
+import { handleSetupInput, handleSetupChange } from './src/controllers/setup-actions.js?v=47';
 import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=46';
 import { renderHomeView } from './src/ui/home-view.js?v=45';
 import { renderStatsView } from './src/ui/stats-view.js?v=45';
@@ -63,7 +59,7 @@ import {
   renderNeverSetupView, renderNeverPlayView
 } from './src/ui/unify-view.js?v=47';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=38';
-import { openColorsDialog, openDefinitionDialog } from './src/ui/dialogs.js?v=44';
+import { openDefinitionDialog } from './src/ui/dialogs.js?v=44';
 import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=46';
 import {
   triggerHaptic, animateScreenEnter,
@@ -129,10 +125,7 @@ function sanitizeAliasDraftFamily(targetDraft) {
 }
 
 function targetWorldForView(nextView) {
-  if (nextView === 'unify') return { x: 0, y: 0 };
-  if (nextView === 'tod-setup' || nextView === 'tod-play') return { x: 1, y: 0 };
-  if (nextView === 'never-setup' || nextView === 'never-play') return { x: 0, y: 1 };
-  return { x: -1, y: 0 };
+  return resolveWorldPosForView(nextView);
 }
 
 function syncSystemRuntime() {
@@ -603,483 +596,110 @@ async function showHome() {
   render(true);
 }
 
+const aliasActionState = {
+  getView: () => view,
+  setView: next => { view = next; },
+  getDraft: () => draft,
+  setDraft: next => { draft = next; },
+  getColorTeamIndex: () => colorTeamIndex,
+  setColorTeamIndex: next => { colorTeamIndex = next; },
+  getStartingConfirmed: () => startingConfirmed,
+  setStartingConfirmed: next => { startingConfirmed = next; },
+  getPendingHistory: () => pendingHistory,
+  setPendingHistory: next => { pendingHistory = next; },
+  getPendingWordReset: () => pendingWordReset,
+  setPendingWordReset: next => { pendingWordReset = next; },
+  getWordsFilter: () => wordsFilter,
+  setWordsFilter: next => { wordsFilter = next; },
+  getMatchHistory: () => matchHistory,
+  setMatchHistory: next => { matchHistory = next; },
+  getSandboxMatches: () => sandboxMatches,
+  setSandboxMatches: next => { sandboxMatches = next; }
+};
+
 async function handleAction(action, button) {
   const game = store.getGame();
   const sandboxMode = store.isSandbox();
 
-  if (action === 'celebrate-unify') {
-    winterCanvas.burstCelebration(34);
-    playSound('bell');
-    const hero = root.querySelector('.unify-hero');
-    if (hero && typeof hero.animate === 'function') {
-      hero.animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }, { transform: 'scale(1)' }],
-        { duration: 280, easing: 'ease-out' }
-      );
-    }
-    return;
-  }
-  if (action === 'open-alias') {
-    if (worldTransitioning) return;
-    transitionWorldTo('home', { durationMs: 1350 });
-    return;
-  }
-  if (action === 'open-tod') {
-    if (worldTransitioning) return;
-    transitionWorldTo('tod-setup', { durationMs: 1350 });
-    return;
-  }
-  if (action === 'open-never') {
-    if (worldTransitioning) return;
-    transitionWorldTo('never-setup', { durationMs: 1350 });
+  const gameEntry = findGameByOpenAction(action);
+  if (gameEntry) {
+    if (!worldTransitioning) transitionWorldTo(gameEntry.entryView, { durationMs: 1350 });
     return;
   }
   if (action === 'back-unify') {
-    if (worldTransitioning) return;
-    transitionWorldTo('unify', { durationMs: 1350 });
+    if (!worldTransitioning) transitionWorldTo('unify', { durationMs: 1350 });
     return;
   }
-  if (action === 'open-unify-settings') {
-    resetDataConfirm = false;
-    render(true);
-    root.querySelector('#unify-settings-dialog')?.showModal();
-    return;
-  }
-  if (action === 'ask-reset-app-data' || action === 'cancel-reset-app-data') {
-    const plusWasOpen = Boolean(root.querySelector('#unify-settings-dialog .unify-plus-box')?.open);
-    resetDataConfirm = action === 'ask-reset-app-data';
-    render(true);
-    const dlg = root.querySelector('#unify-settings-dialog');
-    const plusBox = dlg?.querySelector('.unify-plus-box');
-    if (plusBox && plusWasOpen) plusBox.open = true;
-    dlg?.showModal();
-    return;
-  }
-  if (action === 'confirm-reset-app-data') {
-    resetDataConfirm = false;
-    if (!sandboxMode) {
-      await clearAllDatabaseData();
-      try {
-        for (const key of Object.keys(window.localStorage)) {
-          if (key.startsWith('alias-') || key.startsWith('unify-')) {
-            window.localStorage.removeItem(key);
-          }
-        }
-      } catch {
-        // Optional storage
-      }
-    }
-    appSettings.reset();
-    partyController.resetAll();
-    wordPool.replaceSeen(new Set());
-    matchHistory = [];
-    sandboxMatches = sandboxMode ? [] : null;
-    draft = createInitialDraft();
-    store.resetAllState();
-    startingConfirmed = false;
-    pendingHistory = null;
-    pendingWordReset = null;
-    wordsFilter = 'mixed';
-    view = 'unify';
-    winterCanvas.setWorldPos(targetWorldForView('unify'), 0);
-    syncSystemRuntime();
-    root.querySelector('#unify-settings-dialog')?.close();
-    render(true);
-    showToast('Все локальные данные удалены');
-    return;
-  }
-  if (action === 'toggle-app-setting') {
-    const plusWasOpen = Boolean(root.querySelector('#unify-settings-dialog .unify-plus-box')?.open);
-    const key = button.dataset.setting;
-    const next = appSettings.toggle(key);
-    if (key === 'hideAdult') {
-      sanitizeAliasDraftFamily(draft);
-      partyController.enforceFamilyFilter();
-      showToast(next.hideAdult ? 'Семейный режим: темы 18+ скрыты' : 'Темы 18+ снова доступны');
-    } else if (key === 'ambientEnabled') {
-      setAmbientEnabled(next.ambientEnabled);
-      if (next.ambientEnabled && !isSoundEnabled()) showToast('Включите звук, чтобы слышать фоновый уют');
-    } else if (key === 'hapticsEnabled' && next.hapticsEnabled) {
-      triggerHaptic('tap');
-    }
-    syncSystemRuntime();
-    render(true);
-    const dlg = root.querySelector('#unify-settings-dialog');
-    const plusBox = dlg?.querySelector('.unify-plus-box');
-    if (plusBox && plusWasOpen) plusBox.open = true;
-    dlg?.showModal();
+  if (await handleSystemAction({
+    action,
+    button,
+    root,
+    sandboxMode,
+    appSettings,
+    partyController,
+    wordPool,
+    store,
+    winterCanvas,
+    playSound,
+    triggerHaptic,
+    isSoundEnabled,
+    setAmbientEnabled,
+    renderInstallHint,
+    handleInstallAction,
+    clearAllDatabaseData,
+    sanitizeAliasDraftFamily: () => sanitizeAliasDraftFamily(draft),
+    syncSystemRuntime,
+    transitionToHub: () => winterCanvas.setWorldPos(targetWorldForView('unify'), 0),
+    resetLocalUiState: () => {
+      matchHistory = [];
+      sandboxMatches = sandboxMode ? [] : null;
+      draft = createInitialDraft();
+      startingConfirmed = false;
+      pendingHistory = null;
+      pendingWordReset = null;
+      wordsFilter = 'mixed';
+    },
+    setResetDataConfirm: next => { resetDataConfirm = next; },
+    setView: next => { view = next; },
+    showToast,
+    render
+  })) {
     return;
   }
   if (await partyController.handleAction({ action, button, root, draft })) {
     return;
   }
-  if (action === 'open-unify-info') {
-    const panel = root.querySelector('#unify-install-panel');
-    if (panel) panel.innerHTML = renderInstallHint();
-    root.querySelector('#unify-info-dialog')?.showModal();
-    return;
-  }
-  if (action === 'open-info') {
-    const panel = root.querySelector('#install-panel');
-    if (panel) panel.innerHTML = renderInstallHint();
-    root.querySelector('#info-dialog')?.showModal();
-    return;
-  }
-  if (action === 'celebrate-sign') {
-    winterCanvas.burstAt(0.5, 0.22, 'gold', 26);
-    playSound('bell');
-    const sign = root.querySelector('.wood-sign');
-    if (sign && typeof sign.animate === 'function') {
-      sign.animate(
-        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-1.8deg)' }, { transform: 'rotate(1.6deg)' }, { transform: 'rotate(0deg)' }],
-        { duration: 320, easing: 'ease-out' }
-      );
-    }
-    return;
-  }
-  if (action === 'celebrate-burst') {
-    winterCanvas.burstCelebration(60);
-    playSound('win');
-    triggerHaptic('win');
-    return;
-  }
-  if (action === 'sync-game') {
-    const synced = await store.syncLatestGame();
-    view = synced ? 'game' : 'home';
-    render(true);
-    return;
-  }
   if (store.isStale()) return;
 
-  if (action === 'stop-depleted') {
-    await flushTurnSeen(game);
-    if (!applyStopDepletedState(game)) return;
-    await recordFinishedMatch(game);
-    await store.saveGame(game);
-    render(true);
-    return;
-  }
-  if (action === 'expand-pool') {
-    if (!applyExpandPoolState(game)) return;
-    return nextWord();
-  }
-  if (action === 'restart-pool') {
-    if (!['empty', 'depleted', 'tieEmpty'].includes(game?.phase)) return;
-    const wasTieEmpty = game.phase === 'tieEmpty';
-    const families = wordPool.getFamiliesForSettings(game);
-    if (!game.allowRepeats) {
-      await store.resetSeenFamilies(families);
-    }
-    if (!applyRestartPoolState(game, families)) return;
-    showToast('Набор обновлён · 2-й круг');
-    if (wasTieEmpty) return reserveSuddenWord();
-    return nextWord();
-  }
-  if (action.startsWith('install-')) return handleInstallAction(action);
-  if (action === 'setup-next') return goSetupStep((draft.setupStep || 0) + 1);
-  if (action === 'setup-step') return goSetupStep(Number(button.dataset.step));
-  if (action === 'setup-prev') return showHome();
-  if (action === 'repeat-settings' && draft.previousSettings) {
-    pauseGame(game);
-    if (game) await store.saveGame(game);
-    draft = { ...draft, ...settingsSnapshot(draft.previousSettings), setupStep: 0, setupFurthest: 2 };
-    view = 'setup';
-    render(true);
-    return;
-  }
-  if (action === 'confirm-history-import' && pendingHistory && ['setup', 'words'].includes(view)) {
-    const preview = pendingHistory;
-    await importSeen(preview.records);
-    pendingHistory = null;
-    wordPool.replaceSeen(await getSeen());
-    closeOverlay();
-    render(true);
-    showToast('История слов загружена');
-    return;
-  }
-  if (action === 'back') return ['setup', 'stats', 'words'].includes(view) ? showHome() : navigation?.back();
-  if (action === 'close-dialog') {
-    pendingHistory = null;
-    pendingWordReset = null;
-    closeOverlay();
-    return;
-  }
-  if (action === 'ask-reset-pack') {
-    const packId = button.dataset.pack;
-    const packName = button.dataset.packName || packId;
-    if (!packId) return;
-    pendingWordReset = { packId, packName };
-    const title = root.querySelector('#reset-words-title');
-    const desc = root.querySelector('#reset-words-description');
-    if (title) title.textContent = `Сбросить тему «${packName}»?`;
-    if (desc) desc.textContent = 'Все сыгранные слова из этой темы снова начнут выпадать. Остальные темы и статистика побед сохранятся.';
-    root.querySelector('#reset-words-dialog')?.showModal();
-    return;
-  }
-  if (action === 'ask-reset-all-words') {
-    pendingWordReset = { packId: null, packName: '' };
-    const title = root.querySelector('#reset-words-title');
-    const desc = root.querySelector('#reset-words-description');
-    if (title) title.textContent = 'Сбросить всю историю слов?';
-    if (desc) desc.textContent = 'Все сыгранные слова во всех темах (включая 18+) снова станут доступными. Статистика побед сохранится.';
-    root.querySelector('#reset-words-dialog')?.showModal();
-    return;
-  }
-  if (action === 'confirm-reset-words' && pendingWordReset) {
-    const { packId, packName } = pendingWordReset;
-    pendingWordReset = null;
-    const families = packId ? wordPool.getCategoryFamilies(packId) : null;
-    await store.resetSeenFamilies(families);
-    closeOverlay();
-    render(true);
-    showToast(packId ? `Тема «${packName}» сброшена` : 'История слов сброшена');
-    return;
-  }
-  if (action === 'open-categories') {
-    root.querySelector('#categories-dialog')?.showModal();
-    return;
-  }
-  if (action === 'open-colors') {
-    colorTeamIndex = Number(button.dataset.team);
-    openColorsDialog(root, draft, colorTeamIndex);
-    return;
-  }
-  if (action === 'set-color') {
-    const choice = TEAM_COLORS[Number(button.dataset.index)];
-    if (!choice || !draft.teams[colorTeamIndex]) return;
-    draft.teams[colorTeamIndex].color = choice[1];
-    const swatchBtn = root.querySelector(`[data-action="open-colors"][data-team="${colorTeamIndex}"]`);
-    if (swatchBtn) swatchBtn.style.background = choice[1];
-    swatchBtn?.closest('.team-card')?.style.setProperty('--team-color', choice[1]);
-    closeOverlay();
-    store.persistUi();
-    return;
-  }
-  if (action === 'open-definition') {
-    if (!canReview(game) || view !== 'game') return;
-    const word = resolvedReviewWord(button.dataset.word);
-    if (!word) return;
-    await openDefinitionDialog(root, word);
-    return;
-  }
-  if (action === 'home') return showHome();
-  if (action === 'open-stats') { view = 'stats'; render(true); return; }
-  if (action === 'open-words') { view = 'words'; render(true); return; }
-  if (action === 'set-words-filter') {
-    wordsFilter = ['mixed', 'easy', 'medium', 'hard'].includes(button.dataset.value) ? button.dataset.value : 'mixed';
-    render(true);
-    return;
-  }
-  if (action === 'ask-discard-game') { root.querySelector('#discard-game-dialog')?.showModal(); return; }
-  if (action === 'confirm-discard-game') {
-    closeOverlay();
-    if (['round', 'playing', 'lastWord', 'depleted', 'empty'].includes(game?.phase)) await flushTurnSeen(game);
-    await store.discardGame();
-    render(true);
-    showToast('Незавершённая партия убрана');
-    return;
-  }
-  if (action === 'delete-match') {
-    const id = button.dataset.id;
-    if (sandboxMode) sandboxMatches = removeMatchRecord(sandboxMatches || [], id);
-    else {
-      matchHistory = await deleteMatchHistoryEntry(id);
-      if (game && game.gameId === id && isGameFinished(game)) await store.discardGame();
-    }
-    render(true);
-    showToast('Запись удалена');
-    return;
-  }
-  if (action === 'ask-clear-stats') { root.querySelector('#clear-stats-dialog')?.showModal(); return; }
-  if (action === 'confirm-clear-stats') {
-    closeOverlay();
-    if (sandboxMode) sandboxMatches = [];
-    else {
-      matchHistory = await clearMatchHistory();
-      if (game && isGameFinished(game)) await store.discardGame();
-    }
-    render(true);
-    showToast('Статистика очищена');
-    return;
-  }
-  if (action === 'new-game') {
-    pauseGame(game);
-    if (game && isGameResumable(game)) await store.saveGame(game);
-    startingConfirmed = false;
-    draft.setupStep = 0;
-    draft.setupFurthest = 2;
-    view = 'setup';
-    render(true);
-    return;
-  }
-  if (action === 'resume-game') {
-    closeOverlay();
-    view = 'game';
-    if (game?.phase === 'countdown') return beginCountdown(game.countdownNext || 'turn');
-    render(true);
-    return;
-  }
-  if (action === 'confirm-start') {
-    startingConfirmed = true;
-    return handleAction('start-game', button);
-  }
-  if (handleSetupAction({ action, button, draft, root, wordPool, render, persistUi: store.persistUi, unifyPlayers: partyController.getRenderState().unifyPlayers })) {
-    if (action === 'alias-import-tod') showToast('Имена перенесены из Unify');
-    return;
-  }
-  if (action === 'toggle-round-word') {
-    if (applyToggleRoundWordState(game, button.dataset.word)) {
-      await store.saveGame(game);
-      render(true);
-      showToast('Ответ изменён');
-    }
-    return;
-  }
-  if (action === 'set-round-last-word') {
-    if (applyUpdateLastWordRoundState(game, Number(button.dataset.index))) {
-      await store.saveGame(game);
-      render(true);
-      showToast('Последнее слово обновлено');
-    }
-    return;
-  }
-
-  if (action === 'start-game') {
-    const stepChecks = [
-      [0, validateRoster(draft)],
-      [1, validateRules(draft)],
-      [2, validateWords(draft, WORDS, wordPool.getSeenSet())]
-    ];
-    for (const [stepIdx, stepErr] of stepChecks) {
-      if (stepErr) {
-        if (draft.setupStep !== stepIdx) {
-          draft.setupStep = stepIdx;
-          render(true);
-        }
-        setupError(stepErr);
-        return;
-      }
-    }
-    const error = validateDraft(draft, WORDS, wordPool.getSeenSet());
-    if (error) { setupError(error); return; }
-    if (isGameResumable(game) && !startingConfirmed) {
-      root.querySelector('#new-game-dialog')?.showModal();
-      return;
-    }
-    startingConfirmed = false;
-    if (['round', 'playing', 'lastWord', 'depleted', 'empty'].includes(game?.phase)) await flushTurnSeen(game);
-    const nextGame = createNewGame({
-      draft,
-      observedRevision: store.getObservedRevision(),
-      avoidStarter: draft.lastStarter || null
-    });
-    draft.lastStarter = starterKey(nextGame);
-    view = 'game';
-    await store.saveGame(nextGame, { replace: true });
-    draft.previousSettings = settingsSnapshot(draft);
-    winterCanvas.burstAt(0.5, 0.5, 'gold', 24);
-    render(true);
-    return;
-  }
-  if (action === 'start-turn' && game?.phase === 'handoff') return beginCountdown();
-  if (action === 'start-tiebreak') {
-    const result = applyStartTiebreakState(game);
-    if (result.status === 'full-circle') return handleAction(result.action, button);
-    if (result.status !== 'ok') return;
-    await store.saveGame(game);
-    render(true);
-    return;
-  }
-  if (action === 'start-sudden' && game?.phase === 'suddenHandoff') return beginCountdown('sudden');
-  if (action === 'skip-sudden' && game?.phase === 'suddenWord') return reserveSuddenWord();
-  if (action === 'sudden-answer') {
-    if (!applySuddenAnswerState(game, Number(button.dataset.index))) return;
-    await flushTurnSeen(game);
-    await recordFinishedMatch(game);
-    await store.saveGame(game);
-    playSound('win');
-    triggerHaptic('win');
-    render(true);
-    return;
-  }
-  if (action === 'extra-target') {
-    if (!applyExtraTargetState(game)) return;
-    await store.saveGame(game);
-    render(true);
-    return;
-  }
-  if (action === 'correct' || action === 'skip') return performAnswer(action);
-  if (action === 'special-answer') {
-    const prevWordText = game?.word?.text || '';
-    const idx = Number(button.dataset.index);
-    const result = applySpecialAnswerState(game, idx);
-    if (result.status !== 'ok') return;
-    if (result.finished) return finishTurn();
-    return nextWord({ flyDirection: idx >= 0 ? 'right' : 'left', prevWordText, scoreDelta: idx >= 0 ? 1 : 0, teamIndex: idx >= 0 ? idx : null });
-  }
-  if (action === 'last-word') {
-    if (!applyLastWordState(game, Number(button.dataset.index))) return;
-    return finishTurn();
-  }
-  if (action === 'end-turn') return finishTurn();
-  if (action === 'next-turn') {
-    await flushTurnSeen(game);
-    advanceToHandoffState(game);
-    await store.saveGame(game);
-    render(true);
-    return;
-  }
-  if (action === 'new-round') {
-    const freshCount = wordPool.countFresh(game);
-    if (!applyNewRoundState(game, freshCount)) return;
-    await store.saveGame(game);
-    render(true);
-    return;
-  }
-  if (action === 'finish-draw') {
-    if (!applyFinishDrawState(game)) return;
-    await recordFinishedMatch(game);
-    await store.saveGame(game);
-    render(true);
-    return;
-  }
-  if (action === 'pause-timer') {
-    if (!applyPauseTimerState(game)) return;
-    await store.saveGame(game);
-    render(true);
-    return;
-  }
-  if (action === 'resume-timer') {
-    if (!applyResumeTimerState(game)) return;
-    await store.saveGame(game);
-    render(true);
-    return;
-  }
-  if (action === 'undo') {
-    const undone = applyUndoState(game);
-    if (!undone) return;
-    await store.saveGame(game);
-    render();
-    showToast('Начисление отменено');
-    return;
-  }
-  if (action === 'export-history') {
-    const records = await exportSeen();
-    const blob = new Blob([JSON.stringify({ format: 'svoyi-slova-history-v1', records }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `alias-history-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast('История слов сохранена');
-    return;
-  }
-  if (action === 'import-history') {
-    root.querySelector('#history-file')?.click();
-  }
+  await handleAliasAction({
+    action,
+    button,
+    game,
+    sandboxMode,
+    root,
+    wordPool,
+    store,
+    partyController,
+    winterCanvas,
+    playSound,
+    triggerHaptic,
+    showToast,
+    render,
+    navigation,
+    closeOverlay,
+    showHome,
+    goSetupStep,
+    setupError,
+    resolvedReviewWord,
+    nextWord,
+    performAnswer,
+    reserveSuddenWord,
+    flushTurnSeen,
+    beginCountdown,
+    recordFinishedMatch,
+    finishTurn,
+    state: aliasActionState
+  });
 }
 
 const RAPID_QUEUED_ACTIONS = new Set(['toggle-round-word', 'set-round-last-word']);
@@ -1416,6 +1036,7 @@ async function init() {
       };
     }
 
+    partyController.flushLegacyMigration();
     render(true);
     requestPersistentStorage();
     initPwa(() => {
@@ -1428,7 +1049,7 @@ async function init() {
   } catch (error) {
     console.error(error);
     recordDiagnostic('init-error', { code: error?.code, message: error?.message, view, phase: store.getGame()?.phase });
-    root.innerHTML = '<header class="topbar"><a class="brand" href="#home" aria-label="Alias"><span>Alias</span></a></header><div class="panel"><h1>Не удалось открыть память игры</h1><p>Проверьте, что браузер разрешает хранить данные сайта, и перезагрузите страницу.</p></div>';
+    root.innerHTML = '<header class="topbar"><a class="brand" href="#unify" aria-label="Unify"><span>Unify</span></a></header><div class="panel"><h1>Не удалось открыть память игры</h1><p>Проверьте, что браузер разрешает хранить данные сайта, и перезагрузите страницу.</p></div>';
   }
 }
 

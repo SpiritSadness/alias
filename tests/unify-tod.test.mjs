@@ -9,9 +9,9 @@ import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=46';
 import {
   createTodDeck, buildTodPlayers, totalTodDeckSize,
   extractAliasRosterNames, extractUnifyNames
-} from '../src/services/tod-deck.js?v=47';
+} from '../src/services/tod-deck.js?v=51';
 import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=46';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=47';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=51';
 import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=46';
 import { createInitialDraft } from '../src/engine/game-state.js?v=46';
 import { handleSetupAction } from '../src/controllers/setup-actions.js?v=47';
@@ -19,7 +19,9 @@ import { createAppSettings } from '../src/services/app-settings.js?v=47';
 import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=47';
 import { createWakeLockManager } from '../src/services/wake-lock.js?v=47';
 import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=47';
-import { createPartyGamesController } from '../src/controllers/party-games-controller.js?v=47';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=51';
+import { createCardDeck } from '../src/services/card-deck.js?v=51';
+import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=51';
 import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=49';
 import { createWordPool } from '../src/services/word-pool.js?v=45';
 import { WORDS } from '../words.js?v=41';
@@ -509,4 +511,65 @@ test('Store release readiness: privacy policy link, reset data confirm, native A
   await assert.rejects(fs.access(path.join(ROOT_DIR, 'dist/.dev')));
   await assert.rejects(fs.access(path.join(ROOT_DIR, 'dist/node_modules')));
   await assert.rejects(fs.access(path.join(ROOT_DIR, 'dist/word-bank.json')));
+});
+
+test('Shared card-deck engine, game registry, and legacy company key migration work cleanly', () => {
+  // Game registry contract
+  assert.equal(UNIFY_GAMES.length, 3);
+  assert.equal(findGameByOpenAction('open-alias')?.entryView, 'home');
+  assert.equal(findGameByOpenAction('open-tod')?.entryView, 'tod-setup');
+  assert.equal(findGameByOpenAction('open-never')?.entryView, 'never-setup');
+  assert.equal(findGameByOpenAction('unknown'), null);
+  assert.deepEqual(resolveWorldPosForView('unify'), { x: 0, y: 0 });
+  assert.deepEqual(resolveWorldPosForView('setup'), { x: -1, y: 0 });
+  assert.deepEqual(resolveWorldPosForView('tod-play'), { x: 1, y: 0 });
+  assert.deepEqual(resolveWorldPosForView('never-play'), { x: 0, y: 1 });
+  assert.equal(findGameByView('stats')?.id, 'alias');
+  assert.equal(isUnifyPartyView('tod-setup'), true);
+  assert.equal(isUnifyPartyView('never-play'), true);
+  assert.equal(isUnifyPartyView('home'), false);
+
+  // Shared createCardDeck persistence, dedupe, and cycling
+  const map = new Map();
+  const memStorage = {
+    getItem: k => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: k => map.delete(k)
+  };
+  const deck = createCardDeck({
+    seenStorageKey: 't-seen',
+    customStorageKey: 't-custom',
+    storage: memStorage,
+    random: () => 0,
+    idPrefix: 'tc',
+    normalizeStoredCustom: c => (c?.id && c?.text ? { id: c.id, text: c.text } : null),
+    normalizeNewCustom: c => {
+      const clean = String(c?.text || '').trim();
+      return clean.length >= 4 ? { text: clean } : null;
+    }
+  });
+  const base = [{ id: 'a', text: 'One' }, { id: 'b', text: 'Two' }];
+  assert.equal(deck.drawFromBucket(base).card.id, 'a');
+  assert.equal(deck.drawFromBucket(base).card.id, 'b');
+  const third = deck.drawFromBucket(base, { excludeId: 'b' });
+  assert.equal(third.cycled, true);
+  assert.equal(third.card.id, 'a');
+  assert.deepEqual(deck.importCustomCards([{ text: 'Custom One' }, { text: 'custom one' }, { text: 'no' }]), {
+    addedCount: 1,
+    skippedCount: 2
+  });
+  assert.equal(deck.getCustomCards().length, 1);
+  deck.clearAll();
+  assert.equal(deck.getSeenIds().length, 0);
+  assert.equal(deck.getCustomCards().length, 0);
+
+  // Migration from legacy unify-tod-players-v1 -> unify-company-v1
+  map.set('unify-tod-players-v1', JSON.stringify([{ name: 'Аня' }, { name: 'Макс' }]));
+  const ctrl = createPartyGamesController({ storage: memStorage });
+  assert.equal(COMPANY_PLAYERS_STORAGE_KEY, 'unify-company-v1');
+  assert.deepEqual(ctrl.tod.players, [{ name: 'Аня' }, { name: 'Макс' }]);
+  assert.equal(map.has('unify-company-v1'), true);
+  assert.equal(map.has('unify-tod-players-v1'), false);
+  ctrl.resetAll();
+  assert.deepEqual(JSON.parse(map.get('unify-company-v1')), []);
 });

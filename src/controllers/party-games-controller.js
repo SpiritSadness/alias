@@ -1,11 +1,12 @@
 import {
   createTodDeck, buildTodPlayers, totalTodDeckSize,
   extractUnifyNames
-} from '../services/tod-deck.js?v=47';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=47';
+} from '../services/tod-deck.js?v=51';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=51';
 import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=47';
 
-const TOD_PLAYERS_STORAGE_KEY = 'unify-tod-players-v1';
+export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
+const LEGACY_TOD_PLAYERS_STORAGE_KEY = 'unify-tod-players-v1';
 
 /**
  * Encapsulates Truth or Dare and Never Have I Ever state, timers, decks,
@@ -33,13 +34,21 @@ export function createPartyGamesController({
   const todDeck = createTodDeck({ storage });
   const neverDeck = createNeverDeck({ storage });
 
+  let legacyPlayersPendingMigration = false;
+
   function loadTodPlayers() {
     if (!storage) return [];
     try {
-      const raw = storage.getItem(TOD_PLAYERS_STORAGE_KEY);
+      const currentRaw = storage.getItem(COMPANY_PLAYERS_STORAGE_KEY);
+      const legacyRaw = !currentRaw ? storage.getItem(LEGACY_TOD_PLAYERS_STORAGE_KEY) : null;
+      const raw = currentRaw || legacyRaw;
       const parsed = raw ? JSON.parse(raw) : [];
       if (Array.isArray(parsed)) {
-        return parsed.slice(0, 10).map(p => ({ name: String(p?.name || '').slice(0, 18) }));
+        const players = parsed.slice(0, 10).map(p => ({ name: String(p?.name || '').slice(0, 18) }));
+        if (legacyRaw && players.length) {
+          legacyPlayersPendingMigration = true;
+        }
+        return players;
       }
     } catch {
       // Ignore storage errors
@@ -47,10 +56,30 @@ export function createPartyGamesController({
     return [];
   }
 
+  function flushLegacyMigration() {
+    if (!legacyPlayersPendingMigration || !storage) return;
+    let sandbox = false;
+    try {
+      sandbox = Boolean(isSandbox());
+    } catch {
+      return;
+    }
+    if (sandbox) return;
+    try {
+      storage.setItem(COMPANY_PLAYERS_STORAGE_KEY, JSON.stringify(tod.players));
+      storage.removeItem?.(LEGACY_TOD_PLAYERS_STORAGE_KEY);
+      legacyPlayersPendingMigration = false;
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   function saveTodPlayers() {
     if (isSandbox() || !storage) return;
     try {
-      storage.setItem(TOD_PLAYERS_STORAGE_KEY, JSON.stringify(tod.players));
+      storage.setItem(COMPANY_PLAYERS_STORAGE_KEY, JSON.stringify(tod.players));
+      storage.removeItem?.(LEGACY_TOD_PLAYERS_STORAGE_KEY);
+      legacyPlayersPendingMigration = false;
     } catch {
       // Ignore storage errors
     }
@@ -93,6 +122,7 @@ export function createPartyGamesController({
 
   let wheelRafId = 0;
   let revealTimerId = 0;
+  flushLegacyMigration();
 
   function enforceFamilyFilter() {
     const hideAdult = Boolean(getHideAdult());
@@ -785,6 +815,7 @@ export function createPartyGamesController({
     stopTodActionTimer,
     syncScene,
     enforceFamilyFilter,
+    flushLegacyMigration,
     drawNeverCard,
     handleAction,
     handleInput,

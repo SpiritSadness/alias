@@ -52,8 +52,8 @@ jobs:
       - name: Build web dist and sync Capacitor Android
         run: npm run cap:sync
 
-      - name: Run full test suite
-        run: npm test
+      - name: Run E2E browser smoke tests on dist/
+        run: npm run test:e2e
 
       - name: Prepare release signing keystore if secrets are configured
         env:

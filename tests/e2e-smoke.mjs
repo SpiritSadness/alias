@@ -1,0 +1,202 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST_DIR = path.join(ROOT_DIR, 'dist');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8'
+};
+
+function findChromeExecutable() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/usr/bin/chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium-browser'
+  ].filter(Boolean);
+  for (const bin of candidates) {
+    if (existsSync(bin)) return bin;
+  }
+  return undefined;
+}
+
+function startDistServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer(async (req, res) => {
+      try {
+        const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        let relPath = decodeURIComponent(reqUrl.pathname).replace(/^\/+/, '');
+        if (!relPath || relPath.endsWith('/')) relPath += 'index.html';
+        const fullPath = path.resolve(DIST_DIR, relPath);
+        if (!fullPath.startsWith(DIST_DIR + path.sep) && fullPath !== path.join(DIST_DIR, 'index.html')) {
+          res.writeHead(403).end('Forbidden');
+          return;
+        }
+        const data = await fs.readFile(fullPath);
+        const ext = path.extname(fullPath).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+        res.end(data);
+      } catch {
+        res.writeHead(404).end('Not found');
+      }
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({ server, url: `http://127.0.0.1:${addr.port}/` });
+    });
+  });
+}
+
+function attachErrorCollector(page, errors, label) {
+  page.on('pageerror', err => errors.push(`[${label}] pageerror: ${err.message}`));
+  page.on('console', msg => {
+    if (msg.type() === 'error') {
+      const text = msg.text();
+      // Ignore favicon noise if any browser probes it
+      if (!text.includes('favicon.ico')) errors.push(`[${label}] console.error: ${text}`);
+    }
+  });
+}
+
+async function run() {
+  await fs.access(path.join(DIST_DIR, 'index.html'));
+  const { server, url } = await startDistServer();
+  const executablePath = findChromeExecutable();
+  const browser = await chromium.launch({
+    ...(executablePath ? { executablePath } : {}),
+    headless: true
+  });
+  const errors = [];
+
+  try {
+    // 1) Hub + Info/Privacy link + Legacy key migration + Family Mode
+    const ctx1 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
+    const page1 = await ctx1.newPage();
+    attachErrorCollector(page1, errors, 'hub-family');
+    await page1.emulateMedia({ reducedMotion: 'reduce' });
+    await page1.addInitScript(() => {
+      localStorage.setItem('unify-tod-players-v1', JSON.stringify([{ name: 'Аня' }, { name: 'Макс' }]));
+    });
+    await page1.goto(url, { waitUntil: 'networkidle' });
+    await page1.waitForSelector('.unify-launch-card');
+
+    const cardCount = await page1.locator('.unify-launch-card').count();
+    assert.equal(cardCount, 3, 'Hub should render 3 launch cards');
+
+    const migrated = await page1.evaluate(() => ({
+      company: localStorage.getItem('unify-company-v1'),
+      legacy: localStorage.getItem('unify-tod-players-v1')
+    }));
+    assert.ok(migrated.company && migrated.company.includes('Аня'), 'Legacy key should migrate to unify-company-v1');
+    assert.equal(migrated.legacy, null, 'Legacy unify-tod-players-v1 should be removed after migration');
+
+    // Open info dialog and verify privacy link
+    await page1.click('[data-action="open-unify-info"]');
+    await page1.waitForSelector('#unify-info-dialog[open]');
+    const privacyHref = await page1.locator('#unify-info-dialog a[href*="privacy.html"]').getAttribute('href');
+    assert.ok(privacyHref, 'Unify info dialog must link to privacy.html');
+    await page1.click('#unify-info-dialog [data-action="close-dialog"]');
+
+    // Enable Family Mode and verify 18+ disappears in ToD and Never
+    await page1.click('[data-action="open-unify-settings"]');
+    await page1.waitForSelector('#unify-settings-dialog[open]');
+    await page1.click('[data-action="toggle-app-setting"][data-setting="hideAdult"]');
+    await page1.click('#unify-settings-dialog [data-action="close-dialog"]');
+
+    await page1.click('[data-action="open-tod"]');
+    await page1.waitForSelector('[data-action="tod-start-table"]');
+    assert.equal(await page1.locator('[data-action="tod-set-heat"][data-heat="hot"]').count(), 0, 'Family Mode must hide hot ToD tier');
+    await page1.click('[data-action="tod-start-table"]');
+    await page1.waitForSelector('[data-action="tod-skip-spin"]');
+    await page1.click('[data-action="tod-skip-spin"]');
+    await page1.waitForSelector('[data-action="tod-pick"][data-kind="truth"]');
+    await page1.click('[data-action="tod-pick"][data-kind="truth"]');
+    await page1.waitForSelector('[data-action="tod-complete"]');
+    await page1.click('[data-action="back-unify"]');
+
+    await page1.waitForSelector('[data-action="open-never"]');
+    await page1.click('[data-action="open-never"]');
+    await page1.waitForSelector('[data-action="never-start"]');
+    assert.equal(await page1.locator('[data-action="never-set-vibe"][data-vibe="spicy"]').count(), 0, 'Family Mode must hide spicy Never vibe');
+    await page1.click('[data-action="never-start"]');
+    await page1.waitForSelector('[data-action="never-hands-inc"]');
+    await page1.click('[data-action="never-hands-inc"]');
+    assert.equal((await page1.locator('#never-hands-val').textContent())?.trim(), '1');
+    await page1.click('[data-action="never-next"]');
+    assert.equal((await page1.locator('#never-hands-val').textContent())?.trim(), '0');
+    await page1.click('[data-action="back-unify"]');
+
+    // Confirmed full reset wipes localStorage keys cleanly
+    await page1.waitForSelector('[data-action="open-unify-settings"]');
+    await page1.click('[data-action="open-unify-settings"]');
+    await page1.click('[data-action="ask-reset-app-data"]');
+    await page1.waitForSelector('[data-action="confirm-reset-app-data"]');
+    await page1.click('[data-action="confirm-reset-app-data"]');
+    await page1.waitForSelector('#unify-settings-dialog[open]', { state: 'detached' });
+    await page1.waitForSelector('.unify-launch-card');
+    const afterReset = await page1.evaluate(() =>
+      Object.keys(localStorage).filter(k => k.startsWith('unify-') || k.startsWith('alias-'))
+    );
+    // resetAll saves empty [] under unify-company-v1, empty seen/custom arrays, and default settings — verify player names are gone
+    const companyAfter = await page1.evaluate(() => JSON.parse(localStorage.getItem('unify-company-v1') || '[]'));
+    assert.deepEqual(companyAfter, [], 'Reset must clear company roster');
+    assert.ok(Array.isArray(afterReset));
+    await ctx1.close();
+
+    // 2) Full Alias gameplay smoke test (setup -> turn -> correct/skip/undo -> pause)
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
+    const page2 = await ctx2.newPage();
+    attachErrorCollector(page2, errors, 'alias-play');
+    await page2.emulateMedia({ reducedMotion: 'reduce' });
+    await page2.goto(url, { waitUntil: 'networkidle' });
+    await page2.click('[data-action="open-alias"]');
+    await page2.waitForSelector('[data-action="new-game"]');
+    await page2.click('[data-action="new-game"]');
+    await page2.waitForSelector('[data-action="start-game"]');
+    await page2.click('[data-action="setup-step"][data-step="2"]');
+    await page2.waitForSelector('#setup-word-count');
+    await page2.click('[data-action="start-game"]');
+    await page2.waitForSelector('[data-action="start-turn"]');
+    await page2.click('[data-action="start-turn"]');
+    await page2.waitForSelector('[data-action="correct"]', { timeout: 12000 });
+    await page2.click('[data-action="correct"]');
+    await page2.click('[data-action="skip"]');
+    await page2.click('[data-action="undo"]');
+    await page2.click('[data-action="pause-timer"]');
+    await page2.waitForSelector('[data-action="resume-timer"]');
+    await page2.click('[data-action="resume-timer"]');
+    await page2.waitForSelector('[data-action="pause-timer"]');
+    await ctx2.close();
+
+    assert.equal(errors.length, 0, `Browser errors detected:\n${errors.join('\n')}`);
+    console.log('[e2e-smoke] PASSED: hub, migration, privacy link, family mode, ToD, Never, reset, and Alias play flow (0 errors).');
+  } catch (err) {
+    if (errors.length) console.error('[e2e-smoke] Browser errors:\n' + errors.join('\n'));
+    throw err;
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+run().catch(err => {
+  console.error('[e2e-smoke] FAILED:', err);
+  process.exit(1);
+});
