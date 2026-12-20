@@ -5,35 +5,37 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=46';
-import {
-  createTodDeck, buildTodPlayers, totalTodDeckSize,
-  extractAliasRosterNames, extractUnifyNames
-} from '../src/services/tod-deck.js?v=51';
+import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=57';
+import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=58';
+import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=58';
 import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=46';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=51';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=56';
 import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=46';
 import { createInitialDraft } from '../src/engine/game-state.js?v=46';
-import { handleSetupAction } from '../src/controllers/setup-actions.js?v=47';
-import { createAppSettings } from '../src/services/app-settings.js?v=47';
+import {
+  applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
+} from '../src/controllers/setup-actions.js?v=59';
+import { createAppSettings } from '../src/services/app-settings.js?v=59';
+import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=59';
 import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=47';
 import { createWakeLockManager } from '../src/services/wake-lock.js?v=47';
 import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=47';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=51';
-import { createCardDeck } from '../src/services/card-deck.js?v=51';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=59';
+import { createCardDeck } from '../src/services/card-deck.js?v=56';
 import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=51';
 import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=49';
 import { createWordPool } from '../src/services/word-pool.js?v=45';
 import { WORDS } from '../words.js?v=41';
-import { renderSetupView } from '../src/ui/setup-view.js?v=47';
-import { renderWordsView } from '../src/ui/words-view.js?v=47';
+import { renderHomeView } from '../src/ui/home-view.js?v=59';
+import { renderSetupView } from '../src/ui/setup-view.js?v=59';
+import { renderWordsView } from '../src/ui/words-view.js?v=59';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=47';
+} from '../src/ui/unify-view.js?v=59';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -52,7 +54,7 @@ test('TOD_PROMPTS contains rich unique curated deck (>= 140 cards across chill, 
     assert.ok(Array.isArray(TOD_PROMPTS[heat]?.dare) && TOD_PROMPTS[heat].dare.length >= 20, `${heat}.dare >= 20`);
     allCards.push(...TOD_PROMPTS[heat].truth, ...TOD_PROMPTS[heat].dare);
   }
-  assert.ok(Array.isArray(TOD_PROMPTS.fants) && TOD_PROMPTS.fants.length >= 16, 'fants >= 16');
+  assert.ok(Array.isArray(TOD_PROMPTS.fants) && TOD_PROMPTS.fants.length >= 36, 'fants >= 36');
   allCards.push(...TOD_PROMPTS.fants);
 
   assert.equal(allCards.length, totalTodDeckSize());
@@ -67,7 +69,41 @@ test('TOD_PROMPTS contains rich unique curated deck (>= 140 cards across chill, 
     assert.ok(!texts.has(c.text.trim()), `Duplicate text: ${c.text}`);
     ids.add(c.id);
     texts.add(c.text.trim());
+    assert.doesNotMatch(c.text, /\*\*/, `No raw markdown bold in card ${c.id}`);
+    assert.doesNotMatch(
+      c.text,
+      /(?:вкладк|шагомер|процент\w* заряд|обои|стикер|мессенджер|статус в|историю поиска|галере[ияю]|экранное время|корзин\w* маркетплейс|стакан вод|налива\w* напит|тост\b|поменяйся местами|в теле игрока|за этим столом|этой комнат|салфетк)/i,
+      `Banned cliché/phone/table pattern in ${c.id}: ${c.text}`
+    );
   }
+
+  // Truths carry tone tags ('light' | 'story' | 'deep') and avoid yes/no openers
+  const validTones = new Set(['light', 'story', 'deep']);
+  for (const heat of ['chill', 'party', 'hot']) {
+    const toneCounts = { light: 0, story: 0, deep: 0 };
+    for (const c of TOD_PROMPTS[heat].truth) {
+      assert.ok(validTones.has(c.tone), `Missing/invalid tone on ${c.id}: ${c.tone}`);
+      toneCounts[c.tone] += 1;
+      assert.doesNotMatch(
+        c.text.trim(),
+        /^(?:бывало ли|приходилось ли|веришь ли|смог\(ла\) бы|есть ли у тебя|хотел\(а\) бы)/i,
+        `Yes/no opener in truth ${c.id}: ${c.text}`
+      );
+    }
+    assert.ok(toneCounts.light >= 4 && toneCounts.story >= 4 && toneCounts.deep >= 4, `Balanced tones required for ${heat}`);
+  }
+});
+
+test('createTodDeck alternates Truth tones across consecutive draws', () => {
+  const deck = createTodDeck({ storage: createMemoryStorage(), random: () => 0 });
+  let prevTone = null;
+  let alternated = 0;
+  for (let i = 0; i < 12; i++) {
+    const { card } = deck.draw({ heat: 'hot', kind: 'truth' });
+    if (prevTone && card.tone !== prevTone) alternated += 1;
+    prevTone = card.tone;
+  }
+  assert.equal(alternated, 11);
 });
 
 test('createTodDeck draws without repeats, persists seen + custom cards, and cycles safely', () => {
@@ -155,45 +191,36 @@ test('NEVER_PROMPTS & createNeverDeck deliver 150 unique cards across vibes plus
   assert.equal(restored.getStats().company.fresh, NEVER_PROMPTS.company.length);
 });
 
-test('Company roster sharing between Unify and Alias ignores generic defaults cleanly', () => {
-  const blankDraft = createInitialDraft();
-  assert.deepEqual(extractAliasRosterNames(blankDraft), []);
-
-  const namedDraft = createInitialDraft();
-  namedDraft.teams[0].players = ['Макс', 'Вика'];
-  namedDraft.teams[1].players = ['Олег', 'Ира'];
-  assert.deepEqual(extractAliasRosterNames(namedDraft), ['Макс', 'Вика', 'Олег', 'Ира']);
-
-  const unify = extractUnifyNames([{ name: ' Артём ' }, { name: '' }, { name: 'Лиза' }, { name: 'артём' }]);
+test('Company roster utilities extract unique names, build neutral seats, and format hub summaries', () => {
+  const unify = extractCompanyNames([{ name: ' Артём ' }, { name: '' }, { name: 'Лиза' }, { name: 'артём' }]);
   assert.deepEqual(unify, ['Артём', 'Лиза']);
 
-  const targetDraft = createInitialDraft();
-  const handled = handleSetupAction({
-    action: 'alias-import-tod',
-    button: { dataset: {} },
-    draft: targetDraft,
-    root: {},
-    wordPool: {},
-    render: () => {},
-    persistUi: () => {},
-    unifyPlayers: ['Макс', 'Вика', 'Егор']
+  assert.deepEqual(formatCompanySummary([]), {
+    title: '+ Добавить друзей',
+    subtitle: 'Один раз — для всех игр'
   });
-  assert.equal(handled, true);
+  assert.deepEqual(formatCompanySummary([{ name: 'Макс' }, { name: 'Вика' }]), {
+    title: 'Макс, Вика',
+    subtitle: '2 игрока · Изменить'
+  });
+
+  const targetDraft = createInitialDraft();
+  assert.equal(applyCompanyToAliasDraft(targetDraft, ['Макс', 'Вика', 'Егор']), true);
   assert.deepEqual(targetDraft.participants.map(p => p.name), ['Макс', 'Вика', 'Егор']);
   assert.deepEqual(targetDraft.teams[0].players, ['Макс', 'Егор']);
   assert.deepEqual(targetDraft.teams[1].players, ['Вика', 'Игрок 4']);
 });
 
-test('buildTodPlayers builds neutral >=2 slots and assigns distinct palette colors', () => {
-  const defaults = buildTodPlayers([]);
+test('buildCompanySeats builds neutral >=2 slots and assigns distinct palette colors', () => {
+  const defaults = buildCompanySeats([]);
   assert.equal(defaults.length, 3);
   assert.deepEqual(defaults.map(p => p.label), ['Игрок 1', 'Игрок 2', 'Игрок 3']);
 
-  const oneNamed = buildTodPlayers([{ name: 'Олег' }]);
+  const oneNamed = buildCompanySeats([{ name: 'Олег' }]);
   assert.equal(oneNamed.length, 2);
   assert.deepEqual(oneNamed.map(p => p.label), ['Олег', 'Игрок 2']);
 
-  const blankSecond = buildTodPlayers([{ name: '  Лена  ' }, { name: '   ' }]);
+  const blankSecond = buildCompanySeats([{ name: '  Лена  ' }, { name: '   ' }]);
   assert.deepEqual(blankSecond.map(p => p.label), ['Лена', 'Игрок 2']);
   assert.ok(blankSecond[0].color && blankSecond[0].slice && blankSecond[0].sliceHi);
 });
@@ -287,7 +314,8 @@ test('AppSettings, Entitlements, WakeLock, and Family Mode filter work cleanly a
     keepAwake: true,
     hapticsEnabled: true,
     ambientEnabled: false,
-    hideAdult: false
+    hideAdult: false,
+    offlineOnly: false
   });
   settings.toggle('hideAdult');
   settings.set('ambientEnabled', true);
@@ -391,15 +419,46 @@ test('Custom deck share codes encode/decode Cyrillic cards safely and deduplicat
 
 test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Dare right after roulette', async () => {
   const hubHtml = renderUnifyHubView({
-    todPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
+    companyPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
   });
   assert.match(hubHtml, /О проекте Unify/);
   assert.match(hubHtml, /Игровой хаб для живой компании/);
-  assert.match(hubHtml, /class="unify-company-bar"[^>]*data-action="tod-open-players"/);
-  assert.match(hubHtml, /Компания \(2\)/);
+  assert.match(hubHtml, /class="unify-company-bar"[^>]*data-action="open-company"/);
   assert.match(hubHtml, /Саша, Катя/);
-  assert.match(hubHtml, /id="tod-players-dialog"/);
-  assert.match(hubHtml, /Компания на вечер/);
+  assert.match(hubHtml, /2 игрока · Изменить/);
+  assert.match(hubHtml, /id="company-dialog"/);
+  assert.match(hubHtml, /Кто сегодня играет\?/);
+  assert.doesNotMatch(hubHtml, /unify-company-uses/);
+
+  const emptyHubHtml = renderUnifyHubView({ companyPlayers: [], onboarding: true });
+  assert.match(emptyHubHtml, /\+ Добавить друзей/);
+  assert.match(emptyHubHtml, /data-action="company-skip"/);
+  assert.match(emptyHubHtml, /data-action="company-done"/);
+
+  const d = createInitialDraft();
+  assert.equal(hasOnlyGenericAliasPlayers(d), true);
+  assert.equal(applyCompanyToAliasDraft(d, ['Саша', 'Катя', 'Дима', 'Лера']), true);
+  assert.equal(hasOnlyGenericAliasPlayers(d), false);
+  assert.deepEqual(d.teams.map(t => t.players), [['Саша', 'Дима'], ['Катя', 'Лера']]);
+  assert.equal(shuffleAliasTeams(d, { random: () => 0 }), true);
+  assert.equal(d.teams.flatMap(t => t.players).sort().join(','), 'Дима,Катя,Лера,Саша');
+
+  // ToD manual 30s countdown timer appears on Truth, Dare & Fant without auto-starting
+  const todSetupOn = renderTodSetupView({
+    tod: { heat: 'party', turnMode: 'wheel', timerEnabled: true, customDraftKind: 'truth', players: [] }
+  });
+  assert.match(todSetupOn, /Таймер 30с: Вкл/);
+  assert.match(todSetupOn, /Обратный отсчёт 30с/);
+  for (const kind of ['truth', 'dare', 'fant']) {
+    const cardHtml = renderTodPlayView({
+      tod: {
+        heat: 'party', turnMode: 'wheel', wheelAngle: 0, spinning: false, revealing: false,
+        wheelLanded: true, chosenIdx: 0, promptKind: kind, promptText: 'Test',
+        timerEnabled: true, timerLeftSec: 30, timerRunning: false, players: []
+      }
+    });
+    assert.match(cardHtml, /▶ Таймер 30с/);
+  }
 
   const preSpinHtml = renderTodPlayView({
     tod: {
@@ -431,9 +490,9 @@ test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Da
       chosenIdx: 1,
       promptKind: '',
       promptText: '',
-      timerEnabled: false,
-      players: [{ name: 'Саша' }, { name: 'Катя' }]
-    }
+      timerEnabled: false
+    },
+    companyPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
   });
   assert.match(postSpinHtml, /class="tod-choice-spotlight is-wheel-reveal"/);
   assert.match(postSpinHtml, /СЛОВО РУЛЕТКИ/);
@@ -567,9 +626,104 @@ test('Shared card-deck engine, game registry, and legacy company key migration w
   map.set('unify-tod-players-v1', JSON.stringify([{ name: 'Аня' }, { name: 'Макс' }]));
   const ctrl = createPartyGamesController({ storage: memStorage });
   assert.equal(COMPANY_PLAYERS_STORAGE_KEY, 'unify-company-v1');
-  assert.deepEqual(ctrl.tod.players, [{ name: 'Аня' }, { name: 'Макс' }]);
+  assert.deepEqual(ctrl.getRenderState().companyPlayers, [{ name: 'Аня' }, { name: 'Макс' }]);
   assert.equal(map.has('unify-company-v1'), true);
   assert.equal(map.has('unify-tod-players-v1'), false);
   ctrl.resetAll();
   assert.deepEqual(JSON.parse(map.get('unify-company-v1')), []);
+});
+
+test('ContentProvider handles auto online/offline switching, hysteresis, prefetch cache, and clean online views', async () => {
+  const map = new Map();
+  const storage = {
+    getItem: k => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: k => map.delete(k)
+  };
+  let shouldFail = false;
+  let manualOffline = false;
+  const statuses = [];
+  const provider = createContentProvider({
+    storage,
+    isOfflineOnly: () => manualOffline,
+    navigatorRef: { onLine: true },
+    recoverySuccesses: 2,
+    recheckMs: 0,
+    remoteFetcher: async ({ action }) => {
+      if (shouldFail) throw new Error('network-down');
+      if (action === 'ping') return { ok: true };
+      return {
+        ok: true,
+        cards: [
+          { id: 'srv-1', text: 'Первый онлайн вопрос?' },
+          { id: 'srv-2', text: 'Второй онлайн вопрос?' }
+        ]
+      };
+    },
+    onStatusChange: s => statuses.push(s.mode)
+  });
+
+  assert.equal(provider.isOnline(), true);
+  assert.equal(await provider.prefetch({ game: 'tod', bucketKey: 'tod:party:truth' }), 2);
+  assert.equal(provider.getCachedCards('tod').length, 2);
+  assert.ok(map.has(ONLINE_CACHE_STORAGE_KEY));
+  assert.equal(provider.takeBufferedCard('tod:party:truth')?.id, 'srv-1');
+
+  // Drop network -> immediate silent offline switch
+  shouldFail = true;
+  await provider.checkConnectivity();
+  assert.equal(provider.isOnline(), false);
+  assert.equal(provider.getStatus().offlineReason, 'network');
+
+  // Recovery requires 2 consecutive successes (hysteresis)
+  shouldFail = false;
+  await provider.checkConnectivity();
+  assert.equal(provider.isOnline(), false);
+  await provider.checkConnectivity();
+  assert.equal(provider.isOnline(), true);
+
+  // Manual offlineOnly switch overrides network immediately
+  manualOffline = true;
+  provider.syncSetting();
+  assert.equal(provider.isOnline(), false);
+  assert.equal(provider.getStatus().offlineReason, 'manual');
+  assert.ok(statuses.includes('offline') && statuses.includes('online'));
+
+  // Online views hide counts, deck pills, gauges, and any offline note
+  const wordPool = createWordPool(WORDS);
+  const onlineHub = renderUnifyHubView({ isOnline: true, settings: { offlineOnly: false } });
+  assert.doesNotMatch(onlineHub, /5\s?431|164\s+карт|150\s+карт|Офлайн · локальная база/);
+  assert.match(onlineHub, /Только офлайн/);
+  const offlineHub = renderUnifyHubView({ isOnline: false, settings: { offlineOnly: true } });
+  assert.match(offlineHub, /5\s?431/);
+  assert.match(offlineHub, /Офлайн · локальная база/);
+
+  const onlineTodSetup = renderTodSetupView({
+    tod: { heat: 'party', turnMode: 'wheel', timerEnabled: false, customDraftKind: 'truth' },
+    todStats: { party: { fresh: 30, total: 44, custom: 0 } },
+    isOnline: true
+  });
+  assert.doesNotMatch(onlineTodSetup, /tod-deck-pill|30 \/ 44|Сброс/);
+
+  const onlineNeverSetup = renderNeverSetupView({
+    never: { vibe: 'company' },
+    neverStats: { company: { fresh: 40, total: 50, custom: 0 } },
+    isOnline: true
+  });
+  assert.doesNotMatch(onlineNeverSetup, /tod-deck-pill|40 \/ 50|Сброс/);
+
+  const onlineHome = renderHomeView({ game: null, matchHistory: [], freshWords: 5431, isOnline: true });
+  assert.doesNotMatch(onlineHome, /Осталось/);
+  assert.match(onlineHome, /Темы и правила/);
+
+  const onlineSetup = renderSetupView({ draft: { ...createInitialDraft(), setupStep: 2 }, wordPool, isOnline: true });
+  assert.doesNotMatch(onlineSetup, /setup-word-count|Подходящих слов/);
+
+  const onlineWords = renderWordsView({ wordPool, isOnline: true });
+  assert.doesNotMatch(onlineWords, /stats-kpi-grid|Запас слов|word-gauge-track/);
+  assert.match(onlineWords, /Темы слов/);
+
+  provider.clearCache();
+  assert.equal(provider.getCachedCards('tod').length, 0);
+  assert.equal(map.has(ONLINE_CACHE_STORAGE_KEY), false);
 });

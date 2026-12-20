@@ -1,7 +1,7 @@
 import { PACKS } from '../../words.js?v=41';
 import { PIXEL_SNOW_CAP, PX_SCROLL, PX_TRASH, PX_UNDO, esc, packIcon, renderHeader } from './dom.js?v=46';
 
-export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = false }) {
+export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = false, isOnline = false }) {
   const breakdown = wordPool.getBreakdown(PACKS, wordsFilter);
   const filters = [
     ['mixed', 'Все'],
@@ -16,15 +16,15 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = f
     <section class="sd-panel library-panel">
       ${PIXEL_SNOW_CAP}
       <div class="panel-title">
-        <span>Запас слов</span>
+        <span>${isOnline ? 'Темы слов' : 'Запас слов'}</span>
       </div>
-      <div class="stats-kpi-grid">
+      ${isOnline ? '' : `<div class="stats-kpi-grid">
         <div class="stats-kpi"><strong>${breakdown.freshPlayable.toLocaleString('ru')}</strong><span>Осталось</span></div>
         <div class="stats-kpi"><strong>${breakdown.usedPlayable.toLocaleString('ru')}</strong><span>Сыграно</span></div>
         ${hideAdult
           ? '<div class="stats-kpi"><strong>Без 18+</strong><span>Семейный</span></div>'
           : `<div class="stats-kpi"><strong>${breakdown.adultFresh.toLocaleString('ru')}</strong><span>Набор 18+</span></div>`}
-      </div>
+      </div>`}
 
       <div class="segmented words-filter-bar" role="group" aria-label="Сложность">
         ${filters.map(([id, label]) =>
@@ -40,9 +40,9 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = f
         return `<div class="pack-row ${pack.optIn ? 'is-adult' : ''}">
           <div class="pack-head">
             <span class="pack-name">${pack.optIn ? '<span class="adult-tag">18+</span>' : packIcon(pack.id, idx)}<span>${esc(pack.name)}</span></span>
-            <span class="pack-right">${resetBtn}<span class="pack-nums"><b>${pack.fresh.toLocaleString('ru')}</b></span></span>
+            <span class="pack-right">${resetBtn}${isOnline ? '' : `<span class="pack-nums"><b>${pack.fresh.toLocaleString('ru')}</b></span>`}</span>
           </div>
-          <div class="word-gauge-track"><div class="word-gauge-fill" style="width:${Math.max(pack.fresh ? 3 : 0, pct)}%"></div></div>
+          ${isOnline ? '' : `<div class="word-gauge-track"><div class="word-gauge-fill" style="width:${Math.max(pack.fresh ? 3 : 0, pct)}%"></div></div>`}
         </div>`;
       }).join('')}</div>
 

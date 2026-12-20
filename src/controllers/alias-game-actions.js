@@ -18,7 +18,7 @@ import {
   getSeen, exportSeen, importSeen, deleteMatchHistoryEntry, clearMatchHistory
 } from '../../storage.js?v=49';
 import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=44';
-import { handleSetupAction } from './setup-actions.js?v=47';
+import { handleSetupAction } from './setup-actions.js?v=59';
 
 /**
  * Alias game lifecycle, setup wizard, dictionary, history, and stats actions.
@@ -248,7 +248,7 @@ export async function handleAliasAction({
     persistUi: store.persistUi,
     unifyPlayers: partyController.getRenderState().unifyPlayers
   })) {
-    if (action === 'alias-import-tod') showToast('Имена перенесены из Unify');
+    if (action === 'shuffle-teams') showToast('Команды перемешаны');
     return true;
   }
   if (action === 'toggle-round-word') {

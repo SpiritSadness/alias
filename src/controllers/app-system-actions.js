@@ -7,6 +7,7 @@ export async function handleSystemAction({
   root,
   sandboxMode,
   appSettings,
+  contentProvider,
   partyController,
   wordPool,
   store,
@@ -70,6 +71,7 @@ export async function handleSystemAction({
       }
     }
     appSettings.reset();
+    contentProvider?.clearCache?.();
     partyController.resetAll();
     wordPool.replaceSeen(new Set());
     resetLocalUiState();
@@ -95,6 +97,9 @@ export async function handleSystemAction({
       if (next.ambientEnabled && !isSoundEnabled()) {
         showToast('Включите звук, чтобы слышать фоновый уют');
       }
+    } else if (key === 'offlineOnly') {
+      contentProvider?.syncSetting?.();
+      showToast(next.offlineOnly ? 'Режим: только офлайн' : 'Авто-режим: подстраиваемся под сеть');
     } else if (key === 'hapticsEnabled' && next.hapticsEnabled) {
       triggerHaptic('tap');
     }

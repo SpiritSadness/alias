@@ -19,7 +19,7 @@ function pluralGames(n) {
   return `${n} партий`;
 }
 
-export function renderHomeView({ game, matchHistory = [], freshWords = 0 }) {
+export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnline = false }) {
   const resume = isGameResumable(game);
   const scorePreview = resume && game?.teams?.length
     ? game.teams.slice(0, 4).map((team, idx) =>
@@ -32,7 +32,7 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0 }) {
       : `Ход ${(game.teams[game.activeTeam]?.turns || 0) + 1} · цель ${game.targetScore}`)
     : '';
   const statsCap = matchHistory.length ? pluralGames(matchHistory.length) : 'История игр';
-  const wordsCap = `Осталось ${freshWords.toLocaleString('ru')}`;
+  const wordsCap = isOnline ? 'Темы и правила' : `Осталось ${freshWords.toLocaleString('ru')}`;
 
   return `${renderHeader('home')}<main class="home-stage">
     <section class="sign-wrap" aria-label="Заголовок Alias">

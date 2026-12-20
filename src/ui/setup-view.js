@@ -4,6 +4,7 @@ import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=43';
 import { SETUP_STEPS } from '../engine/game-state.js?v=46';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=41';
 import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=46';
+import { renderCompanyModal } from './unify-view.js?v=59';
 
 export function categoryLabel(draft) {
   const selected = selectedCategories(draft);
@@ -87,7 +88,9 @@ function setupPlayersTab(draft, unifyPlayers = []) {
     : activeStyle === 'teams'
       ? `<button class="add-inline-btn" type="button" data-action="add-team" ${draft.teams.length >= 6 ? 'disabled' : ''}>+ Команда</button>`
       : '';
-  const hasUnifyNames = Array.isArray(unifyPlayers) && unifyPlayers.length >= 2;
+  const totalTeamPlayers = (draft.teams || []).reduce((sum, t) => sum + (t?.players?.length || 0), 0);
+  const canShuffle = activeStyle !== 'pairs' && totalTeamPlayers >= 3;
+  const filledCompany = Array.isArray(unifyPlayers) ? unifyPlayers.length : 0;
 
   return `<div class="segmented play-style-bar" role="group" aria-label="Формат игры">
       ${PLAY_STYLES.map(s => `<button type="button" class="${activeStyle === s.id ? 'active' : ''}" data-action="set-play-style" data-value="${s.id}" aria-pressed="${activeStyle === s.id}">${s.name}</button>`).join('')}
@@ -95,7 +98,8 @@ function setupPlayersTab(draft, unifyPlayers = []) {
     <div class="setup-subbar">
       <span class="tab-hint">${hints[activeStyle]}</span>
       <div class="setup-subbar-tools">
-        ${hasUnifyNames ? `<button class="dice-btn" type="button" data-action="alias-import-tod" title="Подставить друзей из общей компании Unify"><span>Из компании (${unifyPlayers.length})</span></button>` : ''}
+        <button class="dice-btn" type="button" data-action="open-company" title="Редактировать общий список друзей"><span>Компания${filledCompany ? ` (${filledCompany})` : ''}</span></button>
+        ${canShuffle ? `<button class="dice-btn" type="button" data-action="shuffle-teams" title="Перемешать игроков по командам">${PX_DICE}<span>Перемешать</span></button>` : ''}
         ${activeStyle !== 'pairs' ? `<button class="dice-btn" type="button" data-action="randomize-teams" title="Случайные названия команд">${PX_DICE}<span>Названия</span></button>` : ''}
       </div>
     </div>
@@ -140,7 +144,7 @@ function setupRulesTab(draft) {
       <div class="wizard-option"><span class="field-label">Задания на ход</span><div class="segmented"><button type="button" class="${partyCadence === 'off' ? 'active' : ''}" data-action="set-party-mode" data-value="off" aria-pressed="${partyCadence === 'off'}">Выкл</button><button type="button" class="${partyCadence === 'sometimes' ? 'active' : ''}" data-action="set-party-mode" data-value="sometimes" aria-pressed="${partyCadence === 'sometimes'}">Через ход</button><button type="button" class="${partyCadence === 'always' ? 'active' : ''}" data-action="set-party-mode" data-value="always" aria-pressed="${partyCadence === 'always'}">Всегда</button></div></div>` : ''}`;
 }
 
-function setupWordsTab(draft, wordPool) {
+function setupWordsTab(draft, wordPool, { isOnline = false } = {}) {
   const breakdown = wordPool.getBreakdown(PACKS, draft.mode === 'custom' ? draft.difficulty : 'mixed');
   const poolBase = selectedCategories(draft).length
     ? wordPool.getPool(draft).length
@@ -161,20 +165,20 @@ function setupWordsTab(draft, wordPool) {
         <button type="button" class="${draft.allowRepeats ? 'active' : ''}" data-action="set-allow-repeats" data-value="1" aria-pressed="${Boolean(draft.allowRepeats)}">Разрешить</button>
       </div>
     </div>
-    <div class="word-gauge">
+    ${isOnline ? '' : `<div class="word-gauge">
       <div class="word-gauge-head"><span>Подходящих слов</span><strong id="setup-word-count">${fresh.toLocaleString('ru')}</strong></div>
       <div class="word-gauge-track"><div class="word-gauge-fill" style="width:${pct}%"></div></div>
-    </div>
+    </div>`}
     ${draft.allowRepeats ? '<p class="field-note">Повторы включены: слова не повторятся в этой партии, а запас в «Словаре» не изменится.</p>' : ''}`;
 }
 
-export function renderSetupView({ draft, wordPool, unifyPlayers = [], hideAdult = false }) {
+export function renderSetupView({ draft, wordPool, unifyPlayers = [], companyPlayers = [], hideAdult = false, isOnline = false }) {
   const step = Math.min(2, Math.max(0, Number(draft.setupStep) || 0));
   const content = step === 0
     ? setupPlayersTab(draft, unifyPlayers)
     : step === 1
       ? setupRulesTab(draft)
-      : setupWordsTab(draft, wordPool);
+      : setupWordsTab(draft, wordPool, { isOnline });
 
   return `${renderHeader('setup', 'Новая игра')}<main class="setup-wizard">
     <div class="board-wrap">
@@ -193,7 +197,7 @@ export function renderSetupView({ draft, wordPool, unifyPlayers = [], hideAdult 
         ? `<div class="setup-foot-row"><button class="sd-btn green button-grow" type="button" data-action="start-game">Начать игру</button><button class="sd-btn parchment" type="button" data-action="setup-next">Далее →</button></div>`
         : `<button class="sd-btn green button-full" type="button" data-action="start-game">Начать игру</button>`}
     </div>
-  </main>${setupDialogs(draft, { hideAdult })}`;
+  </main>${setupDialogs(draft, { hideAdult })}${renderCompanyModal(companyPlayers, { onboarding: false })}`;
 }
 
 export function refreshCategorySetupUi(root, draft, wordPool) {

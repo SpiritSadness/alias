@@ -66,7 +66,7 @@ export function createCardDeck({
   }
 
   return {
-    drawFromBucket(cards, { excludeId = null } = {}) {
+    drawFromBucket(cards, { excludeId = null, prefer = null } = {}) {
       let pool = cards.filter(c => !seen.has(c.id) && c.id !== excludeId);
       let cycled = false;
       if (!pool.length) {
@@ -80,7 +80,9 @@ export function createCardDeck({
           if (!pool.length) pool = cards;
         }
       }
-      const chosen = pool[Math.floor(random() * pool.length) % pool.length];
+      const preferred = typeof prefer === 'function' ? pool.filter(prefer) : [];
+      const drawPool = preferred.length ? preferred : pool;
+      const chosen = drawPool[Math.floor(random() * drawPool.length) % drawPool.length];
       if (chosen?.id) {
         seen.add(chosen.id);
         saveSeen();

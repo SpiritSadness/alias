@@ -1,81 +1,8 @@
-import { TOD_PROMPTS } from '../data/tod-prompts.js?v=46';
-import { createCardDeck } from './card-deck.js?v=51';
+import { TOD_PROMPTS } from '../data/tod-prompts.js?v=57';
+import { createCardDeck } from './card-deck.js?v=56';
 
 const SEEN_STORAGE_KEY = 'unify-tod-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-custom-tod-v1';
-const GENERIC_ALIAS_NAME_RE = /^(?:игрок\s*\d+|команда\s*[а-яa-z0-9]+)$/i;
-
-/** Extract non-generic custom player names from an Alias draft. */
-export function extractAliasRosterNames(draft) {
-  if (!draft) return [];
-  const raw = draft.playStyle === 'pairs'
-    ? (draft.participants || []).map(p => p?.name)
-    : (draft.teams || []).flatMap(t => t?.players || []);
-  const seen = new Set();
-  const names = [];
-  for (const item of raw) {
-    const clean = String(item || '').trim().slice(0, 18);
-    if (!clean || GENERIC_ALIAS_NAME_RE.test(clean)) continue;
-    const key = clean.toLocaleLowerCase('ru');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    names.push(clean);
-    if (names.length >= 10) break;
-  }
-  return names;
-}
-
-/** Extract clean custom player names from Unify's company roster. */
-export function extractUnifyNames(players = []) {
-  const seen = new Set();
-  const names = [];
-  for (const p of Array.isArray(players) ? players : []) {
-    const clean = String(p?.name || '').trim().slice(0, 18);
-    if (!clean) continue;
-    const key = clean.toLocaleLowerCase('ru');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    names.push(clean);
-    if (names.length >= 10) break;
-  }
-  return names;
-}
-
-export const TOD_PLAYER_PALETTE = [
-  { color: '#e86858', slice: '#8c292b', sliceHi: '#b8393c' },
-  { color: '#58b8e8', slice: '#254d75', sliceHi: '#346da3' },
-  { color: '#f0b840', slice: '#8c5a18', sliceHi: '#b87822' },
-  { color: '#64c96b', slice: '#275c32', sliceHi: '#398448' },
-  { color: '#b47ef0', slice: '#532d7d', sliceHi: '#7240ab' },
-  { color: '#f28b50', slice: '#8a4018', sliceHi: '#b85722' },
-  { color: '#5bd4c2', slice: '#1d6157', sliceHi: '#2a8779' },
-  { color: '#e86fa8', slice: '#7a2550', sliceHi: '#a6336d' },
-  { color: '#a2c94b', slice: '#4d661a', sliceHi: '#6b8f24' },
-  { color: '#789cf2', slice: '#2b407a', sliceHi: '#3c59ab' }
-];
-
-/** Return normalized Seat list (>=2 seats; defaults neutrally to Игрок 1..3 if unnamed). */
-export function buildTodPlayers(customPlayers = []) {
-  const real = (Array.isArray(customPlayers) ? customPlayers : []).map((p, idx) => ({
-    id: p?.id || `p-${idx + 1}`,
-    name: String(p?.name || ''),
-    label: String(p?.name || '').trim() || `Игрок ${idx + 1}`,
-    ...(TOD_PLAYER_PALETTE[idx % TOD_PLAYER_PALETTE.length])
-  }));
-  if (real.length >= 2) return real;
-  const target = real.length === 1 ? 2 : 3;
-  const list = [...real];
-  while (list.length < target) {
-    const idx = list.length;
-    list.push({
-      id: `slot-${idx + 1}`,
-      name: `Игрок ${idx + 1}`,
-      label: `Игрок ${idx + 1}`,
-      ...(TOD_PLAYER_PALETTE[idx % TOD_PLAYER_PALETTE.length])
-    });
-  }
-  return list;
-}
 
 /** Total curated cards across all heats + fants. */
 export function totalTodDeckSize({ hideAdult = false } = {}) {
@@ -126,10 +53,20 @@ export function createTodDeck({ storage = null, random = Math.random } = {}) {
     return extra.length ? [...base, ...extra] : base;
   }
 
+  const lastToneByBucket = new Map();
+
   return {
-    /** Draw an unseen card for (heat, kind), cycling only that bucket cleanly when exhausted. */
+    /** Draw an unseen card for (heat, kind), alternating Truth tones and cycling cleanly when exhausted. */
     draw({ heat = 'party', kind = 'truth', excludeId = null } = {}) {
-      return deck.drawFromBucket(bucketFor(heat, kind), { excludeId });
+      const bucketKey = `${heat}:${kind}`;
+      const prevTone = kind === 'truth' ? lastToneByBucket.get(bucketKey) : null;
+      const prefer = prevTone ? c => c.tone !== prevTone : null;
+      const result = deck.drawFromBucket(bucketFor(heat, kind), { excludeId, prefer });
+      if (kind === 'truth') {
+        if (result.card?.tone) lastToneByBucket.set(bucketKey, result.card.tone);
+        else lastToneByBucket.delete(bucketKey);
+      }
+      return result;
     },
 
     /** Count fresh & total cards per heat tier (including custom user cards). */

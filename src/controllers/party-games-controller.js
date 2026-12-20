@@ -1,11 +1,10 @@
-import {
-  createTodDeck, buildTodPlayers, totalTodDeckSize,
-  extractUnifyNames
-} from '../services/tod-deck.js?v=51';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=51';
+import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=58';
+import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=58';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=56';
 import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=47';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
+const COMPANY_PROMPTED_STORAGE_KEY = 'unify-company-prompted-v1';
 const LEGACY_TOD_PLAYERS_STORAGE_KEY = 'unify-tod-players-v1';
 
 /**
@@ -16,6 +15,7 @@ export function createPartyGamesController({
   storage = null,
   isSandbox = () => false,
   getHideAdult = () => false,
+  contentProvider = null,
   getView = () => 'unify',
   setView = () => {},
   getRoot = () => null,
@@ -29,14 +29,15 @@ export function createPartyGamesController({
   },
   playSound = () => {},
   triggerHaptic = () => {},
-  extractAliasRosterNames = () => []
+  onCompanyChanged = () => {},
+  onOnboardingComplete = () => {}
 } = {}) {
   const todDeck = createTodDeck({ storage });
   const neverDeck = createNeverDeck({ storage });
 
   let legacyPlayersPendingMigration = false;
 
-  function loadTodPlayers() {
+  function loadCompanyPlayers() {
     if (!storage) return [];
     try {
       const currentRaw = storage.getItem(COMPANY_PLAYERS_STORAGE_KEY);
@@ -66,7 +67,7 @@ export function createPartyGamesController({
     }
     if (sandbox) return;
     try {
-      storage.setItem(COMPANY_PLAYERS_STORAGE_KEY, JSON.stringify(tod.players));
+      storage.setItem(COMPANY_PLAYERS_STORAGE_KEY, JSON.stringify(companyPlayers));
       storage.removeItem?.(LEGACY_TOD_PLAYERS_STORAGE_KEY);
       legacyPlayersPendingMigration = false;
     } catch {
@@ -74,21 +75,22 @@ export function createPartyGamesController({
     }
   }
 
-  function saveTodPlayers() {
+  function saveCompanyPlayers() {
     if (isSandbox() || !storage) return;
     try {
-      storage.setItem(COMPANY_PLAYERS_STORAGE_KEY, JSON.stringify(tod.players));
+      storage.setItem(COMPANY_PLAYERS_STORAGE_KEY, JSON.stringify(companyPlayers));
       storage.removeItem?.(LEGACY_TOD_PLAYERS_STORAGE_KEY);
       legacyPlayersPendingMigration = false;
     } catch {
       // Ignore storage errors
     }
   }
+
+  let companyPlayers = loadCompanyPlayers();
 
   const tod = {
     heat: 'party',
     turnMode: 'wheel',
-    players: loadTodPlayers(),
     chosenIdx: 0,
     wheelAngle: 0,
     spinning: false,
@@ -122,7 +124,58 @@ export function createPartyGamesController({
 
   let wheelRafId = 0;
   let revealTimerId = 0;
+  let onboardingTargetView = null;
   flushLegacyMigration();
+
+  function hasPromptedCompany() {
+    if (!storage) return true;
+    try {
+      return storage.getItem(COMPANY_PROMPTED_STORAGE_KEY) === '1';
+    } catch {
+      return true;
+    }
+  }
+
+  function markCompanyPrompted() {
+    if (isSandbox() || !storage) return;
+    try {
+      storage.setItem(COMPANY_PROMPTED_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function compactPlayers() {
+    const cleaned = companyPlayers
+      .map(p => ({ name: String(p?.name || '').trim().slice(0, 18) }))
+      .filter(p => p.name.length > 0);
+    companyPlayers = cleaned;
+    const count = buildCompanySeats(companyPlayers).length;
+    tod.chosenIdx = tod.chosenIdx % count;
+    saveCompanyPlayers();
+    return extractCompanyNames(companyPlayers);
+  }
+
+  function promptCompanyBeforeGame(targetView) {
+    if (extractCompanyNames(companyPlayers).length >= 2 || hasPromptedCompany()) {
+      return false;
+    }
+    onboardingTargetView = targetView;
+    if (companyPlayers.length === 0) {
+      companyPlayers = [{ name: '' }, { name: '' }, { name: '' }];
+    }
+    render(true);
+    const dlg = getRoot()?.querySelector('#company-dialog');
+    dlg?.showModal?.();
+    dlg?.querySelector('input[data-company-idx="0"]')?.focus?.();
+    return true;
+  }
+
+  function cancelCompanyOnboarding() {
+    if (!onboardingTargetView) return;
+    onboardingTargetView = null;
+    compactPlayers();
+  }
 
   function enforceFamilyFilter() {
     const hideAdult = Boolean(getHideAdult());
@@ -167,7 +220,7 @@ export function createPartyGamesController({
     winterCanvas.setHeatMood(sceneHeat);
     winterCanvas.setTodState({
       screen: view === 'tod-play' || view === 'never-play' ? view : 'tod-setup',
-      players: buildTodPlayers(tod.players),
+      players: buildCompanySeats(companyPlayers),
       chosenIdx: tod.chosenIdx,
       spinning: tod.spinning,
       promptKind: isNever ? (never.victim ? 'truth' : '') : tod.promptKind,
@@ -179,7 +232,24 @@ export function createPartyGamesController({
 
   function drawNeverCard(excludeId = '') {
     enforceFamilyFilter();
-    const res = neverDeck.draw({ vibe: never.vibe, excludeId, hideAdult: getHideAdult() });
+    const isOnline = Boolean(contentProvider?.isOnline?.());
+    const hideAdult = Boolean(getHideAdult());
+    const bucketKey = `never:${never.vibe}:${hideAdult ? 'fam' : 'all'}`;
+    const seenIds = new Set(neverDeck.getSeenIds());
+    const buffered = isOnline
+      ? contentProvider.takeBufferedCard(bucketKey, { excludeId, seenIds })
+      : null;
+    const res = buffered
+      ? { card: buffered, cycled: false }
+      : neverDeck.draw({ vibe: never.vibe, excludeId, hideAdult });
+    if (isOnline && contentProvider.getBufferSize(bucketKey) < 4) {
+      void contentProvider.prefetch({
+        game: 'never',
+        bucketKey,
+        params: { vibe: never.vibe, hideAdult },
+        excludeIds: [...seenIds].slice(-120)
+      });
+    }
     if (!res?.card) return;
     never.cardId = res.card.id;
     never.cardVibe = res.card.vibe || never.vibe;
@@ -187,21 +257,37 @@ export function createPartyGamesController({
     never.handsCount = 0;
     never.turnCount += 1;
     never.victim = '';
-    if (res.cycled) showToast('Тема пройдена — мешаем новый круг');
+    if (res.cycled && !isOnline) showToast('Тема пройдена — мешаем новый круг');
     winterCanvas.triggerRoomAnim('lakeSparks', 1);
     winterCanvas.burstAt(0.67, 0.42, never.cardVibe === 'spicy' ? 'coral' : 'gold', 14);
   }
 
   function drawTodPrompt(kind, excludeId = '') {
     enforceFamilyFilter();
-    const res = todDeck.draw({ heat: tod.heat, kind, excludeId });
+    const isOnline = Boolean(contentProvider?.isOnline?.());
+    const bucketKey = `tod:${tod.heat}:${kind}`;
+    const seenIds = new Set(todDeck.getSeenIds());
+    const buffered = isOnline
+      ? contentProvider.takeBufferedCard(bucketKey, { excludeId, seenIds })
+      : null;
+    const res = buffered
+      ? { card: buffered, cycled: false }
+      : todDeck.draw({ heat: tod.heat, kind, excludeId });
+    if (isOnline && contentProvider.getBufferSize(bucketKey) < 4) {
+      void contentProvider.prefetch({
+        game: 'tod',
+        bucketKey,
+        params: { heat: tod.heat, kind, hideAdult: Boolean(getHideAdult()) },
+        excludeIds: [...seenIds].slice(-120)
+      });
+    }
     if (!res?.card) return;
     tod.promptKind = kind;
     tod.promptId = res.card.id;
     tod.promptText = res.card.text;
-    if (kind === 'dare' || kind === 'fant') resetTodActionTimer(true);
+    if (['truth', 'dare', 'fant'].includes(kind)) resetTodActionTimer(false);
     else stopTodActionTimer();
-    if (res.cycled) showToast('Колода пройдена — мешаем свежий круг');
+    if (res.cycled && !isOnline) showToast('Колода пройдена — мешаем свежий круг');
     if (kind === 'truth') {
       winterCanvas.burstAt(0.5, 0.44, 'frost', 16);
     } else if (kind === 'fant') {
@@ -219,7 +305,7 @@ export function createPartyGamesController({
       clearTimeout(revealTimerId);
       revealTimerId = 0;
     }
-    const seats = buildTodPlayers(tod.players);
+    const seats = buildCompanySeats(companyPlayers);
     const count = seats.length;
     const chosen = Math.floor(Math.random() * count);
     const sectorStep = 360 / count;
@@ -348,7 +434,7 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'tod-toggle-action-timer') {
-      if (!['dare', 'fant'].includes(tod.promptKind) || !tod.timerEnabled) return true;
+      if (!['truth', 'dare', 'fant'].includes(tod.promptKind) || !tod.timerEnabled) return true;
       if (tod.timerLeftSec <= 0) {
         resetTodActionTimer(true);
       } else if (tod.timerRunning) {
@@ -361,7 +447,13 @@ export function createPartyGamesController({
       if (chip) {
         chip.classList.toggle('is-running', tod.timerRunning);
         chip.classList.toggle('is-done', tod.timerLeftSec <= 0);
-        chip.textContent = tod.timerLeftSec > 0 ? `⏱ ${tod.timerLeftSec}с` : 'Время!';
+        chip.textContent = tod.timerLeftSec <= 0
+          ? 'Время! ↻'
+          : tod.timerRunning
+            ? `⏸ ${tod.timerLeftSec}с`
+            : tod.timerLeftSec >= 30
+              ? '▶ Таймер 30с'
+              : `▶ ${tod.timerLeftSec}с`;
       }
       return true;
     }
@@ -431,7 +523,7 @@ export function createPartyGamesController({
     if (action === 'tod-complete' || action === 'tod-next-player') {
       stopWheelSpin();
       stopTodActionTimer();
-      const seats = buildTodPlayers(tod.players);
+      const seats = buildCompanySeats(companyPlayers);
       tod.turnCount += 1;
       tod.chosenIdx = (tod.chosenIdx + 1) % seats.length;
       tod.lap = Math.floor((tod.turnCount - 1) / seats.length) + 1;
@@ -450,19 +542,45 @@ export function createPartyGamesController({
       render(true);
       return true;
     }
-    if (action === 'tod-open-players') {
-      root?.querySelector('#tod-players-dialog')?.showModal?.();
+    if (action === 'open-company') {
+      onboardingTargetView = null;
+      if (companyPlayers.length === 0) {
+        companyPlayers = [{ name: '' }, { name: '' }, { name: '' }];
+      }
+      render(true);
+      const dlg = root?.querySelector('#company-dialog');
+      dlg?.showModal?.();
+      const firstEmpty = dlg?.querySelector('input[data-company-idx]:not([value]), input[data-company-idx][value=""]');
+      (firstEmpty || dlg?.querySelector('input[data-company-idx="0"]'))?.focus?.();
       return true;
     }
-    if (action === 'tod-import-alias') {
-      const names = extractAliasRosterNames(draft);
-      if (names.length < 2) return true;
-      tod.players = names.map(name => ({ name }));
-      tod.chosenIdx = 0;
-      saveTodPlayers();
-      render(true);
-      root?.querySelector('#tod-players-dialog')?.showModal?.();
-      showToast('Имена перенесены из Alias');
+    if (action === 'company-done') {
+      const nextTarget = onboardingTargetView;
+      onboardingTargetView = null;
+      const names = compactPlayers();
+      markCompanyPrompted();
+      onCompanyChanged(names);
+      root?.querySelector('#company-dialog')?.close?.();
+      if (nextTarget) {
+        onOnboardingComplete(nextTarget);
+      } else {
+        render(true);
+        if (names.length) showToast(`Компания обновлена: ${names.length}`);
+      }
+      return true;
+    }
+    if (action === 'company-skip') {
+      const nextTarget = onboardingTargetView;
+      onboardingTargetView = null;
+      companyPlayers = [];
+      saveCompanyPlayers();
+      markCompanyPrompted();
+      root?.querySelector('#company-dialog')?.close?.();
+      if (nextTarget) {
+        onOnboardingComplete(nextTarget);
+      } else {
+        render(true);
+      }
       return true;
     }
     if (action === 'tod-open-custom') {
@@ -540,25 +658,25 @@ export function createPartyGamesController({
       showToast(addedCount ? `Добавлено новых карт: ${addedCount}` : 'Все карты из кода уже есть');
       return true;
     }
-    if (action === 'tod-add-player') {
-      if (tod.players.length >= 10) return true;
-      tod.players.push({ name: '' });
-      saveTodPlayers();
+    if (action === 'company-add-player') {
+      if (companyPlayers.length >= 10) return true;
+      companyPlayers.push({ name: '' });
+      saveCompanyPlayers();
       render(true);
-      const dlg = root?.querySelector('#tod-players-dialog');
+      const dlg = root?.querySelector('#company-dialog');
       dlg?.showModal?.();
-      dlg?.querySelector(`input[data-tod-player-idx="${tod.players.length - 1}"]`)?.focus?.();
+      dlg?.querySelector(`input[data-company-idx="${companyPlayers.length - 1}"]`)?.focus?.();
       return true;
     }
-    if (action === 'tod-remove-player') {
+    if (action === 'company-remove-player') {
       const idx = Number(button.dataset.idx);
-      if (!Number.isInteger(idx) || idx < 0 || idx >= tod.players.length) return true;
-      tod.players.splice(idx, 1);
-      const count = buildTodPlayers(tod.players).length;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= companyPlayers.length) return true;
+      companyPlayers.splice(idx, 1);
+      const count = buildCompanySeats(companyPlayers).length;
       tod.chosenIdx = tod.chosenIdx % count;
-      saveTodPlayers();
+      saveCompanyPlayers();
       render(true);
-      root?.querySelector('#tod-players-dialog')?.showModal?.();
+      root?.querySelector('#company-dialog')?.showModal?.();
       return true;
     }
     if (action === 'never-set-vibe') {
@@ -669,7 +787,7 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'never-hands-inc' || action === 'never-hands-dec') {
-      const maxHands = Math.max(10, buildTodPlayers(tod.players).length);
+      const maxHands = Math.max(10, buildCompanySeats(companyPlayers).length);
       const delta = action === 'never-hands-inc' ? 1 : -1;
       never.handsCount = Math.min(maxHands, Math.max(0, (never.handsCount || 0) + delta));
       const valNode = root?.querySelector('#never-hands-val');
@@ -679,7 +797,7 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'never-pick-victim') {
-      const seats = buildTodPlayers(tod.players);
+      const seats = buildCompanySeats(companyPlayers);
       if (!seats.length) return true;
       const candidates = seats.filter(s => s.label !== never.victim);
       const pool = candidates.length ? candidates : seats;
@@ -702,19 +820,19 @@ export function createPartyGamesController({
   }
 
   function handleInput(target) {
-    const todIdx = target.dataset?.todPlayerIdx;
-    if (todIdx === undefined) return false;
-    const idx = Number(todIdx);
-    if (Number.isInteger(idx) && tod.players[idx]) {
-      tod.players[idx].name = String(target.value || '').slice(0, 18);
-      saveTodPlayers();
+    const rawIdx = target.dataset?.companyIdx;
+    if (rawIdx === undefined) return false;
+    const idx = Number(rawIdx);
+    if (Number.isInteger(idx) && companyPlayers[idx]) {
+      companyPlayers[idx].name = String(target.value || '').slice(0, 18);
+      saveCompanyPlayers();
       syncScene();
     }
     return true;
   }
 
   function tickTimer(root) {
-    if (getView() !== 'tod-play' || !tod.timerEnabled || !['dare', 'fant'].includes(tod.promptKind) || !tod.timerRunning || !tod.timerEndsAt) {
+    if (getView() !== 'tod-play' || !tod.timerEnabled || !['truth', 'dare', 'fant'].includes(tod.promptKind) || !tod.timerRunning || !tod.timerEndsAt) {
       return false;
     }
     if (typeof document !== 'undefined' && document.hidden) return true;
@@ -723,7 +841,7 @@ export function createPartyGamesController({
       tod.timerLeftSec = left;
       const chip = root?.querySelector('#tod-timer-chip');
       if (chip) {
-        chip.textContent = left > 0 ? `⏱ ${left}с` : 'Время!';
+        chip.textContent = left > 0 ? `⏸ ${left}с` : 'Время! ↻';
         chip.classList.toggle('is-done', left <= 0);
       }
       if (left <= 3 && left > 0) {
@@ -750,7 +868,9 @@ export function createPartyGamesController({
       neverStats,
       customCards: todDeck.getCustomCards(),
       neverCustomCards: neverDeck.getCustomCards(),
-      unifyPlayers: extractUnifyNames(tod.players),
+      unifyPlayers: extractCompanyNames(companyPlayers),
+      companyPlayers,
+      companyOnboarding: Boolean(onboardingTargetView),
       todTotalCards: totalTodDeckSize({ hideAdult }) + (todStats.customTotal || 0),
       neverTotalCards: totalNeverDeckSize({ hideAdult }) + (neverStats.customTotal || 0)
     };
@@ -761,7 +881,8 @@ export function createPartyGamesController({
     stopTodActionTimer();
     if (scenario.heat) tod.heat = scenario.heat;
     if (scenario.turnMode) tod.turnMode = scenario.turnMode;
-    if (Array.isArray(scenario.todPlayers)) tod.players = scenario.todPlayers.map(p => ({ name: String(p?.name || '').slice(0, 18) }));
+    const presetPlayers = Array.isArray(scenario.companyPlayers) ? scenario.companyPlayers : null;
+    if (presetPlayers) companyPlayers = presetPlayers.map(p => ({ name: String(p?.name || '').slice(0, 18) }));
     tod.chosenIdx = 0;
     tod.wheelLanded = Boolean(scenario.wheelLanded);
     tod.promptKind = '';
@@ -780,8 +901,14 @@ export function createPartyGamesController({
     stopTodActionTimer();
     todDeck.clearAll();
     neverDeck.clearAll();
-    tod.players = [];
-    saveTodPlayers();
+    onboardingTargetView = null;
+    companyPlayers = [];
+    saveCompanyPlayers();
+    try {
+      storage?.removeItem?.(COMPANY_PROMPTED_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     tod.heat = 'party';
     tod.turnMode = 'wheel';
     tod.chosenIdx = 0;
@@ -816,6 +943,8 @@ export function createPartyGamesController({
     syncScene,
     enforceFamilyFilter,
     flushLegacyMigration,
+    promptCompanyBeforeGame,
+    cancelCompanyOnboarding,
     drawNeverCard,
     handleAction,
     handleInput,

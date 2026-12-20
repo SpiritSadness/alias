@@ -2,7 +2,7 @@ import { selectedCategories } from '../../game-rules.js?v=41';
 import { playStyle } from '../../play-modes.js?v=43';
 import { clampInt } from '../engine/game-state.js?v=46';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=41';
-import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=47';
+import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=59';
 
 export const MAX_PLAYERS_PER_TEAM = 10;
 
@@ -13,6 +13,83 @@ export const NEW_YEAR_TEAM_NAMES = [
   'Снегурочки', 'Морозы', 'Хвоя', 'Кометы', 'Колокольцы', 'Шары', 'Волшебники', 'Снежинки',
   'Тройка', 'Венок', 'Салют', 'Светлячки', 'Хрусталь', 'Какао', 'Пушистики', 'Ёлки'
 ];
+
+const GENERIC_PLAYER_NAME_RE = /^игрок\s*\d+$/i;
+
+function shuffleList(items, random = Math.random) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1)) % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/** True when all Alias player slots are empty or neutral defaults like "Игрок 1". */
+export function hasOnlyGenericAliasPlayers(draft) {
+  if (!draft) return true;
+  const teamNames = (draft.teams || []).flatMap(t => t?.players || []);
+  const pairNames = (draft.participants || []).map(p => p?.name || '');
+  const all = [...teamNames, ...pairNames].map(n => String(n || '').trim()).filter(Boolean);
+  return all.length === 0 || all.every(name => GENERIC_PLAYER_NAME_RE.test(name));
+}
+
+/** Sync shared Unify company names straight into Alias pairs and team slots. */
+export function applyCompanyToAliasDraft(draft, unifyPlayers = [], { shuffle = false, random = Math.random } = {}) {
+  const raw = Array.isArray(unifyPlayers)
+    ? unifyPlayers.map(p => String(typeof p === 'string' ? p : p?.name || '').trim()).filter(Boolean)
+    : [];
+  if (!draft || raw.length < 2) return false;
+  const list = (shuffle ? shuffleList(raw, random) : raw).slice(0, 12);
+
+  draft.participants = list.map((name, i) => ({
+    id: draft.participants?.[i]?.id || crypto.randomUUID(),
+    name
+  }));
+  while (draft.participants.length < 3) {
+    draft.participants.push({
+      id: draft.participants[draft.participants.length]?.id || crypto.randomUUID(),
+      name: `Игрок ${draft.participants.length + 1}`
+    });
+  }
+
+  if (playStyle(draft) === 'versus') {
+    draft.teams[0].players = list.slice(0, 1);
+    draft.teams[1].players = list.slice(1, 2);
+  } else if (draft.teams.length >= 2) {
+    const targetTeams = Math.max(2, draft.teams.length);
+    for (let t = 0; t < targetTeams; t++) draft.teams[t].players = [];
+    list.forEach((name, i) => {
+      draft.teams[i % targetTeams].players.push(name);
+    });
+    for (let t = 0; t < targetTeams; t++) {
+      while (draft.teams[t].players.length < 2) {
+        draft.teams[t].players.push(`Игрок ${t * 2 + draft.teams[t].players.length + 1}`);
+      }
+    }
+  }
+  return true;
+}
+
+/** Randomly redistribute current Alias team players evenly across teams. */
+export function shuffleAliasTeams(draft, { random = Math.random } = {}) {
+  if (!draft || !Array.isArray(draft.teams) || draft.teams.length < 2) return false;
+  const style = playStyle(draft);
+  const pool = draft.teams.flatMap(t => (t?.players || []).map(p => String(p || '').trim()).filter(Boolean));
+  if (pool.length < 2) return false;
+  const mixed = shuffleList(pool, random);
+  if (style === 'versus') {
+    draft.teams[0].players = mixed.slice(0, 1);
+    draft.teams[1].players = mixed.slice(1, 2);
+    return true;
+  }
+  const targetTeams = draft.teams.length;
+  for (let t = 0; t < targetTeams; t++) draft.teams[t].players = [];
+  mixed.forEach((name, i) => {
+    draft.teams[i % targetTeams].players.push(name);
+  });
+  return true;
+}
 
 export function pickNewYearTeamNames(count, currentNames = []) {
   const avoid = new Set(currentNames.map(n => String(n || '').trim()));
@@ -171,35 +248,8 @@ export function handleSetupAction({ action, button, draft, root, wordPool, rende
     }
     return true;
   }
-  if (action === 'alias-import-tod') {
-    if (!Array.isArray(unifyPlayers) || unifyPlayers.length < 2) return true;
-    const list = unifyPlayers.slice(0, 12);
-    draft.participants = list.map((name, i) => ({
-      id: draft.participants[i]?.id || crypto.randomUUID(),
-      name
-    }));
-    while (draft.participants.length < 3) {
-      draft.participants.push({
-        id: draft.participants[draft.participants.length]?.id || crypto.randomUUID(),
-        name: `Игрок ${draft.participants.length + 1}`
-      });
-    }
-    if (playStyle(draft) === 'versus') {
-      draft.teams[0].players = list.slice(0, 1);
-      draft.teams[1].players = list.slice(1, 2);
-    } else if (draft.teams.length >= 2) {
-      const targetTeams = Math.max(2, draft.teams.length);
-      for (let t = 0; t < targetTeams; t++) draft.teams[t].players = [];
-      list.forEach((name, i) => {
-        draft.teams[i % targetTeams].players.push(name);
-      });
-      for (let t = 0; t < targetTeams; t++) {
-        while (draft.teams[t].players.length < 2) {
-          draft.teams[t].players.push(`Игрок ${t * 2 + draft.teams[t].players.length + 1}`);
-        }
-      }
-    }
-    render(true);
+  if (action === 'shuffle-teams') {
+    if (shuffleAliasTeams(draft)) render(true);
     return true;
   }
   if (action === 'randomize-teams') {

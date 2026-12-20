@@ -150,7 +150,7 @@ function renderHandoff(game) {
       : style === 'versus'
         ? `${esc(roles.explainers)} → ${esc(roles.guessers)}`
         : 'Передайте телефон и нажмите кнопку';
-  return `${gameHeader(game)}<main class="game-frame">
+  return `${gameHeader(game)}<main class="game-frame handoff-screen">
     ${renderScores(game)}
     <section class="sd-panel turn-card center has-team-crest ${special ? 'is-special-card' : ''}" style="--team-color:${color}">
       ${PIXEL_SNOW_CAP}<div class="holly-tl">${HOLLY_SVG}</div><div class="holly-tr">${HOLLY_SVG}</div>
@@ -494,7 +494,7 @@ function renderGameTie(game) {
 
 function renderSuddenHandoff(game) {
   const contenders = game.suddenContenders || [];
-  return `${gameHeader(game, 'Финал')}<main class="game-frame">
+  return `${gameHeader(game, 'Финал')}<main class="game-frame handoff-screen">
     <section class="sd-panel turn-card center">
       ${PIXEL_SNOW_CAP}
       <div class="eyebrow">Финал</div>

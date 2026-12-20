@@ -89,6 +89,11 @@ async function run() {
     // 1) Hub + Info/Privacy link + Legacy key migration + Family Mode
     const ctx1 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
     const page1 = await ctx1.newPage();
+    await page1.route('https://unify-content-api.andreyzabrodin1440p.workers.dev/v1/*', async route => {
+      const u = route.request().url();
+      const body = u.endsWith('/ping') ? { ok: true, ts: Date.now() } : { ok: true, cards: [], hasMore: false };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
     attachErrorCollector(page1, errors, 'hub-family');
     await page1.emulateMedia({ reducedMotion: 'reduce' });
     await page1.addInitScript(() => {
@@ -99,6 +104,10 @@ async function run() {
 
     const cardCount = await page1.locator('.unify-launch-card').count();
     assert.equal(cardCount, 3, 'Hub should render 3 launch cards');
+
+    // Online default mode hides all deck counts and shows zero network clutter
+    const hubTextOnline = await page1.locator('.unify-hub-panel').textContent();
+    assert.doesNotMatch(hubTextOnline || '', /слов|карт|Офлайн/i, 'Online hub must hide database counts and offline banner');
 
     const migrated = await page1.evaluate(() => ({
       company: localStorage.getItem('unify-company-v1'),
@@ -114,7 +123,7 @@ async function run() {
     assert.ok(privacyHref, 'Unify info dialog must link to privacy.html');
     await page1.click('#unify-info-dialog [data-action="close-dialog"]');
 
-    // Enable Family Mode and verify 18+ disappears in ToD and Never
+    // Enable Family Mode and verify 18+ disappears in ToD and Never (and online hides deck pills)
     await page1.click('[data-action="open-unify-settings"]');
     await page1.waitForSelector('#unify-settings-dialog[open]');
     await page1.click('[data-action="toggle-app-setting"][data-setting="hideAdult"]');
@@ -122,12 +131,23 @@ async function run() {
 
     await page1.click('[data-action="open-tod"]');
     await page1.waitForSelector('[data-action="tod-start-table"]');
+    assert.equal(await page1.locator('.tod-deck-pill').count(), 0, 'Online ToD setup must hide deck counter pill');
     assert.equal(await page1.locator('[data-action="tod-set-heat"][data-heat="hot"]').count(), 0, 'Family Mode must hide hot ToD tier');
+    await page1.click('[data-action="tod-toggle-timer"]');
+    await page1.waitForSelector('.tod-timer-hint');
     await page1.click('[data-action="tod-start-table"]');
     await page1.waitForSelector('[data-action="tod-skip-spin"]');
     await page1.click('[data-action="tod-skip-spin"]');
     await page1.waitForSelector('[data-action="tod-pick"][data-kind="truth"]');
     await page1.click('[data-action="tod-pick"][data-kind="truth"]');
+    await page1.waitForSelector('#tod-timer-chip');
+    assert.equal((await page1.locator('#tod-timer-chip').textContent())?.trim(), '▶ Таймер 30с', 'Truth card must show manual unstarted timer');
+    await page1.click('#tod-timer-chip');
+    const startedCls = await page1.locator('#tod-timer-chip').getAttribute('class');
+    assert.ok(startedCls?.includes('is-running'), 'Clicking timer chip must start countdown');
+    await page1.click('#tod-timer-chip');
+    const pausedCls = await page1.locator('#tod-timer-chip').getAttribute('class');
+    assert.ok(!pausedCls?.includes('is-running'), 'Clicking timer chip again must pause countdown');
     await page1.waitForSelector('[data-action="tod-complete"]');
     await page1.click('[data-action="back-unify"]');
 
@@ -146,6 +166,12 @@ async function run() {
     // Confirmed full reset wipes localStorage keys cleanly
     await page1.waitForSelector('[data-action="open-unify-settings"]');
     await page1.click('[data-action="open-unify-settings"]');
+    await page1.click('[data-action="toggle-app-setting"][data-setting="offlineOnly"]');
+    await page1.click('#unify-settings-dialog [data-action="close-dialog"]');
+    const hubTextOffline = await page1.locator('.unify-hub-panel').textContent();
+    assert.match(hubTextOffline || '', /Офлайн · локальная база/, 'Offline toggle must reveal quiet offline label');
+    assert.match(hubTextOffline || '', /карт/i, 'Offline hub must reveal local card counts');
+    await page1.click('[data-action="open-unify-settings"]');
     await page1.click('[data-action="ask-reset-app-data"]');
     await page1.waitForSelector('[data-action="confirm-reset-app-data"]');
     await page1.click('[data-action="confirm-reset-app-data"]');
@@ -160,18 +186,37 @@ async function run() {
     assert.ok(Array.isArray(afterReset));
     await ctx1.close();
 
-    // 2) Full Alias gameplay smoke test (setup -> turn -> correct/skip/undo -> pause)
+    // 2) First-time Company onboarding prompt -> auto-sync into Alias -> shuffle -> play flow
     const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
     const page2 = await ctx2.newPage();
+    await page2.route('https://unify-content-api.andreyzabrodin1440p.workers.dev/v1/*', async route => {
+      const u = route.request().url();
+      const body = u.endsWith('/ping') ? { ok: true, ts: Date.now() } : { ok: true, cards: [], hasMore: false };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
     attachErrorCollector(page2, errors, 'alias-play');
     await page2.emulateMedia({ reducedMotion: 'reduce' });
     await page2.goto(url, { waitUntil: 'networkidle' });
     await page2.click('[data-action="open-alias"]');
+    await page2.waitForSelector('#company-dialog[open]');
+    await page2.waitForSelector('[data-action="company-skip"]');
+    await page2.fill('input[data-company-idx="0"]', 'Аня');
+    await page2.fill('input[data-company-idx="1"]', 'Макс');
+    await page2.fill('input[data-company-idx="2"]', 'Лера');
+    await page2.click('[data-action="company-done"]');
     await page2.waitForSelector('[data-action="new-game"]');
     await page2.click('[data-action="new-game"]');
     await page2.waitForSelector('[data-action="start-game"]');
+    const syncedValues = await page2.evaluate(() =>
+      [...document.querySelectorAll('input[data-field="player"]')].map(i => i.value)
+    );
+    assert.ok(syncedValues.includes('Аня') && syncedValues.includes('Макс') && syncedValues.includes('Лера'),
+      `Company names must auto-populate Alias teams, got: ${JSON.stringify(syncedValues)}`);
+    await page2.waitForSelector('[data-action="shuffle-teams"]');
+    await page2.click('[data-action="shuffle-teams"]');
     await page2.click('[data-action="setup-step"][data-step="2"]');
-    await page2.waitForSelector('#setup-word-count');
+    await page2.waitForSelector('[data-action="set-allow-repeats"]');
+    assert.equal(await page2.locator('#setup-word-count').count(), 0, 'Online Alias setup must hide word count gauge');
     await page2.click('[data-action="start-game"]');
     await page2.waitForSelector('[data-action="start-turn"]');
     await page2.click('[data-action="start-turn"]');

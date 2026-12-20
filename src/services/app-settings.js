@@ -4,7 +4,8 @@ export const DEFAULT_APP_SETTINGS = Object.freeze({
   keepAwake: true,
   hapticsEnabled: true,
   ambientEnabled: false,
-  hideAdult: false
+  hideAdult: false,
+  offlineOnly: false
 });
 
 function sanitizeSettings(raw) {
@@ -15,7 +16,8 @@ function sanitizeSettings(raw) {
     keepAwake: raw.keepAwake === undefined ? DEFAULT_APP_SETTINGS.keepAwake : Boolean(raw.keepAwake),
     hapticsEnabled: raw.hapticsEnabled === undefined ? DEFAULT_APP_SETTINGS.hapticsEnabled : Boolean(raw.hapticsEnabled),
     ambientEnabled: raw.ambientEnabled === undefined ? DEFAULT_APP_SETTINGS.ambientEnabled : Boolean(raw.ambientEnabled),
-    hideAdult: raw.hideAdult === undefined ? DEFAULT_APP_SETTINGS.hideAdult : Boolean(raw.hideAdult)
+    hideAdult: raw.hideAdult === undefined ? DEFAULT_APP_SETTINGS.hideAdult : Boolean(raw.hideAdult),
+    offlineOnly: raw.offlineOnly === undefined ? DEFAULT_APP_SETTINGS.offlineOnly : Boolean(raw.offlineOnly)
   };
 }
 

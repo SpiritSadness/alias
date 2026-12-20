@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "unify-content-api",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-19",
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://spiritsadness.github.io,https://localhost,capacitor://localhost,http://127.0.0.1:4173,http://localhost:4173",
+    "LLM_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "LLM_MODEL": "gemini-2.5-flash"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "unify-content-db",
+      "database_id": "9af6d7b5-02ff-440e-a7c3-f6163508c9fa"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 4 * * *"]
+  }
+  // Secrets (set via CLI or Dashboard, NEVER commit):
+  //   npx wrangler secret put LLM_API_KEY
+  //   npx wrangler secret put ADMIN_TOKEN
+}
