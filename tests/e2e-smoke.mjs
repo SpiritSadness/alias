@@ -75,20 +75,23 @@ function attachErrorCollector(page, errors, label) {
   });
 }
 
-async function run() {
+export async function run({ onBrowser = () => {}, onPage = () => {}, onCheck = () => {}, onFailure = () => {} } = {}) {
   await fs.access(path.join(DIST_DIR, 'index.html'));
   const { server, url } = await startDistServer();
   const executablePath = findChromeExecutable();
-  const browser = await chromium.launch({
-    ...(executablePath ? { executablePath } : {}),
-    headless: true
-  });
+  let browser;
   const errors = [];
 
   try {
+    browser = await chromium.launch({
+      ...(executablePath ? { executablePath } : {}),
+      headless: true
+    });
+    await onBrowser(browser);
     // 1) Hub + Info/Privacy link + Legacy key migration + Family Mode
     const ctx1 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
     const page1 = await ctx1.newPage();
+    await onPage(page1, 'Хаб · Правда или действие · Я никогда не');
     await page1.route('https://unify-content-api.andreyzabrodin1440p.workers.dev/v1/*', async route => {
       const u = route.request().url();
       const body = u.endsWith('/ping') ? { ok: true, ts: Date.now() } : { ok: true, cards: [], hasMore: false };
@@ -116,6 +119,7 @@ async function run() {
     assert.ok(migrated.company && migrated.company.includes('Аня'), 'Legacy key should migrate to unify-company-v1');
     assert.equal(migrated.legacy, null, 'Legacy unify-tod-players-v1 should be removed after migration');
 
+    await onCheck('Хаб: три игры, скрытые онлайн-счётчики и миграция Компании');
     // Open info dialog and verify privacy link
     await page1.click('[data-action="open-unify-info"]');
     await page1.waitForSelector('#unify-info-dialog[open]');
@@ -123,6 +127,7 @@ async function run() {
     assert.ok(privacyHref, 'Unify info dialog must link to privacy.html');
     await page1.click('#unify-info-dialog [data-action="close-dialog"]');
 
+    await onCheck('Информация: ссылка на политику конфиденциальности');
     // Enable Family Mode and verify 18+ disappears in ToD and Never (and online hides deck pills)
     await page1.click('[data-action="open-unify-settings"]');
     await page1.waitForSelector('#unify-settings-dialog[open]');
@@ -133,6 +138,7 @@ async function run() {
     await page1.waitForSelector('[data-action="tod-start-table"]');
     assert.equal(await page1.locator('.tod-deck-pill').count(), 0, 'Online ToD setup must hide deck counter pill');
     assert.equal(await page1.locator('[data-action="tod-set-heat"][data-heat="hot"]').count(), 0, 'Family Mode must hide hot ToD tier');
+    await onCheck('Правда или действие: семейный фильтр и скрытый счётчик');
     await page1.click('[data-action="tod-toggle-timer"]');
     await page1.waitForSelector('.tod-timer-hint');
     await page1.click('[data-action="tod-start-table"]');
@@ -148,6 +154,7 @@ async function run() {
     await page1.click('#tod-timer-chip');
     const pausedCls = await page1.locator('#tod-timer-chip').getAttribute('class');
     assert.ok(!pausedCls?.includes('is-running'), 'Clicking timer chip again must pause countdown');
+    await onCheck('Таймер 30с: ручной запуск и пауза');
     await page1.waitForSelector('[data-action="tod-complete"]');
     await page1.click('[data-action="back-unify"]');
 
@@ -163,6 +170,7 @@ async function run() {
     assert.equal((await page1.locator('#never-hands-val').textContent())?.trim(), '0');
     await page1.click('[data-action="back-unify"]');
 
+    await onCheck('Я никогда не: семейный фильтр, признания и сброс счётчика при смене карты');
     // Confirmed full reset wipes localStorage keys cleanly
     await page1.waitForSelector('[data-action="open-unify-settings"]');
     await page1.click('[data-action="open-unify-settings"]');
@@ -172,6 +180,7 @@ async function run() {
     assert.match(hubTextOffline || '', /Офлайн · локальная база/, 'Offline toggle must reveal quiet offline label');
     assert.match(hubTextOffline || '', /карт/i, 'Offline hub must reveal local card counts');
     await page1.click('[data-action="open-unify-settings"]');
+    await onCheck('Только офлайн: локальные счётчики и тихая подпись');
     await page1.click('[data-action="ask-reset-app-data"]');
     await page1.waitForSelector('[data-action="confirm-reset-app-data"]');
     await page1.click('[data-action="confirm-reset-app-data"]');
@@ -184,11 +193,13 @@ async function run() {
     const companyAfter = await page1.evaluate(() => JSON.parse(localStorage.getItem('unify-company-v1') || '[]'));
     assert.deepEqual(companyAfter, [], 'Reset must clear company roster');
     assert.ok(Array.isArray(afterReset));
+    await onCheck('Полный сброс: тестовая Компания очищена');
     await ctx1.close();
 
     // 2) First-time Company onboarding prompt -> auto-sync into Alias -> shuffle -> play flow
     const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
     const page2 = await ctx2.newPage();
+    await onPage(page2, 'Компания · Alias');
     await page2.route('https://unify-content-api.andreyzabrodin1440p.workers.dev/v1/*', async route => {
       const u = route.request().url();
       const body = u.endsWith('/ping') ? { ok: true, ts: Date.now() } : { ok: true, cards: [], hasMore: false };
@@ -212,11 +223,13 @@ async function run() {
     );
     assert.ok(syncedValues.includes('Аня') && syncedValues.includes('Макс') && syncedValues.includes('Лера'),
       `Company names must auto-populate Alias teams, got: ${JSON.stringify(syncedValues)}`);
+    await onCheck('Компания: имена автоматически перенесены в Alias');
     await page2.waitForSelector('[data-action="shuffle-teams"]');
     await page2.click('[data-action="shuffle-teams"]');
     await page2.click('[data-action="setup-step"][data-step="2"]');
     await page2.waitForSelector('[data-action="set-allow-repeats"]');
     assert.equal(await page2.locator('#setup-word-count').count(), 0, 'Online Alias setup must hide word count gauge');
+    await onCheck('Alias: онлайн-режим скрывает запас слов');
     await page2.click('[data-action="start-game"]');
     await page2.waitForSelector('[data-action="start-turn"]');
     await page2.click('[data-action="start-turn"]');
@@ -228,20 +241,25 @@ async function run() {
     await page2.waitForSelector('[data-action="resume-timer"]');
     await page2.click('[data-action="resume-timer"]');
     await page2.waitForSelector('[data-action="pause-timer"]');
+    await onCheck('Alias: начало хода, верно, пропуск, отмена, пауза и продолжение');
     await ctx2.close();
 
     assert.equal(errors.length, 0, `Browser errors detected:\n${errors.join('\n')}`);
+    await onCheck('Консоль и ошибки страницы: 0 ошибок');
     console.log('[e2e-smoke] PASSED: hub, migration, privacy link, family mode, ToD, Never, reset, and Alias play flow (0 errors).');
   } catch (err) {
+    await onFailure(err);
     if (errors.length) console.error('[e2e-smoke] Browser errors:\n' + errors.join('\n'));
     throw err;
   } finally {
-    await browser.close();
+    await browser?.close();
     server.close();
   }
 }
 
-run().catch(err => {
-  console.error('[e2e-smoke] FAILED:', err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  run().catch(err => {
+    console.error('[e2e-smoke] FAILED:', err);
+    process.exitCode = 1;
+  });
+}

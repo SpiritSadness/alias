@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unify · Лаборатория тестирования</title>
+  <link rel="stylesheet" href="/lab.css">
+  <script src="/lab.js" defer></script>
+</head>
+<body>
+  <header><div><span class="eyebrow">UNIFY / TEST LAB</span><h1>Смотри, как проходит проверка</h1><p>Настоящий Chromium · экран телефона 390 × 844 · все три игры</p></div><span id="status" class="badge">Готов к запуску</span></header>
+  <main>
+    <section class="screen-panel" aria-label="Живой экран приложения">
+      <div class="screen-heading"><span class="dot"></span><span id="phase">Готов к запуску</span></div>
+      <div class="phone"><div id="placeholder"><strong>Unify</strong><p>Нажми «Запустить проверку».<br>Здесь появится живой экран приложения.</p></div><img id="screen" alt="Экран Unify во время автоматической проверки" hidden></div>
+      <p class="caption">Изображение обновляется во время теста. Это браузерная версия приложения, не Android-эмулятор.</p>
+    </section>
+    <section class="controls-panel">
+      <div class="card"><h2>Управление прогоном</h2><div class="buttons"><button id="start" class="primary">▶ Запустить проверку</button><button id="pause" disabled>Ⅱ Пауза</button><button id="step" disabled>Один шаг →</button><button id="stop" disabled>■ Стоп</button></div><label class="speed">Темп действий<select id="speed"><option value="1800">Медленный · 1,8 с</option><option value="900" selected>Обычный · 0,9 с</option><option value="100">Быстрый · 0,1 с</option></select></label><p class="note">Пауза останавливает следующие действия теста. Таймеры внутри игры продолжают идти.</p></div>
+      <div class="card current"><span class="eyebrow">ТЕКУЩЕЕ ДЕЙСТВИЕ</span><h2 id="current" aria-live="polite">Ожидаю запуска</h2><div class="metrics"><span><b id="actions">0</b> действий</span><span><b id="checks">0</b> проверок</span><span><b id="errors">0</b> ошибок</span></div></div>
+      <div class="card"><div class="row"><h2>Журнал</h2><a href="/api/report" download>Скачать отчёт ↓</a></div><div id="journal" role="log" aria-label="Журнал действий"><p class="note">Хаб → настройки → Правда или действие → Я никогда не → офлайн → сброс → Компания → Alias.</p></div></div>
+      <details class="card"><summary>Что проверяет этот сценарий</summary><p>Миграцию игроков, семейный фильтр, ручной таймер, признания, офлайн-переключатель, полный сброс, общую Компанию и игровой ход Alias. Зелёная проверка появляется только после успешных утверждений E2E.</p><p>Каждый запуск создаёт чистые временные профили. Cloudflare API подменён ответами для воспроизводимости; это не проверка живого сервера, Android или полной работы PWA без сети.</p><p>В конце сохраняются JSON-отчёт и последний кадр в <code>.test-lab/</code>.</p></details>
+    </section>
+  </main>
+</body>
+</html>

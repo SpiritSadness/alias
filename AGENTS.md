@@ -65,6 +65,7 @@ This file is the authoritative context for coding agents (Codex, etc.) continuin
 npm run build                    # Build clean dist/ from sw.js FILES
 npm test                         # Run all unit + contract tests (73 tests)
 npm run test:e2e                 # Playwright E2E smoke test against dist/ (needs system Chromium/Chrome)
+npm run test:lab                 # Observable version of the same smoke test at http://127.0.0.1:4174/
 npm run cap:sync                 # Build dist/ + npx cap sync android
 node .dev/server.mjs             # Local preview studio at http://127.0.0.1:4173/ (app at /__app/)
 node backend/scripts/export-seed.mjs  # Regenerate gitignored backend/seed.sql from local decks
@@ -136,3 +137,9 @@ When editing `src/data/tod-prompts.js` or `backend/src/card-quality.js` / `backe
    - Consider showing a compact preview of `companyPlayers` on `never-setup` so players immediately see who participates in `Кто пояснит?`.
    - Add a 4th game in Unify by registering it in `src/games/registry.js`, placing its world coords in `unify-scene.js`, and consuming `company-roster.js` + `card-deck.js` + `content-provider.js`.
    - Optional later: subtle online-only `👍/👎` quality signal (deferred by user for now).
+
+## 6. Observable Test Lab
+
+`npm run test:lab` starts a loopback-only observer panel on port 4174 (`LAB_PORT` override). `scripts/test-lab.mjs` rebuilds dist and runs the exported smoke scenario from `tests/e2e-smoke.mjs`, streaming real Chromium screenshots with action logs, assertion checkpoints, pause/step/resume/stop, and adjustable delays. UI assets are in `scripts/test-lab/`; run artifacts go to gitignored `.test-lab/`. Runtime assets and SW versions are unaffected.
+
+The API is mocked exactly as in CI, profiles are ephemeral, and a pause stops future automation actions rather than game timers. This is browser smoke coverage, not Android, live backend, or full production SW offline coverage. Future gameplay regression assertions should live in the shared smoke scenario so CI and observed runs stay aligned.
