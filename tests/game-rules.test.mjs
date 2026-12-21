@@ -25,9 +25,9 @@ test('selectedCategories handles all, legacy single category, and arrays', () =>
 });
 
 test('matchesWordSettings excludes adult by default and applies difficulty in custom mode', () => {
-  const adultWord = { category: 'adult', difficulty: 'medium' };
-  const foodEasy = { category: 'food', difficulty: 'easy' };
-  const foodHard = { category: 'food', difficulty: 'hard' };
+  const adultWord = { text: 'пример', category: 'adult', difficulty: 'medium' };
+  const foodEasy = { text: 'пример', category: 'food', difficulty: 'easy' };
+  const foodHard = { text: 'пример', category: 'food', difficulty: 'hard' };
 
   assert.equal(matchesWordSettings(adultWord, { mode: 'classic', categories: [] }), false);
   assert.equal(matchesWordSettings(adultWord, { mode: 'custom', categories: ['adult'], difficulty: 'mixed' }), true);

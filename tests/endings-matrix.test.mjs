@@ -353,7 +353,7 @@ test('word-bank integrity, depleted expand-pool recovery, and zero-clamping post
   // 2) wordPool breakdown accounts for every word cleanly after marking ё/е variants
   const pool = createWordPool(WORDS);
   const initial = pool.getBreakdown(PACKS, 'mixed');
-  assert.equal(initial.freshPlayable + initial.adultFresh, WORDS.length);
+  assert.equal(initial.freshPlayable + initial.adultFresh, WORDS.filter(w => !/\s/u.test(w.text)).length);
   pool.markSeen(canonicalFamily('ёжик'));
   const after = pool.getBreakdown(PACKS, 'mixed');
   assert.equal(after.usedPlayable + after.freshPlayable, initial.totalPlayable);

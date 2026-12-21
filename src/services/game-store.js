@@ -1,5 +1,5 @@
 import { pauseGame, writeCheckpoint, restoreGame } from '../../session.js?v=43';
-import { migrateGameOnLoad } from '../engine/turn-engine.js?v=45';
+import { migrateGameOnLoad } from '../engine/turn-engine.js?v=62';
 
 /**
  * Coordinates in-memory game/UI state with IndexedDB revisions, localStorage checkpoints,

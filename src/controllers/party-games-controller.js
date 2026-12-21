@@ -1,6 +1,7 @@
-import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=58';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=62';
+import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=62';
 import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=58';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=56';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=62';
 import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=47';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
@@ -32,8 +33,8 @@ export function createPartyGamesController({
   onCompanyChanged = () => {},
   onOnboardingComplete = () => {}
 } = {}) {
-  const todDeck = createTodDeck({ storage });
-  const neverDeck = createNeverDeck({ storage });
+  const todDeck = createTodDeck({ storage, getCachedCards: () => contentProvider?.getCachedCards?.('tod') || [] });
+  const neverDeck = createNeverDeck({ storage, getCachedCards: () => contentProvider?.getCachedCards?.('never') || [] });
 
   let legacyPlayersPendingMigration = false;
 
@@ -99,8 +100,7 @@ export function createPartyGamesController({
     promptKind: '',
     promptId: '',
     promptText: '',
-    timerEnabled: false,
-    timerLeftSec: 30,
+    timerLeftSec: PARTY_TIMER_SECONDS,
     timerRunning: false,
     timerEndsAt: 0,
     turnCount: 1,
@@ -200,14 +200,15 @@ export function createPartyGamesController({
   }
 
   function stopTodActionTimer() {
+    if (tod.timerRunning && tod.timerEndsAt) tod.timerLeftSec = Math.max(0, Math.ceil((tod.timerEndsAt - Date.now()) / 1000));
     tod.timerRunning = false;
     tod.timerEndsAt = 0;
   }
 
   function resetTodActionTimer(autoStart = false) {
-    tod.timerLeftSec = 30;
-    tod.timerRunning = Boolean(autoStart && tod.timerEnabled);
-    tod.timerEndsAt = tod.timerRunning ? Date.now() + 30000 : 0;
+    tod.timerLeftSec = PARTY_TIMER_SECONDS;
+    tod.timerRunning = Boolean(autoStart);
+    tod.timerEndsAt = tod.timerRunning ? Date.now() + PARTY_TIMER_SECONDS * 1000 : 0;
   }
 
   function syncScene() {
@@ -242,12 +243,13 @@ export function createPartyGamesController({
     const res = buffered
       ? { card: buffered, cycled: false }
       : neverDeck.draw({ vibe: never.vibe, excludeId, hideAdult });
+    if (res?.card?.id) neverDeck.markSeen(res.card.id);
     if (isOnline && contentProvider.getBufferSize(bucketKey) < 4) {
       void contentProvider.prefetch({
         game: 'never',
         bucketKey,
         params: { vibe: never.vibe, hideAdult },
-        excludeIds: [...seenIds].slice(-120)
+        excludeIds: neverDeck.getSeenIds().slice(-80)
       });
     }
     if (!res?.card) return;
@@ -273,12 +275,13 @@ export function createPartyGamesController({
     const res = buffered
       ? { card: buffered, cycled: false }
       : todDeck.draw({ heat: tod.heat, kind, excludeId });
+    if (res?.card?.id) todDeck.markSeen(res.card.id);
     if (isOnline && contentProvider.getBufferSize(bucketKey) < 4) {
       void contentProvider.prefetch({
         game: 'tod',
         bucketKey,
         params: { heat: tod.heat, kind, hideAdult: Boolean(getHideAdult()) },
-        excludeIds: [...seenIds].slice(-120)
+        excludeIds: todDeck.getSeenIds().slice(-80)
       });
     }
     if (!res?.card) return;
@@ -428,13 +431,8 @@ export function createPartyGamesController({
       render(true);
       return true;
     }
-    if (action === 'tod-toggle-timer') {
-      tod.timerEnabled = !tod.timerEnabled;
-      render(true);
-      return true;
-    }
     if (action === 'tod-toggle-action-timer') {
-      if (!['truth', 'dare', 'fant'].includes(tod.promptKind) || !tod.timerEnabled) return true;
+      if (!['truth', 'dare', 'fant'].includes(tod.promptKind)) return true;
       if (tod.timerLeftSec <= 0) {
         resetTodActionTimer(true);
       } else if (tod.timerRunning) {
@@ -447,13 +445,7 @@ export function createPartyGamesController({
       if (chip) {
         chip.classList.toggle('is-running', tod.timerRunning);
         chip.classList.toggle('is-done', tod.timerLeftSec <= 0);
-        chip.textContent = tod.timerLeftSec <= 0
-          ? 'Время! ↻'
-          : tod.timerRunning
-            ? `⏸ ${tod.timerLeftSec}с`
-            : tod.timerLeftSec >= 30
-              ? '▶ Таймер 30с'
-              : `▶ ${tod.timerLeftSec}с`;
+        chip.textContent = partyTimerLabel(tod.timerLeftSec, tod.timerRunning);
       }
       return true;
     }
@@ -832,7 +824,7 @@ export function createPartyGamesController({
   }
 
   function tickTimer(root) {
-    if (getView() !== 'tod-play' || !tod.timerEnabled || !['truth', 'dare', 'fant'].includes(tod.promptKind) || !tod.timerRunning || !tod.timerEndsAt) {
+    if (getView() !== 'tod-play' || !['truth', 'dare', 'fant'].includes(tod.promptKind) || !tod.timerRunning || !tod.timerEndsAt) {
       return false;
     }
     if (typeof document !== 'undefined' && document.hidden) return true;
@@ -841,7 +833,7 @@ export function createPartyGamesController({
       tod.timerLeftSec = left;
       const chip = root?.querySelector('#tod-timer-chip');
       if (chip) {
-        chip.textContent = left > 0 ? `⏸ ${left}с` : 'Время! ↻';
+        chip.textContent = partyTimerLabel(left, true);
         chip.classList.toggle('is-done', left <= 0);
       }
       if (left <= 3 && left > 0) {
@@ -917,8 +909,7 @@ export function createPartyGamesController({
     tod.promptKind = '';
     tod.promptId = '';
     tod.promptText = '';
-    tod.timerEnabled = false;
-    tod.timerLeftSec = 30;
+    tod.timerLeftSec = PARTY_TIMER_SECONDS;
     tod.customDraftKind = 'truth';
     tod.shareCode = '';
     tod.importOpen = false;

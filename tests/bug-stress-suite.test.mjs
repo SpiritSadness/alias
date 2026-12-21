@@ -45,7 +45,7 @@ const {
 const { renderGameView, patchPlayingDom, countdownCue, COUNTDOWN_RING_CIRCUMFERENCE } = await import('../src/ui/game-view.js');
 const { renderSetupView } = await import('../src/ui/setup-view.js');
 const { renderWordsView } = await import('../src/ui/words-view.js');
-const { unlockAudio, playSound, togglePreference } = await import('../preferences.js');
+const { unlockAudio, playSound, togglePreference, setAudioVolumes, setAmbientEnabled, syncAudioVisibility } = await import('../preferences.js');
 
 const wordPool = createWordPool(WORDS);
 
@@ -471,7 +471,7 @@ test('setup-actions enforces MAX_PLAYERS_PER_TEAM, safely ignores out-of-range i
     wordPool,
     persistUi: () => { persistCount++; }
   });
-  assert.ok(Number(countEl.textContent.replace(/\s+/g, '')) >= 200);
+  assert.equal(Number(countEl.textContent.replace(/\s+/g, '')), wordPool.countFresh(draft));
   assert.equal(fillEl.style.width, '100%');
 });
 
@@ -587,11 +587,11 @@ test('countdown renders winter medallion stage, orbital ring, and step cues', ()
   assert.equal(countdownCue(0), 'Поехали!');
 });
 
-test('preferences WebAudio connects DynamicsCompressorNode and boosts mobile gain safely', () => {
+test('preferences WebAudio limits output, routes volume channels, and restarts ambient without duplicates', async () => {
   const origWindow = globalThis.window;
   const origDoc = globalThis.document;
   const origRaf = globalThis.requestAnimationFrame;
-  const created = { compressors: [], gains: [], oscillators: [] };
+  const created = { compressors: [], gains: [], oscillators: [], sources: [], contexts: [] };
   const makeParam = initial => {
     const events = [];
     return {
@@ -607,6 +607,8 @@ test('preferences WebAudio connects DynamicsCompressorNode and boosts mobile gai
       this.currentTime = 0;
       this.state = 'running';
       this.destination = { kind: 'destination' };
+      this.sampleRate = 1000;
+      created.contexts.push(this);
     }
     createGain() {
       const node = {
@@ -646,7 +648,13 @@ test('preferences WebAudio connects DynamicsCompressorNode and boosts mobile gai
       created.oscillators.push(node);
       return node;
     }
-    resume() { return Promise.resolve(); }
+    createBuffer(channels, length) { const data = new Float32Array(length); return { getChannelData: () => data }; }
+    createBufferSource() {
+      const node = { connect: dest => dest, disconnect() { this.disconnected = true; }, start() { this.started = true; }, stop(at) { this.stoppedAt = at; } };
+      created.sources.push(node); return node;
+    }
+    createBiquadFilter() { return { frequency: makeParam(0), Q: makeParam(0), connect: dest => dest, disconnect() {} }; }
+    resume() { this.state = 'running'; return Promise.resolve(); }
   }
   globalThis.window = { AudioContext: FakeAudioContext };
   globalThis.document = {
@@ -658,6 +666,7 @@ test('preferences WebAudio connects DynamicsCompressorNode and boosts mobile gai
   globalThis.requestAnimationFrame = fn => fn();
 
   try {
+    setAudioVolumes({ masterVolume: 100 });
     unlockAudio();
     assert.equal(created.compressors.length, 1);
     const master = created.gains[0];
@@ -665,15 +674,44 @@ test('preferences WebAudio connects DynamicsCompressorNode and boosts mobile gai
     assert.equal(master.connectedTo, created.compressors[0]);
 
     playSound('go');
-    const noteGains = created.gains.slice(1).map(g => g.gain.events.find(e => e[0] === 'lin')?.[1] || 0);
+    assert.equal(created.gains[1].gain.value, 0.25 ** 2);
+    assert.equal(created.gains[2].gain.value, 0.6 ** 2);
+    const noteGains = created.gains.slice(4).map(g => g.gain.events.find(e => e[0] === 'lin')?.[1] || 0);
     assert.ok(noteGains.length >= 3);
     assert.ok(Math.max(...noteGains) >= 0.25, 'Countdown go sound should use boosted mobile note gain');
 
+    const beforeTap = created.gains.length;
+    playSound('tap');
+    assert.equal(created.gains[beforeTap].connectedTo, created.gains[1], 'UI notes must use their own volume channel');
+    setAudioVolumes({ buttonVolume: 0, ambientVolume: 40 });
+    assert.equal(created.gains[1].gain.events.at(-1)[1], 0);
+    assert.equal(created.gains[3].gain.events.at(-1)[1], 0.4 ** 2);
+    setAmbientEnabled(true);
+    syncAudioVisibility(); unlockAudio();
+    assert.equal(created.sources.length, 1, 'Repeated synchronization must not stack ambient loops');
+    const source = created.sources[0];
+    const samples = source.buffer.getChannelData(0);
+    const startSample = Math.round(source.loopStart * created.contexts[0].sampleRate);
+    assert.ok(Math.abs(samples.at(-1) - samples[startSample - 1]) < 0.00001, 'Loop tail must crossfade into loop start');
+    globalThis.document.hidden = true;
+    syncAudioVisibility();
+    assert.equal(source.stoppedAt, 0.07);
+    assert.notEqual(source.disconnected, true, 'Keep nodes connected until the fade finishes');
+    source.onended();
+    assert.equal(source.disconnected, true);
+    globalThis.document.hidden = false;
+    syncAudioVisibility(); syncAudioVisibility();
+    assert.equal(created.sources.length, 2);
+    created.contexts[0].state = 'interrupted';
+    unlockAudio(); await Promise.resolve();
+    assert.equal(created.sources.length, 2, 'Recovering the context must not duplicate the active loop');
+    setAmbientEnabled(false);
+
     // Mute and unmute restore boosted master gain cleanly
     togglePreference('toggle-sound');
-    assert.equal(master.gain.value, 0);
+    assert.equal(master.gain.events.at(-1)[1], 0);
     togglePreference('toggle-sound');
-    assert.ok(master.gain.value >= 2.0);
+    assert.ok(master.gain.events.at(-1)[1] >= 2.0);
   } finally {
     globalThis.window = origWindow;
     globalThis.document = origDoc;

@@ -1,24 +1,24 @@
 import { WORDS } from '../../words.js?v=41';
-import { TEAM_COLORS } from '../../game-rules.js?v=41';
+import { TEAM_COLORS } from '../../game-rules.js?v=62';
 import { pauseGame } from '../../session.js?v=43';
 import { canReview } from '../../review.js?v=41';
 import {
   settingsSnapshot, validateDraft, validateRoster, validateRules, validateWords,
   createNewGame, starterKey, isGameResumable, isGameFinished
-} from '../engine/game-state.js?v=46';
+} from '../engine/game-state.js?v=62';
 import {
   applySpecialAnswerState, applyUndoState, applyLastWordState,
   advanceToHandoffState, applyToggleRoundWordState, applyUpdateLastWordRoundState,
   applyPauseTimerState, applyResumeTimerState, applyStopDepletedState,
   applyExpandPoolState, applyRestartPoolState, applyStartTiebreakState,
   applySuddenAnswerState, applyExtraTargetState, applyNewRoundState, applyFinishDrawState
-} from '../engine/turn-engine.js?v=45';
-import { removeMatchRecord } from '../engine/match-stats.js?v=45';
+} from '../engine/turn-engine.js?v=62';
+import { removeMatchRecord } from '../engine/match-stats.js?v=62';
 import {
   getSeen, exportSeen, importSeen, deleteMatchHistoryEntry, clearMatchHistory
-} from '../../storage.js?v=49';
-import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=44';
-import { handleSetupAction } from './setup-actions.js?v=59';
+} from '../../storage.js?v=62';
+import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=62';
+import { handleSetupAction } from './setup-actions.js?v=62';
 
 /**
  * Alias game lifecycle, setup wizard, dictionary, history, and stats actions.

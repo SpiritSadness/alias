@@ -2,13 +2,13 @@
 
 This file is the authoritative context for coding agents (Codex, etc.) continuing development of **Unify** (`app.unify.party`, repo `SpiritSadness/alias`).
 
-## 1. Project Snapshot (as of 2026-12-21, cache `unify-static-v61`)
+## 1. Project Snapshot (as of 2026-12-21, cache `unify-static-v62`)
 
 **Unify** is an offline-first, Russian-language party-game collection built as a zero-bundler ES-module PWA wrapped in Capacitor Android (`@capacitor/android` 9.2), paired with a live Cloudflare Workers + D1 backend for anonymized online card fetching and scheduled/admin AI card generation.
 
 ### Included Games
-1. **Alias** (`src/engine/`, `words.js`, `word-bank.js`, `definitions.js`): `5 431` words across 9 packs (including opt-in `18+`), teams / pairs / versus, classic steals, undo, pause, last word, negative scores allowed, word definitions, local match history & JSON import/export.
-2. **Правда или действие** (`src/data/tod-prompts.js`, `src/services/tod-deck.js`): `164` hand-curated cards (`chill`: 22T+20D, `party`: 24T+20D, `hot`: 22T+20D, `fants`: 36). Features spin-the-wheel / circle turn order, immediate Truth/Dare spotlight after spin, optional **manual** 30s countdown timer on all cards (never auto-starts during reading), custom cards + `UNIFY1:` share codes, and tone alternation (`light` / `story` / `deep`).
+1. **Alias** (`src/engine/`, `words.js`, `word-bank.js`, `definitions.js`): `4 164` single-word drawable entries across 9 packs (the 5 431-row archive is preserved for history) (including opt-in `18+`), teams / pairs / versus, classic steals, undo, pause, last word, negative scores allowed, word definitions, local match history & JSON import/export.
+2. **Правда или действие** (`src/data/tod-prompts.js`, `src/services/tod-deck.js`): `164` hand-curated cards (`chill`: 22T+20D, `party`: 24T+20D, `hot`: 22T+20D, `fants`: 36). Features spin-the-wheel / circle turn order, immediate Truth/Dare spotlight after spin, always-available **manual** five-minute timer on all cards (never auto-starts during reading), custom cards + `UNIFY1:` share codes, and tone alternation (`light` / `story` / `deep`).
 3. **Я никогда не…** (`src/data/never-prompts.js`, `src/services/never-deck.js`): `150` cards across 3 vibes (`company`, `life`, `spicy`, 50 each), confession stepper, random storyteller picker (`Кто пояснит?`), custom cards + `UNIFY1:` share codes.
 
 ### Live Infrastructure
@@ -22,8 +22,8 @@ This file is the authoritative context for coding agents (Codex, etc.) continuin
 - **Android Release Signing:** keystore lives **outside git** at `/home/andrey/.config/unify-signing/unify-release.p12` (backup note in `KEYSTORE_BACKUP.txt`). CI reads 4 GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never commit `.p12`, `.apk`, `.aab`, `seed.sql`, or secrets.
 
 ### Verification Status
-- `npm run build`: `dist/ ready: 78 files (2.42 MB)`
-- `npm test`: **73 / 73 pass** (`tests/*.test.mjs`, including `backend-factory.test.mjs`, `pwa-manifest.test.mjs`, `unify-tod.test.mjs`, `bug-stress-suite.test.mjs`)
+- `npm run build`: `dist/ ready: 79 files (2.43 MB)`
+- `npm test`: **79 / 79 pass** (`tests/*.test.mjs`, including `backend-factory.test.mjs`, `pwa-manifest.test.mjs`, `unify-tod.test.mjs`, `bug-stress-suite.test.mjs`)
 - `npm run test:e2e`: **PASSED (0 errors)** via `playwright-core` using preinstalled system Chromium/Chrome
 - Live browser check (`http://127.0.0.1:4173/__app/`): real `200` responses from `/v1/ping` and `/v1/cards`, `16` ToD cards cached in `unify-online-cache-v1`, `0` console/page errors.
 
@@ -34,7 +34,7 @@ This file is the authoritative context for coding agents (Codex, etc.) continuin
 | Path | Responsibility |
 |---|---|
 | `index.html`, `entry.js`, `app.js` | HTML shell (strict CSP!), iframe guard & bootstrap, top-level state/routing/rendering/listeners. `UNIFY_API_ENDPOINT` is defined in `app.js`. |
-| `sw.js` | Offline Service Worker cache (`CACHE = 'unify-static-v61'`, `FILES` allowlist). |
+| `sw.js` | Offline Service Worker cache (`CACHE = 'unify-static-v62'`, `FILES` allowlist). |
 | `styles.css` | All styling (`.unify-*`, `.tod-*`, `.never-*`, Alias parchment/wood themes). Legacy `.mq-*` classes were removed in v58. |
 | `scripts/build-dist.mjs` | Builds `dist/` by copying **only** `sw.js` `FILES` + `sw.js` + `privacy.html` (excludes `backend/`, `tests/`, `.dev/`, `word-bank.json`). |
 | `src/games/registry.js` | Single source of truth for game IDs, open actions, views, and 2D world coordinates (`(0,0)` Hub, `(-1,0)` Alias, `(1,0)` ToD, `(0,1)` Never). |
@@ -45,7 +45,7 @@ This file is the authoritative context for coding agents (Codex, etc.) continuin
 | `src/services/app-settings.js` | Persistent settings (`keepAwake`, `hapticsEnabled`, `ambientEnabled`, `hideAdult`, `offlineOnly`). |
 | `src/services/deck-share.js` | `UNIFY1:` base64 UTF-8 custom deck encode/decode + validation. |
 | `src/services/game-store.js`, `storage.js` | Alias IndexedDB persistence, revision checks, sandbox isolation. |
-| `src/controllers/party-games-controller.js` | ToD + Never state, `companyPlayers` state, onboarding modal flow, wheel spin, manual 30s countdown timer, `contentProvider` prefetch integration, custom decks. |
+| `src/controllers/party-games-controller.js` | ToD + Never state, `companyPlayers` state, onboarding modal flow, wheel spin, manual five-minute countdown timer, `contentProvider` prefetch integration, custom decks. |
 | `src/controllers/app-system-actions.js` | Hub, settings toggles, info dialogs, PWA install, confirmed full-data reset. |
 | `src/controllers/alias-game-actions.js`, `setup-actions.js` | Alias gameplay actions, setup wizard, `applyCompanyToAliasDraft`, `shuffleAliasTeams`. |
 | `src/ui/unify-view.js` | Hub, ToD setup/play, Never setup/play, `#company-dialog`, `#unify-settings-dialog`, info/rules/custom modals. |
@@ -63,7 +63,7 @@ This file is the authoritative context for coding agents (Codex, etc.) continuin
 
 ```bash
 npm run build                    # Build clean dist/ from sw.js FILES
-npm test                         # Run all unit + contract tests (73 tests)
+npm test                         # Run all unit + contract tests (79 tests)
 npm run test:e2e                 # Playwright E2E smoke test against dist/ (needs system Chromium/Chrome)
 npm run test:lab                 # Observable version of the same smoke test at http://127.0.0.1:4174/
 npm run cap:sync                 # Build dist/ + npx cap sync android
@@ -125,9 +125,9 @@ When editing `src/data/tod-prompts.js` or `backend/src/card-quality.js` / `backe
 1. **Enable AI Card Factory in Cloudflare (owner action required):**
    - Set secrets `LLM_API_KEY` and `ADMIN_TOKEN` in Cloudflare Dashboard → Workers → `unify-content-api` → Settings → Variables and Secrets (or via `npx wrangler secret put`).
    - Test `GET /admin/stats` and `POST /admin/generate`, review generated batches for Russian naturalness, tune `minJudgeScore` / `similarityLimit` if needed.
-2. **Client-side online card history sync (optional polish):**
-   - Right now buffered server cards are cached in `unify-online-cache-v1` and checked against `todDeck.getSeenIds()` / `neverDeck.getSeenIds()`, but popped buffered cards in `party-games-controller.js` (`drawTodPrompt` / `drawNeverCard`) are **not yet marked as seen** inside `card-deck.js` (`markSeen(id)` helper). Adding `markSeen(id)` prevents the server from re-serving the exact same `srv_*` card on future prefetch batches!
-   - Also merge `contentProvider.getCachedCards('tod'|'never')` into `todDeck` / `neverDeck` stats & offline draws (deduped by ID/text) so downloaded online cards also enrich offline mode.
+2. **Client-side online history sync (completed in v62):**
+   - Buffered cards call `markSeen` before prefetch. Cached ToD/Never cards join local draws and stats, deduplicated by ID/normalized text. Alias IDs preserve seen state across cache eviction; bucket reset/cycling clears all aliases together. Family filtering and Truth tone preference remain active.
+   - The Worker still accepts only the last 80 exclusion IDs; clients additionally reject seen buffered IDs. Do not promise infinite server-side history. Server records are not deleted after draws.
 3. **Alias online word fetching:**
    - `worker.js` already supports `game: 'alias'` in `POST /v1/cards`, and `content-provider.js` supports `cachedByGame.alias`. Wire Alias word draws (`src/services/word-pool.js`) to consume server words online if/when expanding beyond `5 431`.
 4. **Store Publishing (RuStore / Google Play):**
@@ -147,3 +147,12 @@ The API is mocked exactly as in CI, profiles are ephemeral, and a pause stops fu
 ## 7. Phone controls (v61)
 
 The mobile override at the end of `styles.css` keeps touch targets >=48px, main actions >=56px (Alias scoring >=68px), and ToD/Never questions >=20px. Short-height layouts reduce scenery instead of shrinking controls. Keep the override after compact-height rules. `tests/e2e-mobile.mjs` reuses smoke flows at four portrait phone sizes and one touch landscape size; checks actual rendered geometry and saves screenshots under `.test-lab/mobile/`. It runs through `npm run test:e2e` in CI. Pure test scripts and screenshots never enter the PWA allowlist.
+
+## 8. v62 regressions and product decisions
+
+- ToD/Never use the same fixed-slot header in setup and play. Questions/choice panels precede the responder and `data-party-scene` space; canvas anchors move the real players below cards and follow page scrolling.
+- ToD timer is always present on Truth/Dare/Fant cards, manually started at 5:00; no setup opt-in. Pause preserves time, a new card resets it, expiry is signaled once.
+- Settings persist numeric `masterVolume`, `buttonVolume`, `effectsVolume`, `ambientVolume` (0–100) alongside existing booleans. Smooth gain ramps, separate channels and a long crossfaded ambient loop avoid abrupt starts/stops and duplicate loops.
+- Alias uses one home menu in both resumable/non-resumable states. Setup is vertical-only; decorative holly must remain within the scroll box. Online library hides difficulty/count/reset controls; match difficulty still works.
+- `isAliasWord` filters phrases from gameplay pools and counts (4 164 eligible / 5 431 archived). Preserve archived definitions, IDs and old history. Do not delete D1 rows as part of this client-side change.
+- Winter canvas repaints its full backing store before camera transforms; victory fireworks stop after the celebration window. E2E injects a diagnostic frame and verifies stale edge pixels are overwritten after zoom-out.

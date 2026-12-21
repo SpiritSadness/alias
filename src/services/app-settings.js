@@ -5,8 +5,17 @@ export const DEFAULT_APP_SETTINGS = Object.freeze({
   hapticsEnabled: true,
   ambientEnabled: false,
   hideAdult: false,
-  offlineOnly: false
+  offlineOnly: false,
+  masterVolume: 80,
+  buttonVolume: 25,
+  effectsVolume: 60,
+  ambientVolume: 65
 });
+
+export function sanitizeVolume(value, fallback = 80) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
 
 function sanitizeSettings(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -17,7 +26,8 @@ function sanitizeSettings(raw) {
     hapticsEnabled: raw.hapticsEnabled === undefined ? DEFAULT_APP_SETTINGS.hapticsEnabled : Boolean(raw.hapticsEnabled),
     ambientEnabled: raw.ambientEnabled === undefined ? DEFAULT_APP_SETTINGS.ambientEnabled : Boolean(raw.ambientEnabled),
     hideAdult: raw.hideAdult === undefined ? DEFAULT_APP_SETTINGS.hideAdult : Boolean(raw.hideAdult),
-    offlineOnly: raw.offlineOnly === undefined ? DEFAULT_APP_SETTINGS.offlineOnly : Boolean(raw.offlineOnly)
+    offlineOnly: raw.offlineOnly === undefined ? DEFAULT_APP_SETTINGS.offlineOnly : Boolean(raw.offlineOnly),
+    ...Object.fromEntries(['masterVolume', 'buttonVolume', 'effectsVolume', 'ambientVolume'].map(key => [key, sanitizeVolume(raw[key], DEFAULT_APP_SETTINGS[key])]))
   };
 }
 
@@ -66,7 +76,7 @@ export function createAppSettings({ storage = null } = {}) {
     },
     set(key, value) {
       if (!Object.hasOwn(DEFAULT_APP_SETTINGS, key)) return this.get();
-      const next = Boolean(value);
+      const next = key.endsWith('Volume') ? sanitizeVolume(value, state[key]) : Boolean(value);
       if (state[key] === next) return this.get();
       state = { ...state, [key]: next };
       save();
@@ -74,7 +84,7 @@ export function createAppSettings({ storage = null } = {}) {
       return this.get();
     },
     toggle(key) {
-      if (!Object.hasOwn(DEFAULT_APP_SETTINGS, key)) return this.get();
+      if (!Object.hasOwn(DEFAULT_APP_SETTINGS, key) || key.endsWith('Volume')) return this.get();
       return this.set(key, !state[key]);
     },
     reset() {

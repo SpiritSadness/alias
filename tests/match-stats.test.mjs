@@ -122,20 +122,20 @@ test('wordPool.getBreakdown accurately tracks non-adult, 18+, and seen deduction
   const adultWord = WORDS.find(w => w.category === adultPack.id);
 
   assert.equal(full.freshPlayable, full.totalPlayable);
-  assert.equal(full.totalPlayable + full.adultTotal, WORDS.length);
+  assert.equal(full.totalPlayable + full.adultTotal, WORDS.filter(w => !/\s/u.test(w.text)).length);
   assert.equal(full.usedPlayable, 0);
 
   pool.markSeen(normalWord.family);
   pool.markSeen(adultWord.family);
 
   const after = pool.getBreakdown(PACKS, 'mixed');
-  const expectedNormalDrop = WORDS.filter(w => w.category !== adultPack.id && w.family === normalWord.family).length;
-  const expectedAdultDrop = WORDS.filter(w => w.category === adultPack.id && w.family === adultWord.family).length;
+  const expectedNormalDrop = WORDS.filter(w => !/\s/u.test(w.text) && w.category !== adultPack.id && w.family === normalWord.family).length;
+  const expectedAdultDrop = WORDS.filter(w => !/\s/u.test(w.text) && w.category === adultPack.id && w.family === adultWord.family).length;
   assert.equal(after.usedPlayable, expectedNormalDrop);
   assert.equal(after.freshPlayable, full.totalPlayable - expectedNormalDrop);
   assert.equal(after.adultUsed, expectedAdultDrop);
   assert.equal(after.freshPlayable, pool.countFresh({ mode: 'classic', categories: [] }));
 
   const hardOnly = pool.getBreakdown(PACKS, 'hard');
-  assert.equal(hardOnly.totalPlayable, WORDS.filter(w => w.category !== adultPack.id && w.difficulty === 'hard').length);
+  assert.equal(hardOnly.totalPlayable, WORDS.filter(w => !/\s/u.test(w.text) && w.category !== adultPack.id && w.difficulty === 'hard').length);
 });

@@ -64,6 +64,38 @@ function startDistServer() {
   });
 }
 
+async function partyHeaderGeometry(page) {
+  return page.locator('.party-header').evaluate(header => {
+    const bounds = header.getBoundingClientRect();
+    return [...header.querySelectorAll('button')].map(button => {
+      const rect = button.getBoundingClientRect();
+      return [rect.x - bounds.x, rect.y - bounds.y, rect.width, rect.height].map(n => Math.round(n));
+    });
+  });
+}
+
+async function checkAliasScroll(page) {
+  const layout = await page.locator('.wizard-panel').evaluate(panel => ({
+    width: panel.clientWidth, contentWidth: panel.scrollWidth,
+    touchAction: getComputedStyle(panel).touchAction
+  }));
+  assert.ok(layout.contentWidth <= layout.width + 1, `Alias setup overflows horizontally: ${JSON.stringify(layout)}`);
+  assert.equal(layout.touchAction, 'pan-y');
+}
+
+async function aliasMenuGeometry(page) {
+  const buttons = await page.locator('.home-actions-row > button').evaluateAll(nodes => nodes.map(node => {
+    const rect = node.getBoundingClientRect();
+    return { action: node.dataset.action, width: Math.round(rect.width), height: Math.round(rect.height) };
+  }));
+  assert.equal(buttons.length, 3);
+  const viewport = page.viewportSize();
+  if (viewport.width <= 600 || (await page.evaluate(() => matchMedia('(pointer: coarse)').matches))) {
+    assert.ok(buttons.every(button => button.height >= 84), 'Alias menu must remain large with and without a saved match');
+  }
+  return buttons;
+}
+
 function attachErrorCollector(page, errors, label) {
   page.on('pageerror', err => errors.push(`[${label}] pageerror: ${err.message}`));
   page.on('console', msg => {
@@ -131,6 +163,12 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     // Enable Family Mode and verify 18+ disappears in ToD and Never (and online hides deck pills)
     await page1.click('[data-action="open-unify-settings"]');
     await page1.waitForSelector('#unify-settings-dialog[open]');
+    const masterVolume = page1.locator('input[data-volume="masterVolume"]');
+    await masterVolume.press('Home');
+    await masterVolume.press('ArrowRight');
+    assert.equal(await masterVolume.inputValue(), '1');
+    assert.equal(await page1.locator('[data-volume-output="masterVolume"]').textContent(), '1%');
+    assert.equal(await page1.evaluate(() => JSON.parse(localStorage.getItem('unify-app-settings-v1')).masterVolume), 1);
     await page1.click('[data-action="toggle-app-setting"][data-setting="hideAdult"]');
     await page1.click('#unify-settings-dialog [data-action="close-dialog"]');
 
@@ -138,23 +176,27 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page1.waitForSelector('[data-action="tod-start-table"]');
     assert.equal(await page1.locator('.tod-deck-pill').count(), 0, 'Online ToD setup must hide deck counter pill');
     assert.equal(await page1.locator('[data-action="tod-set-heat"][data-heat="hot"]').count(), 0, 'Family Mode must hide hot ToD tier');
+    const setupHeader = await partyHeaderGeometry(page1);
     await onCheck('Правда или действие: семейный фильтр и скрытый счётчик');
-    await page1.click('[data-action="tod-toggle-timer"]');
-    await page1.waitForSelector('.tod-timer-hint');
+    assert.equal(await page1.locator('[data-action="tod-toggle-timer"]').count(), 0);
     await page1.click('[data-action="tod-start-table"]');
     await page1.waitForSelector('[data-action="tod-skip-spin"]');
     await page1.click('[data-action="tod-skip-spin"]');
     await page1.waitForSelector('[data-action="tod-pick"][data-kind="truth"]');
+    assert.deepEqual(await partyHeaderGeometry(page1), setupHeader, 'Party toolbar must keep the same slots after starting');
+    const choiceOrder = await page1.locator('.is-party-play').evaluate(shell => shell.querySelector('.tod-choice-spotlight').compareDocumentPosition(shell.querySelector('.party-responder')));
+    assert.ok(choiceOrder & 4, 'Choice card must precede the responder');
     await page1.click('[data-action="tod-pick"][data-kind="truth"]');
     await page1.waitForSelector('#tod-timer-chip');
-    assert.equal((await page1.locator('#tod-timer-chip').textContent())?.trim(), '▶ Таймер 30с', 'Truth card must show manual unstarted timer');
+    assert.equal((await page1.locator('#tod-timer-chip').textContent())?.trim(), '▶ Таймер 5:00', 'Truth card must show manual unstarted timer');
     await page1.click('#tod-timer-chip');
     const startedCls = await page1.locator('#tod-timer-chip').getAttribute('class');
+    assert.match((await page1.locator('#tod-timer-chip').textContent()) || '', /^⏸ [45]:/);
     assert.ok(startedCls?.includes('is-running'), 'Clicking timer chip must start countdown');
     await page1.click('#tod-timer-chip');
     const pausedCls = await page1.locator('#tod-timer-chip').getAttribute('class');
     assert.ok(!pausedCls?.includes('is-running'), 'Clicking timer chip again must pause countdown');
-    await onCheck('Таймер 30с: ручной запуск и пауза');
+    await onCheck('Таймер 5:00: ручной запуск и пауза');
     await page1.waitForSelector('[data-action="tod-complete"]');
     await page1.click('[data-action="back-unify"]');
 
@@ -216,8 +258,10 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page2.fill('input[data-company-idx="2"]', 'Лера');
     await page2.click('[data-action="company-done"]');
     await page2.waitForSelector('[data-action="new-game"]');
+    const emptyMenu = await aliasMenuGeometry(page2);
     await page2.click('[data-action="new-game"]');
     await page2.waitForSelector('[data-action="start-game"]');
+    await checkAliasScroll(page2);
     const syncedValues = await page2.evaluate(() =>
       [...document.querySelectorAll('input[data-field="player"]')].map(i => i.value)
     );
@@ -228,6 +272,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page2.click('[data-action="shuffle-teams"]');
     await page2.click('[data-action="setup-step"][data-step="2"]');
     await page2.waitForSelector('[data-action="set-allow-repeats"]');
+    await checkAliasScroll(page2);
     assert.equal(await page2.locator('#setup-word-count').count(), 0, 'Online Alias setup must hide word count gauge');
     await onCheck('Alias: онлайн-режим скрывает запас слов');
     await page2.click('[data-action="start-game"]');
@@ -241,7 +286,39 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page2.waitForSelector('[data-action="resume-timer"]');
     await page2.click('[data-action="resume-timer"]');
     await page2.waitForSelector('[data-action="pause-timer"]');
+    const victoryCorner = await page2.evaluate(async () => {
+      const { createWinterCanvas } = await import('./src/ui/ambient-canvas.js?v=62');
+      const canvas = document.createElement('canvas');
+      const winter = createWinterCanvas(canvas);
+      try {
+        winter.setWorldPos({ x: -1, y: 0 }, 0);
+        winter.setScene('finished');
+        await new Promise(requestAnimationFrame);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ff00ff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        return [...ctx.getImageData(0, 0, 1, 1).data];
+      } finally { winter.destroy(); }
+    });
+    assert.deepEqual(victoryCorner, [22, 33, 66, 255], 'Victory zoom must repaint stale edge pixels');
     await onCheck('Alias: начало хода, верно, пропуск, отмена, пауза и продолжение');
+    await page2.click('[data-action="pause-timer"]');
+    await page2.click('[data-action="back"]');
+    await page2.waitForSelector('[data-action="start-game"]');
+    await page2.click('[data-action="back"]');
+    await page2.waitForSelector('[data-action="resume-game"]');
+    assert.deepEqual(await aliasMenuGeometry(page2), emptyMenu);
+    await page2.click('[data-action="ask-discard-game"]');
+    await page2.click('[data-action="confirm-discard-game"]');
+    await page2.waitForSelector('[data-action="resume-game"]', { state: 'detached' });
+    assert.deepEqual(await aliasMenuGeometry(page2), emptyMenu, 'Deleting a saved match must not change the remaining menu layout');
+    await onCheck('Alias: одинаковый масштаб меню с партией и после её удаления');
+    await page2.click('[data-action="open-words"]');
+    await page2.waitForSelector('.pack-list');
+    assert.equal(await page2.locator('[data-action="set-words-filter"]').count(), 0);
+    assert.equal(await page2.locator('.setup-more').count(), 0);
     await ctx2.close();
 
     assert.equal(errors.length, 0, `Browser errors detected:\n${errors.join('\n')}`);

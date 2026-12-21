@@ -1,4 +1,4 @@
-import { createUnifySceneEngine } from './unify-scene.js?v=46';
+import { createUnifySceneEngine } from './unify-scene.js?v=62';
 
 /**
  * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:
@@ -697,6 +697,12 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     unify.advanceTimers(dt, reduceMotion());
 
     const light = isLightTheme();
+    // Zooming out on results exposes the canvas edges. Paint the entire backing
+    // store before applying camera transforms so previous frames cannot smear.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = light ? '#4d7cc4' : '#162142';
+    ctx.fillRect(0, 0, vW, vH);
     const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
     if (!unify.isAliasSettled()) {
       unify.drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion(), light);
@@ -743,7 +749,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       fxCtx.clearRect(0, 0, vW, vH);
     }
 
-    if (!reduceMotion() && (isVictory || now < celebrationEnd)) {
+    if (!reduceMotion() && now < celebrationEnd) {
       fwCooldown -= dt;
       if (fwCooldown <= 0) {
         launchFirework();
@@ -810,6 +816,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   return {
     setScene(nextScene) {
       const next = nextScene || 'home';
+      if (next !== scene && !['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(next)) { fireworks.length = 0; particles.length = 0; celebrationEnd = 0; }
       if (next !== scene && ['finished', 'roundFinished', 'roundResult'].includes(next)) {
         celebrationEnd = performance.now() + 2600;
         launchFirework(0.28);

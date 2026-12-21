@@ -303,6 +303,14 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     hitboxes.push({ id: 'cat', x: cx - 12, y: cy - 13, w: 24, h: 20 });
   }
 
+  // The card participates in document layout; follow its reserved scene space
+  // while scrolling instead of keeping responders behind the question.
+  function partySceneY(game, vH, fallback) {
+    const rect = globalThis.document?.querySelector?.(`[data-party-scene="${game}"]`)?.getBoundingClientRect?.();
+    const screenHeight = globalThis.innerHeight || globalThis.document?.documentElement?.clientHeight;
+    return rect && screenHeight ? Math.round((rect.top + rect.height * 0.65) / screenHeight * vH) : fallback;
+  }
+
   function drawRoomPlayers(ctx, treeX, fx, groundY, wTod, elapsed) {
     if (!['tod-play', 'never-play'].includes(tod.screen) || wTod < 0.7 || !tod.players.length) return;
     const players = tod.players;
@@ -555,7 +563,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
 
     const descendShift = (1 - wLake) * 28;
     const horizonY = Math.round(vH * 0.27 + descendShift * 0.5);
-    const pierY = Math.round(vH * 0.455 + descendShift);
+    const pierY = partySceneY('never', vH, Math.round(vH * 0.455 + descendShift));
 
     // 1. Starry Night Sky over Mountain Lake (adapts mood to Company / Life / Spicy)
     const skyTop = mixMultiStop([[0, '#09142b'], [0.5, '#13122c'], [1, '#16071b']], heatMood);
@@ -863,7 +871,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       }
     }
 
-    const groundY = Math.round(vH * 0.54 - wTod * (vH * 0.08));
+    const groundY = partySceneY('tod', vH, Math.round(vH * 0.54 - wTod * (vH * 0.08)));
     const mtnDark = mixColor('#221f42', '#2b416c', wAlias);
     const mtnDarkTod = mixColor(mtnDark, '#18101c', wTod);
     const mtnPeak = mixColor('#706594', '#dbe7f8', wAlias);

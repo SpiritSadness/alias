@@ -11,7 +11,11 @@ export function teamColor(team, index = 0) {
 export function selectedCategories(settings) {
   return Array.isArray(settings.categories) ? [...new Set(settings.categories.filter(value => typeof value === 'string' && value !== 'all'))] : settings.category && settings.category !== 'all' ? [settings.category] : [];
 }
+export function isAliasWord(word) {
+  return typeof word?.text === 'string' && Boolean(word.text.trim()) && !/\s/u.test(word.text.trim());
+}
 export function matchesWordSettings(word, settings) {
+  if (!isAliasWord(word)) return false;
   const categories = selectedCategories(settings);
   return (categories.length ? categories.includes(word.category) : word.category !== 'adult')
     && (settings.mode === 'classic' || !settings.difficulty || settings.difficulty === 'mixed' || word.difficulty === settings.difficulty);

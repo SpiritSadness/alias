@@ -6,36 +6,36 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=57';
-import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=58';
+import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=62';
 import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=58';
 import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=46';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=56';
-import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=46';
-import { createInitialDraft } from '../src/engine/game-state.js?v=46';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=62';
+import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=62';
+import { createInitialDraft } from '../src/engine/game-state.js?v=62';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=59';
-import { createAppSettings } from '../src/services/app-settings.js?v=59';
+} from '../src/controllers/setup-actions.js?v=62';
+import { createAppSettings } from '../src/services/app-settings.js?v=62';
 import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=59';
 import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=47';
 import { createWakeLockManager } from '../src/services/wake-lock.js?v=47';
 import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=47';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=59';
-import { createCardDeck } from '../src/services/card-deck.js?v=56';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=62';
+import { createCardDeck } from '../src/services/card-deck.js?v=62';
 import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=51';
 import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=49';
-import { createWordPool } from '../src/services/word-pool.js?v=45';
+import { createWordPool } from '../src/services/word-pool.js?v=62';
 import { WORDS } from '../words.js?v=41';
-import { renderHomeView } from '../src/ui/home-view.js?v=59';
-import { renderSetupView } from '../src/ui/setup-view.js?v=59';
-import { renderWordsView } from '../src/ui/words-view.js?v=59';
+import { renderHomeView } from '../src/ui/home-view.js?v=62';
+import { renderSetupView } from '../src/ui/setup-view.js?v=62';
+import { renderWordsView } from '../src/ui/words-view.js?v=62';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=59';
+} from '../src/ui/unify-view.js?v=62';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -315,7 +315,8 @@ test('AppSettings, Entitlements, WakeLock, and Family Mode filter work cleanly a
     hapticsEnabled: true,
     ambientEnabled: false,
     hideAdult: false,
-    offlineOnly: false
+    offlineOnly: false,
+    masterVolume: 80, buttonVolume: 25, effectsVolume: 60, ambientVolume: 65
   });
   settings.toggle('hideAdult');
   settings.set('ambientEnabled', true);
@@ -443,21 +444,20 @@ test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Da
   assert.equal(shuffleAliasTeams(d, { random: () => 0 }), true);
   assert.equal(d.teams.flatMap(t => t.players).sort().join(','), 'Дима,Катя,Лера,Саша');
 
-  // ToD manual 30s countdown timer appears on Truth, Dare & Fant without auto-starting
+  // ToD manual five-minute countdown timer appears on Truth, Dare & Fant without auto-starting
   const todSetupOn = renderTodSetupView({
     tod: { heat: 'party', turnMode: 'wheel', timerEnabled: true, customDraftKind: 'truth', players: [] }
   });
-  assert.match(todSetupOn, /Таймер 30с: Вкл/);
-  assert.match(todSetupOn, /Обратный отсчёт 30с/);
+  assert.doesNotMatch(todSetupOn, /data-action="tod-toggle-timer"/);
   for (const kind of ['truth', 'dare', 'fant']) {
     const cardHtml = renderTodPlayView({
       tod: {
         heat: 'party', turnMode: 'wheel', wheelAngle: 0, spinning: false, revealing: false,
         wheelLanded: true, chosenIdx: 0, promptKind: kind, promptText: 'Test',
-        timerEnabled: true, timerLeftSec: 30, timerRunning: false, players: []
+        timerEnabled: true, timerLeftSec: 300, timerRunning: false, players: []
       }
     });
-    assert.match(cardHtml, /▶ Таймер 30с/);
+    assert.match(cardHtml, /▶ Таймер 5:00/);
   }
 
   const preSpinHtml = renderTodPlayView({

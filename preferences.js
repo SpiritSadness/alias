@@ -3,65 +3,81 @@ let soundEnabled = true;
 try { soundEnabled = localStorage.getItem('alias-sound') !== 'off'; } catch { /* Defaults are usable without storage. */ }
 let audioContext;
 let masterGain;
+let buttonGain, effectsGain, ambientGain;
+let volumes = { masterVolume: 80, buttonVolume: 25, effectsVolume: 60, ambientVolume: 65 };
 let ambientEnabled = false;
 let ambientNodes = null;
 const ACTIVE_MASTER_GAIN = 2.4;
 
+function ramp(param, value, seconds = 0.08) {
+  const now = audioContext.currentTime;
+  param.cancelScheduledValues?.(now);
+  param.setValueAtTime(param.value, now);
+  param.linearRampToValueAtTime(value, now + seconds);
+}
+
+export function setAudioVolumes(settings = {}) {
+  for (const key of Object.keys(volumes)) {
+    if (typeof settings[key] === 'number' && Number.isFinite(settings[key])) volumes[key] = Math.min(100, Math.max(0, settings[key]));
+  }
+  if (!audioContext || !masterGain) return;
+  ramp(masterGain.gain, soundEnabled ? ACTIVE_MASTER_GAIN * (volumes.masterVolume / 100) ** 2 : 0);
+  ramp(buttonGain.gain, (volumes.buttonVolume / 100) ** 2);
+  ramp(effectsGain.gain, (volumes.effectsVolume / 100) ** 2);
+  ramp(ambientGain.gain, (volumes.ambientVolume / 100) ** 2);
+}
+
 function stopAmbientNodes() {
-  if (!ambientNodes) return;
-  try { ambientNodes.src?.stop?.(); } catch { /* ignore */ }
-  try { ambientNodes.lfo?.stop?.(); } catch { /* ignore */ }
-  try { ambientNodes.src?.disconnect?.(); } catch { /* ignore */ }
-  try { ambientNodes.filter?.disconnect?.(); } catch { /* ignore */ }
-  try { ambientNodes.lfo?.disconnect?.(); } catch { /* ignore */ }
-  try { ambientNodes.lfoGain?.disconnect?.(); } catch { /* ignore */ }
-  try { ambientNodes.outGain?.disconnect?.(); } catch { /* ignore */ }
+  const nodes = ambientNodes;
+  if (!nodes) return;
   ambientNodes = null;
+  ramp(nodes.outGain.gain, 0, 0.06);
+  nodes.src.onended = () => {
+    nodes.src.disconnect(); nodes.filter.disconnect(); nodes.outGain.disconnect();
+  };
+  try { nodes.src.stop(audioContext.currentTime + 0.07); } catch { nodes.src.onended(); }
 }
 
 function syncAmbientNodes() {
   const shouldPlay = Boolean(ambientEnabled && soundEnabled && typeof document !== 'undefined' && !document.hidden);
-  if (!shouldPlay || !audioContext || !masterGain || audioContext.state !== 'running') {
-    if (!ambientEnabled || !soundEnabled || document?.hidden) stopAmbientNodes();
-    return;
-  }
-  if (ambientNodes) return;
+  if (!shouldPlay) { stopAmbientNodes(); return; }
+  if (!audioContext || !masterGain || audioContext.state !== 'running' || ambientNodes) return;
   if (typeof audioContext.createBuffer !== 'function' || typeof audioContext.createBufferSource !== 'function' || typeof audioContext.createBiquadFilter !== 'function') return;
+  let src, filter, outGain;
   try {
     const rate = audioContext.sampleRate || 22050;
-    const len = rate * 2;
+    const len = rate * 12;
+    const fade = Math.round(rate * 0.5);
     const buf = audioContext.createBuffer(1, len, rate);
     const data = buf.getChannelData(0);
-    let last = 0;
+    let last = 0, mean = 0;
     for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      last = (last + 0.025 * white) / 1.025;
-      data[i] = last * 2.2;
+      last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04;
+      data[i] = last * 2.4;
+      mean += data[i];
     }
-    const src = audioContext.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-
-    const filter = audioContext.createBiquadFilter();
+    mean /= len;
+    for (let i = 0; i < len; i++) data[i] -= mean;
+    // End the loop on the samples immediately preceding loopStart: no seam click.
+    for (let i = 0; i < fade; i++) {
+      const mix = i / (fade - 1);
+      data[len - fade + i] = data[len - fade + i] * (1 - mix) + data[i] * mix;
+    }
+    src = audioContext.createBufferSource();
+    src.buffer = buf; src.loop = true; src.loopStart = fade / rate; src.loopEnd = len / rate;
+    filter = audioContext.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(240, audioContext.currentTime);
-
-    const outGain = audioContext.createGain();
-    outGain.gain.setValueAtTime(0.032, audioContext.currentTime);
-
-    const lfo = audioContext.createOscillator();
-    const lfoGain = audioContext.createGain();
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(0.22, audioContext.currentTime);
-    lfoGain.gain.setValueAtTime(0.012, audioContext.currentTime);
-    lfo.connect(lfoGain).connect(outGain.gain);
-
-    src.connect(filter).connect(outGain).connect(masterGain);
-    src.start();
-    lfo.start();
-    ambientNodes = { src, filter, outGain, lfo, lfoGain };
+    filter.frequency.setValueAtTime(650, audioContext.currentTime);
+    filter.Q?.setValueAtTime(0.35, audioContext.currentTime);
+    outGain = audioContext.createGain();
+    outGain.gain.setValueAtTime(0, audioContext.currentTime);
+    outGain.gain.linearRampToValueAtTime(0.24, audioContext.currentTime + 0.6);
+    src.connect(filter).connect(outGain).connect(ambientGain);
+    ambientNodes = { src, filter, outGain };
+    src.start(0, src.loopStart);
   } catch {
-    stopAmbientNodes();
+    try { src?.disconnect(); filter?.disconnect(); outGain?.disconnect(); } catch { /* Optional audio. */ }
+    ambientNodes = null;
   }
 }
 
@@ -90,10 +106,11 @@ export function renderPreferences() {
 export function unlockAudio() {
   if (!soundEnabled) return;
   try {
+    if (audioContext?.state === 'closed') { audioContext = null; masterGain = null; buttonGain = effectsGain = ambientGain = null; ambientNodes = null; }
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
     if (!masterGain) {
       masterGain = audioContext.createGain();
-      masterGain.gain.setValueAtTime(soundEnabled ? ACTIVE_MASTER_GAIN : 0, audioContext.currentTime);
+      masterGain.gain.setValueAtTime(soundEnabled ? ACTIVE_MASTER_GAIN * (volumes.masterVolume / 100) ** 2 : 0, audioContext.currentTime);
       if (typeof audioContext.createDynamicsCompressor === 'function') {
         const compressor = audioContext.createDynamicsCompressor();
         compressor.threshold.setValueAtTime(-6, audioContext.currentTime);
@@ -106,7 +123,14 @@ export function unlockAudio() {
         masterGain.connect(audioContext.destination);
       }
     }
-    if (audioContext.state === 'suspended') audioContext.resume().then(syncAmbientNodes).catch(() => {});
+    if (!buttonGain) {
+      buttonGain = audioContext.createGain(); effectsGain = audioContext.createGain(); ambientGain = audioContext.createGain();
+      buttonGain.gain.setValueAtTime((volumes.buttonVolume / 100) ** 2, audioContext.currentTime);
+      effectsGain.gain.setValueAtTime((volumes.effectsVolume / 100) ** 2, audioContext.currentTime);
+      ambientGain.gain.setValueAtTime((volumes.ambientVolume / 100) ** 2, audioContext.currentTime);
+      buttonGain.connect(masterGain); effectsGain.connect(masterGain); ambientGain.connect(masterGain);
+    }
+    if (['suspended', 'interrupted'].includes(audioContext.state)) audioContext.resume().then(syncAmbientNodes).catch(() => {});
     else syncAmbientNodes();
   } catch { /* Audio is optional. */ }
 }
@@ -179,7 +203,7 @@ const melodies = {
 };
 
 export function playSound(kind = 'tap') {
-  if (!soundEnabled || document.hidden) return;
+  if (!soundEnabled || typeof document === 'undefined' || document.hidden) return;
   unlockAudio();
   if (!audioContext) return;
   const context = audioContext;
@@ -197,17 +221,18 @@ export function playSound(kind = 'tap') {
       gain.gain.setValueAtTime(0, now + note.d);
       gain.gain.linearRampToValueAtTime(note.gain ?? 0.24, now + note.d + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0012, now + note.d + note.dur);
-      oscillator.connect(gain).connect(masterGain);
+      oscillator.connect(gain).connect(['tap', 'swoosh'].includes(kind) ? buttonGain : effectsGain);
       oscillator.start(now + note.d);
       oscillator.stop(now + note.d + note.dur + 0.02);
       oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
     }
   };
-  if (context.state === 'suspended') context.resume().then(() => { syncAmbientNodes(); play(); }).catch(() => {});
+  if (['suspended', 'interrupted'].includes(context.state)) context.resume().then(() => { syncAmbientNodes(); play(); }).catch(() => {});
   else { syncAmbientNodes(); play(); }
 }
 
 export function syncAudioVisibility() {
+  if (typeof document !== 'undefined' && !document.hidden && soundEnabled) unlockAudio();
   syncAmbientNodes();
 }
 
@@ -222,7 +247,7 @@ export function togglePreference(action) {
   } else {
     soundEnabled = !soundEnabled;
     if (masterGain && audioContext) {
-      masterGain.gain.setValueAtTime(soundEnabled ? ACTIVE_MASTER_GAIN : 0, audioContext.currentTime);
+      ramp(masterGain.gain, soundEnabled ? ACTIVE_MASTER_GAIN * (volumes.masterVolume / 100) ** 2 : 0);
     }
     try { localStorage.setItem('alias-sound', soundEnabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
     syncAmbientNodes();

@@ -4616,3 +4616,50 @@ dialog.install-dialog .field-note {
   .unify-sky-window, .unify-sky-window.is-hub-sky, .unify-sky-window.is-lake-sky { min-height: 28px; }
   .home-sky-spacer { min-height: 28px; }
 }
+
+/* Stable party toolbar: identical slots in setup and gameplay. */
+.unify-header.party-header {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.party-header .party-back { grid-column: 1 / 3; grid-row: 1; justify-self: stretch; }
+.party-header .party-company { grid-column: 3 / 5; grid-row: 1; justify-self: stretch; }
+.party-header .party-info { grid-column: 2; grid-row: 2; justify-self: end; }
+.party-header .unify-sound-btn { grid-column: 3; grid-row: 2; justify-self: end; }
+.party-header .party-home { grid-column: 4; grid-row: 2; justify-self: end; }
+.is-party-play .tod-table-stage { flex: 0 0 auto; }
+.party-responder { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 20px; }
+.party-responder .tod-circle-strip { margin-top: 2px; }
+.party-scene-space { height: 170px; min-height: 170px; flex: 0 0 170px; pointer-events: none; }
+.unify-volume-panel { margin-top: 16px; border-top: 1px solid #9a6f42; padding-top: 12px; }
+.unify-volume-panel summary { font: 700 17px var(--font-display); color: #ffe8a8; cursor: pointer; }
+.unify-volume-row { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; font-size: 15px; }
+.unify-volume-row > span { display: flex; justify-content: space-between; gap: 12px; }
+.unify-volume-row output { min-width: 4ch; text-align: right; color: #ffe8a8; }
+.unify-volume-row input { width: 100%; margin: 0; min-height: 48px; accent-color: #efbd65; }
+/* Scrolling an Alias setup panel must never turn into sideways panning. */
+.wizard-panel { min-width: 0; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y; }
+.wizard-panel :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+.wizard-panel .segmented { grid-auto-columns: minmax(0, 1fr); }
+.wizard-panel .num-inline { flex-wrap: wrap; }
+.wizard-panel .num-inline .preset-chips { min-width: 0; }
+.wizard-panel .setup-subbar-tools > * { min-width: 0; }
+@media (max-width: 600px), (pointer: coarse) and (max-width: 960px) {
+  .home-dock .sub-grid, .home-dock .home-actions-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .home-dock { gap: 14px; }
+  .home-dock .sd-btn { min-height: 84px; font-size: 21px; padding: 18px 14px; }
+  .home-dock .btn-cap { font-size: 16px; line-height: 1.35; }
+  .home-dock .resume-main { min-height: 104px; }
+  .resume-title-row { font-size: 21px; }
+  .resume-chip-inline { font-size: 14px; }
+  .party-header .unify-mini-btn { height: 48px; min-width: 48px; }
+  .wizard-panel .stardew-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wizard-panel .tab-item { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+}
+
+.wizard-panel > .holly-tr { right: 4px; }
+.wizard-panel > .holly-tl { left: 4px; }

@@ -52,13 +52,14 @@ const labels = {
   'shuffle-teams': 'Перемешиваю команды', 'setup-step': 'Перехожу к правилам Alias',
   'start-game': 'Запускаю партию Alias', 'start-turn': 'Начинаю ход', 'correct': 'Отмечаю верное слово',
   'skip': 'Пропускаю слово', 'undo': 'Отменяю действие', 'pause-timer': 'Ставлю ход на паузу',
-  'resume-timer': 'Продолжаю ход'
+  'resume-timer': 'Продолжаю ход', 'back': 'Возвращаюсь на предыдущий экран',
+  'ask-discard-game': 'Проверяю удаление тестовой партии', 'confirm-discard-game': 'Убираю тестовую партию', 'open-words': 'Проверяю онлайн-словарь'
 };
 
 function actionLabel(method, selector, value) {
   if (method === 'goto') return 'Загружаю свежую сборку Unify';
   if (method === 'fill') return `Ввожу имя: ${value}`;
-  if (selector === '#tod-timer-chip') return 'Запускаю / приостанавливаю таймер 30с';
+  if (selector === '#tod-timer-chip') return 'Запускаю / приостанавливаю таймер 5:00';
   if (selector.includes('hideAdult')) return 'Включаю режим «Без 18+»';
   if (selector.includes('offlineOnly')) return 'Переключаю в «Только офлайн»';
   const action = selector.match(/data-action="([^"]+)"/)?.[1];

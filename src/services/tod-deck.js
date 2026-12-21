@@ -1,5 +1,5 @@
 import { TOD_PROMPTS } from '../data/tod-prompts.js?v=57';
-import { createCardDeck } from './card-deck.js?v=56';
+import { createCardDeck } from './card-deck.js?v=62';
 
 const SEEN_STORAGE_KEY = 'unify-tod-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-custom-tod-v1';
@@ -14,7 +14,7 @@ export function totalTodDeckSize({ hideAdult = false } = {}) {
 }
 
 /** Persistent non-repeating Truth-or-Dare deck manager with custom cards. */
-export function createTodDeck({ storage = null, random = Math.random } = {}) {
+export function createTodDeck({ storage = null, random = Math.random, getCachedCards = () => [] } = {}) {
   const VALID_HEATS = ['chill', 'party', 'hot'];
 
   function normalizeCard(raw, { requireId = false } = {}) {
@@ -45,12 +45,12 @@ export function createTodDeck({ storage = null, random = Math.random } = {}) {
   });
 
   function bucketFor(heat, kind) {
-    if (kind === 'fant') return TOD_PROMPTS.fants;
+    if (kind === 'fant') return deck.mergeCards(TOD_PROMPTS.fants, getCachedCards().filter(c => c.kind === 'fant'));
     const h = TOD_PROMPTS[heat] ? heat : 'party';
     const k = kind === 'dare' ? 'dare' : 'truth';
     const base = TOD_PROMPTS[h][k] || TOD_PROMPTS.party.truth;
     const extra = deck.getCustomCards(c => c.heat === h && c.kind === k);
-    return extra.length ? [...base, ...extra] : base;
+    return deck.mergeCards([...base, ...extra], getCachedCards().filter(c => c.heat === h && c.kind === k));
   }
 
   const lastToneByBucket = new Map();
@@ -83,8 +83,8 @@ export function createTodDeck({ storage = null, random = Math.random } = {}) {
         };
       }
       stats.fants = {
-        fresh: deck.countFresh(TOD_PROMPTS.fants),
-        total: TOD_PROMPTS.fants.length
+        fresh: deck.countFresh(bucketFor('fants', 'fant')),
+        total: bucketFor('fants', 'fant').length
       };
       stats.customTotal = hideAdult
         ? allCustom.filter(c => c.heat !== 'hot').length
@@ -116,12 +116,20 @@ export function createTodDeck({ storage = null, random = Math.random } = {}) {
     reset(heat = null) {
       if (!heat) {
         deck.resetBucket(null);
+      } else if (heat === 'fants') {
+        deck.resetBucket(bucketFor('fants', 'fant'));
       } else if (TOD_PROMPTS[heat]) {
         deck.resetBucket([...bucketFor(heat, 'truth'), ...bucketFor(heat, 'dare')]);
       }
     },
 
     /** Snapshot seen IDs (useful in tests). */
+    markSeen(id) {
+      for (const heat of VALID_HEATS) for (const kind of ['truth', 'dare']) bucketFor(heat, kind);
+      bucketFor('fants', 'fant');
+      deck.markSeen(id);
+    },
+
     getSeenIds() {
       return deck.getSeenIds();
     },

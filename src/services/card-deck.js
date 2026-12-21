@@ -14,6 +14,7 @@ export function createCardDeck({
 } = {}) {
   const seen = new Set();
   let customCards = [];
+  const knownAliases = new Map();
 
   function load() {
     if (!storage) return;
@@ -65,18 +66,53 @@ export function createCardDeck({
     return suffix ? `${base}-${suffix}` : base;
   }
 
+  const idsFor = card => [card.id, ...(card.aliasIds || [])];
+  const isSeen = card => idsFor(card).some(id => seen.has(id));
+  const textKey = card => card.text.normalize('NFKC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/\s+/gu, ' ').trim();
+
   return {
+    mergeCards(base = [], extra = []) {
+      const merged = [], byId = new Map(), byText = new Map();
+      for (const card of [...base, ...extra]) {
+        if (!card || typeof card.id !== 'string' || typeof card.text !== 'string') continue;
+        const key = textKey(card);
+        const match = byId.get(card.id) || byText.get(key);
+        if (match) {
+          if (card.id !== match.id && !match.aliasIds.includes(card.id)) match.aliasIds.push(card.id);
+          byId.set(card.id, match);
+          byText.set(key, match);
+        } else {
+          const copy = { ...card, aliasIds: [] };
+          merged.push(copy); byId.set(card.id, copy); byText.set(key, copy);
+        }
+      }
+      for (const card of merged) {
+        const ids = idsFor(card);
+        for (const id of ids) knownAliases.set(id, ids);
+      }
+      return merged;
+    },
+
+    markSeen(id) {
+      if (typeof id !== 'string' || !id) return;
+      let changed = false;
+      for (const alias of knownAliases.get(id) || [id]) {
+        if (!seen.has(alias)) { seen.add(alias); changed = true; }
+      }
+      if (changed) saveSeen();
+    },
+
     drawFromBucket(cards, { excludeId = null, prefer = null } = {}) {
-      let pool = cards.filter(c => !seen.has(c.id) && c.id !== excludeId);
+      let pool = cards.filter(c => !isSeen(c) && !idsFor(c).includes(excludeId));
       let cycled = false;
       if (!pool.length) {
-        const anyUnseenWithoutExclude = cards.filter(c => !seen.has(c.id));
+        const anyUnseenWithoutExclude = cards.filter(c => !isSeen(c));
         if (anyUnseenWithoutExclude.length) {
           pool = anyUnseenWithoutExclude;
         } else {
-          for (const c of cards) seen.delete(c.id);
+          for (const c of cards) for (const id of idsFor(c)) seen.delete(id);
           cycled = true;
-          pool = cards.filter(c => c.id !== excludeId);
+          pool = cards.filter(c => !idsFor(c).includes(excludeId));
           if (!pool.length) pool = cards;
         }
       }
@@ -84,15 +120,15 @@ export function createCardDeck({
       const drawPool = preferred.length ? preferred : pool;
       const chosen = drawPool[Math.floor(random() * drawPool.length) % drawPool.length];
       if (chosen?.id) {
-        seen.add(chosen.id);
+        for (const id of idsFor(chosen)) seen.add(id);
         saveSeen();
       }
-      const remaining = cards.filter(c => !seen.has(c.id)).length;
+      const remaining = cards.filter(c => !isSeen(c)).length;
       return { card: chosen, remaining, total: cards.length, cycled };
     },
 
     countFresh(cards) {
-      return cards.filter(c => !seen.has(c.id)).length;
+      return cards.filter(c => !isSeen(c)).length;
     },
 
     getCustomCards(predicate = null) {
@@ -141,7 +177,7 @@ export function createCardDeck({
       if (!cards) {
         seen.clear();
       } else {
-        for (const c of cards) seen.delete(c.id);
+        for (const c of cards) for (const id of idsFor(c)) seen.delete(id);
       }
       saveSeen();
     },

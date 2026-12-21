@@ -1,5 +1,5 @@
 import { NEVER_PROMPTS } from '../data/never-prompts.js?v=46';
-import { createCardDeck } from './card-deck.js?v=56';
+import { createCardDeck } from './card-deck.js?v=62';
 
 const SEEN_STORAGE_KEY = 'unify-never-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-never-custom-v1';
@@ -14,7 +14,7 @@ export function totalNeverDeckSize({ hideAdult = false } = {}) {
 }
 
 /** Persistent non-repeating deck manager for «Я никогда не…» with custom cards. */
-export function createNeverDeck({ storage = null, random = Math.random } = {}) {
+export function createNeverDeck({ storage = null, random = Math.random, getCachedCards = () => [] } = {}) {
   function cleanCardText(raw) {
     return String(raw || '')
       .trim()
@@ -52,18 +52,18 @@ export function createNeverDeck({ storage = null, random = Math.random } = {}) {
     if (vibe === 'all') {
       const baseSpicy = hideAdult ? [] : NEVER_PROMPTS.spicy.map(c => ({ ...c, vibe: 'spicy' }));
       const allowedCustom = deck.getCustomCards(c => !hideAdult || c.vibe !== 'spicy');
-      return [
+      return deck.mergeCards([
         ...NEVER_PROMPTS.company.map(c => ({ ...c, vibe: 'company' })),
         ...NEVER_PROMPTS.life.map(c => ({ ...c, vibe: 'life' })),
         ...baseSpicy,
         ...allowedCustom
-      ];
+      ], getCachedCards().filter(c => ['company', 'life', 'spicy', 'all'].includes(c.vibe) && (!hideAdult || c.vibe !== 'spicy')));
     }
     const rawKey = hideAdult && vibe === 'spicy' ? 'company' : vibe;
     const key = NEVER_PROMPTS[rawKey] ? rawKey : 'company';
     const base = NEVER_PROMPTS[key].map(c => ({ ...c, vibe: key }));
     const extra = deck.getCustomCards(c => (c.vibe === key || c.vibe === 'all') && (!hideAdult || c.vibe !== 'spicy'));
-    return extra.length ? [...base, ...extra] : base;
+    return deck.mergeCards([...base, ...extra], getCachedCards().filter(c => (c.vibe === key || c.vibe === 'all') && (!hideAdult || c.vibe !== 'spicy')));
   }
 
   return {
@@ -116,6 +116,8 @@ export function createNeverDeck({ storage = null, random = Math.random } = {}) {
         deck.resetBucket(bucketFor(vibe));
       }
     },
+
+    markSeen(id) { bucketFor('all'); deck.markSeen(id); },
 
     getSeenIds() {
       return deck.getSeenIds();

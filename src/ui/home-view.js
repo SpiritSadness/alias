@@ -1,6 +1,6 @@
-import { teamColor } from '../../game-rules.js?v=41';
-import { isGameResumable } from '../engine/game-state.js?v=46';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=46';
+import { teamColor } from '../../game-rules.js?v=62';
+import { isGameResumable } from '../engine/game-state.js?v=62';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=62';
 
 export const HERO_PREVIEW_WORDS = [
   'Alias',
@@ -60,6 +60,7 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
           </button>
           <button class="sd-icon-btn resume-discard" type="button" data-action="ask-discard-game" aria-label="Закрыть незавершённую партию" title="Сбросить незавершённую партию">${PX_TRASH}</button>
         </div>
+      ` : ''}
         <div class="home-actions-row">
           <button class="sd-btn parchment btn-mini" type="button" data-action="new-game">
             <span>Новая игра</span>
@@ -74,19 +75,6 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
             <span class="btn-cap">${esc(wordsCap)}</span>
           </button>
         </div>
-      ` : `
-        <button class="sd-btn button-full" type="button" data-action="new-game">${PX_STAR}<span>Новая игра</span></button>
-        <div class="sub-grid">
-          <button class="sd-btn parchment btn-sub" type="button" data-action="open-stats">
-            <span class="btn-inline">${PX_CHART}<span>Статистика</span></span>
-            <span class="btn-cap">${esc(statsCap)}</span>
-          </button>
-          <button class="sd-btn parchment btn-sub" type="button" data-action="open-words">
-            <span class="btn-inline">${PX_SCROLL}<span>Словарь</span></span>
-            <span class="btn-cap">${esc(wordsCap)}</span>
-          </button>
-        </div>
-      `}
     </section>
   </main>
   <dialog class="sd-panel sheet-dialog" id="discard-game-dialog" aria-labelledby="discard-game-title">

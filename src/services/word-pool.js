@@ -1,4 +1,4 @@
-import { matchesWordSettings, selectedCategories } from '../../game-rules.js?v=41';
+import { matchesWordSettings, selectedCategories, isAliasWord } from '../../game-rules.js?v=62';
 
 /**
  * Indexed word-pool helper that avoids scanning and normalizing the full
@@ -11,6 +11,7 @@ export function createWordPool(words, initialSeen = new Set()) {
   const nonAdultWords = [];
   const byCategory = new Map();
   for (const word of words) {
+    if (!isAliasWord(word)) continue;
     if (word.category !== 'adult') nonAdultWords.push(word);
     let bucket = byCategory.get(word.category);
     if (!bucket) {
