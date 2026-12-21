@@ -1,4 +1,4 @@
-const CACHE = 'unify-static-v60';
+const CACHE = 'unify-static-v61';
 const FILES = [
   './',
   './index.html',
@@ -16,10 +16,10 @@ const FILES = [
   './assets/fonts/alias-font-10.woff2',
   './assets/fonts/alias-font-11.woff2',
   './assets/fonts/alias-font-12.woff2',
-  './styles.css?v=59',
+  './styles.css?v=61',
   './appearance.js?v=30',
-  './entry.js?v=60',
-  './app.js?v=60',
+  './entry.js?v=61',
+  './app.js?v=61',
   './game-rules.js?v=41',
   './play-modes.js?v=43',
   './history.js?v=41',

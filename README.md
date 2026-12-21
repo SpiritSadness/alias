@@ -38,6 +38,7 @@ npm ci                           # Установка зависимостей
 npm run build                    # Чистая сборка dist/ по allowlist из sw.js
 npm test                         # Все юнит-тесты (включая PWA-манифест и бэкенд)
 npm run test:e2e                 # E2E-прогон dist/ в headless Chromium/Chrome
+npm run test:mobile              # Сенсорные кнопки и карточки: 5 размеров экрана
 npm run test:lab                 # Наблюдаемые E2E: http://127.0.0.1:4174/
 npm run cap:sync                 # Сборка dist/ и синхронизация с android/
 node .dev/server.mjs             # Локальная студия предпросмотра (http://127.0.0.1:4173/)
@@ -72,3 +73,5 @@ Workflow [`.github/workflows/android-build.yml`](./.github/workflows/android-bui
 Cloudflare API в этом сценарии подменяется воспроизводимыми ответами. Прогон не проверяет живой Worker, Android WebView или полную загрузку PWA без сети. Сброс затрагивает только тестовый профиль. Сервер слушает исключительно `127.0.0.1`; порт можно изменить через `LAB_PORT=4175 npm run test:lab`. `CHROME_PATH` позволяет указать путь к системному Chromium/Chrome.
 
 Отчёт можно скачать из панели. Последний JSON-отчёт и кадр также сохраняются в игнорируемой папке `.test-lab/`. Изменения лаборатории не входят в `dist/` и Android APK.
+
+Мобильный интерфейс: основные кнопки от 56 px (Alias — 68 px), сенсорные элементы от 48 px, вопросы 20–24 px. `npm run test:mobile` проходит игры при 320×568, 360×640, 390×844, 430×932 и 844×390 с touch-эмуляцией; проверяет размеры кнопок, шрифт вопросов и горизонтальные границы. Скриншоты сохраняются в `.test-lab/mobile/`. Этот прогон входит в `npm run test:e2e` и Android CI.

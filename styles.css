@@ -4453,3 +4453,166 @@ dialog.install-dialog .field-note {
     animation: none !important;
   }
 }
+
+/* Phone controls stay readable and easy to tap, including short WebViews.
+   Keep this after the compact-height rules: scenery yields space before controls. */
+@media (max-width: 600px), (pointer: coarse) and (max-width: 960px) {
+  .app-shell button, dialog button, dialog summary {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .sd-btn, .button, .sd-btn.btn-sm, .mini-pill {
+    min-height: 56px;
+    font-size: 17px;
+    padding: 12px 14px;
+    white-space: normal;
+  }
+
+  .sd-icon-btn, .icon-button, .unify-dock-icon,
+  .unify-mini-btn.is-icon-only, .unify-del-btn, .never-step-btn {
+    min-width: 48px;
+    min-height: 48px;
+    flex-shrink: 0;
+  }
+
+  .topbar, .top-left, .top-actions, .preference-buttons,
+  .unify-header, .unify-header-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .unify-header-actions {
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+
+  .unify-mini-btn, .sd-icon-btn.unify-back-pill {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+
+  .unify-hub-dock {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .unify-hub-panel { padding: 14px 10px 16px; }
+  .unify-hub-head { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; margin: 0 0 14px; }
+  .unify-hub-heading { font-size: 14px; text-align: center; letter-spacing: 0.06em; }
+  .unify-dock-tools { gap: 8px; }
+  .unify-dock-icon svg { width: 21px; height: 21px; }
+  .unify-game-cards { gap: 12px; }
+  .unify-launch-card { min-height: 84px; padding: 12px 10px; }
+  .unify-launch-left { gap: 12px; }
+  .unify-game-emblem { width: 46px; height: 46px; }
+  .unify-game-emblem svg { width: 25px; height: 25px; }
+  .unify-launch-info strong { font-size: 19px; line-height: 1.22; }
+  .unify-launch-info span { font-size: 14px; line-height: 1.35; }
+  .unify-company-bar { min-height: 68px; margin-top: 14px; padding: 12px 10px; }
+  .unify-company-copy strong { font-size: 16px; line-height: 1.3; }
+  .unify-company-copy span { font-size: 13px; line-height: 1.35; }
+
+  .home-actions-row { grid-template-columns: 1fr; gap: 12px; }
+  .home-actions-row .btn-mini { min-height: 72px; font-size: 18px; padding: 12px; }
+  .btn-cap, .btn-mini .btn-cap { font-size: 14px; }
+  .btn-mini .px-icon { display: inline-block; width: 18px; height: 18px; }
+  .resume-main { min-height: 88px; padding: 14px 12px; }
+  .resume-title-row { flex-wrap: wrap; font-size: 19px; }
+  .home-sky-spacer { min-height: 64px; }
+
+  .tod-setup-panel { padding: 18px 12px; }
+  .tod-title-row { flex-wrap: wrap; margin-inline: 0; gap: 10px; }
+  .tod-section-title { font-size: 15px; line-height: 1.3; }
+  .tod-heat-grid, .never-vibe-grid, .tod-mode-pills { gap: 10px; margin-bottom: 16px; }
+  .tod-heat-card { min-height: 96px; padding: 12px 6px; gap: 5px; }
+  .tod-heat-card svg { width: 21px; height: 21px; }
+  .tod-heat-card strong { font-size: 16px; line-height: 1.25; }
+  .tod-heat-card span { font-size: 13px; line-height: 1.3; opacity: 1; }
+  .tod-mode-pill, .tod-chip-btn, .tod-timer-chip, .tod-deck-reset,
+  .tod-quiet-link, .unify-danger-btn {
+    height: auto;
+    min-height: 48px;
+    font-size: 15px;
+    padding: 10px;
+    white-space: normal;
+    line-height: 1.3;
+  }
+  .tod-inline-tools { flex-wrap: wrap; gap: 8px; }
+  .tod-deck-pill { flex-wrap: wrap; font-size: 13px; }
+  .tod-timer-hint { font-size: 14px; line-height: 1.4; }
+  .tod-ember-cta, .tod-done-btn, .tod-fant-btn, .tod-swap-btn {
+    height: auto;
+    min-height: 56px;
+    padding: 14px 10px;
+    font-size: 17px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .tod-choice-spotlight { padding: 22px 16px; gap: 14px; }
+  .tod-choice-heading { font-size: 20px; line-height: 1.35; }
+  .tod-choice-eyebrow { font-size: 13px; }
+  .tod-choice-player-pill strong { font-size: 24px; }
+  .tod-seal-btn { min-height: 92px; padding: 16px 8px; gap: 6px; }
+  .tod-seal-btn strong { font-size: 19px; }
+  .tod-seal-btn span { font-size: 14px; }
+  .tod-circle-pill { font-size: 15px; padding: 8px 12px; }
+  .tod-prompt-card {
+    min-height: 320px;
+    padding: 22px 18px;
+    display: flex;
+    flex-direction: column;
+  }
+  .tod-prompt-top { gap: 10px; margin-bottom: 16px; }
+  .tod-prompt-badge { font-size: 15px; padding: 8px 12px; line-height: 1.3; }
+  .tod-prompt-text {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    min-height: 110px;
+    margin-bottom: 22px;
+    font-size: clamp(20px, 5.6vw, 24px);
+    line-height: 1.48;
+    overflow-wrap: anywhere;
+  }
+  .tod-outcome-row { gap: 10px; }
+  .tod-swap-btn { margin-top: 12px; }
+  .never-rule-cue, .never-counter-label, .never-victim-note { font-size: 15px; line-height: 1.4; }
+  .never-counter-bar { padding: 12px 10px; gap: 12px; margin-bottom: 18px; }
+  .never-stepper { gap: 14px; }
+  .never-stepper strong { min-width: 28px; font-size: 24px; }
+  .never-step-btn { font-size: 24px; }
+
+  .play-actions .sd-btn { min-height: 68px; font-size: 21px; padding: 16px 10px; }
+  .play-foot { gap: 14px; padding-bottom: env(safe-area-inset-bottom); }
+  .deck-area, .word-scroll { min-height: 300px; max-height: none; }
+  .w-main { font-size: clamp(36px, 11vw, 52px); }
+  .w-main.is-long { font-size: clamp(28px, 8.5vw, 40px); }
+  .w-main.is-xl { font-size: clamp(24px, 6.4vw, 30px); }
+  .w-hint { font-size: 14px; }
+  .handoff-note { font-size: 16px; line-height: 1.4; }
+  .segmented button, .tab-item, .dice-btn, .preset-chip { min-height: 48px; font-size: 15px; }
+  .setup-subbar-tools { flex-wrap: wrap; gap: 8px; }
+  .setup-subbar-tools .dice-btn { font-size: 14px; padding: 10px; white-space: normal; }
+
+  dialog.unify-dialog { width: min(440px, 94vw); padding: 18px 14px; }
+  .unify-input, dialog input, dialog select, dialog textarea { min-height: 48px; font-size: 16px; }
+  .unify-company-lead, .unify-about-list, .unify-custom-item-text { font-size: 15px; line-height: 1.45; }
+  .unify-setting-row { min-height: 76px; padding: 14px 12px; }
+  .unify-setting-copy strong { font-size: 16px; line-height: 1.3; }
+  .unify-setting-copy small { font-size: 14px; line-height: 1.4; }
+  .unify-setting-switch { font-size: 13px; }
+  .unify-share-bar, .tod-modal-actions { flex-wrap: wrap; gap: 10px; }
+  .unify-share-bar .tod-chip-btn, .unify-reset-confirm .tod-modal-actions .unify-danger-btn { min-height: 48px; height: auto; }
+}
+
+@media (max-width: 350px) {
+  .tod-heat-grid, .never-vibe-grid.is-family { grid-template-columns: 1fr; }
+  .tod-heat-card { min-height: 80px; }
+  .tod-outcome-row, .tod-choice-split { grid-template-columns: 1fr; }
+  .tod-seal-btn { min-height: 80px; }
+}
+
+@media (max-width: 600px) and (max-height: 700px), (pointer: coarse) and (max-height: 500px) {
+  .unify-sky-window, .unify-sky-window.is-hub-sky, .unify-sky-window.is-lake-sky { min-height: 28px; }
+  .home-sky-spacer { min-height: 28px; }
+}

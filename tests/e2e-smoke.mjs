@@ -75,7 +75,7 @@ function attachErrorCollector(page, errors, label) {
   });
 }
 
-export async function run({ onBrowser = () => {}, onPage = () => {}, onCheck = () => {}, onFailure = () => {} } = {}) {
+export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = () => {}, onCheck = () => {}, onFailure = () => {} } = {}) {
   await fs.access(path.join(DIST_DIR, 'index.html'));
   const { server, url } = await startDistServer();
   const executablePath = findChromeExecutable();
@@ -89,7 +89,7 @@ export async function run({ onBrowser = () => {}, onPage = () => {}, onCheck = (
     });
     await onBrowser(browser);
     // 1) Hub + Info/Privacy link + Legacy key migration + Family Mode
-    const ctx1 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
+    const ctx1 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU', ...contextOptions });
     const page1 = await ctx1.newPage();
     await onPage(page1, 'Хаб · Правда или действие · Я никогда не');
     await page1.route('https://unify-content-api.andreyzabrodin1440p.workers.dev/v1/*', async route => {
@@ -197,7 +197,7 @@ export async function run({ onBrowser = () => {}, onPage = () => {}, onCheck = (
     await ctx1.close();
 
     // 2) First-time Company onboarding prompt -> auto-sync into Alias -> shuffle -> play flow
-    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU', ...contextOptions });
     const page2 = await ctx2.newPage();
     await onPage(page2, 'Компания · Alias');
     await page2.route('https://unify-content-api.andreyzabrodin1440p.workers.dev/v1/*', async route => {

@@ -2,7 +2,7 @@
 
 This file is the authoritative context for coding agents (Codex, etc.) continuing development of **Unify** (`app.unify.party`, repo `SpiritSadness/alias`).
 
-## 1. Project Snapshot (as of 2026-12-20, cache `unify-static-v60`)
+## 1. Project Snapshot (as of 2026-12-21, cache `unify-static-v61`)
 
 **Unify** is an offline-first, Russian-language party-game collection built as a zero-bundler ES-module PWA wrapped in Capacitor Android (`@capacitor/android` 9.2), paired with a live Cloudflare Workers + D1 backend for anonymized online card fetching and scheduled/admin AI card generation.
 
@@ -22,7 +22,7 @@ This file is the authoritative context for coding agents (Codex, etc.) continuin
 - **Android Release Signing:** keystore lives **outside git** at `/home/andrey/.config/unify-signing/unify-release.p12` (backup note in `KEYSTORE_BACKUP.txt`). CI reads 4 GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Never commit `.p12`, `.apk`, `.aab`, `seed.sql`, or secrets.
 
 ### Verification Status
-- `npm run build`: `dist/ ready: 78 files (2.41 MB)`
+- `npm run build`: `dist/ ready: 78 files (2.42 MB)`
 - `npm test`: **73 / 73 pass** (`tests/*.test.mjs`, including `backend-factory.test.mjs`, `pwa-manifest.test.mjs`, `unify-tod.test.mjs`, `bug-stress-suite.test.mjs`)
 - `npm run test:e2e`: **PASSED (0 errors)** via `playwright-core` using preinstalled system Chromium/Chrome
 - Live browser check (`http://127.0.0.1:4173/__app/`): real `200` responses from `/v1/ping` and `/v1/cards`, `16` ToD cards cached in `unify-online-cache-v1`, `0` console/page errors.
@@ -34,7 +34,7 @@ This file is the authoritative context for coding agents (Codex, etc.) continuin
 | Path | Responsibility |
 |---|---|
 | `index.html`, `entry.js`, `app.js` | HTML shell (strict CSP!), iframe guard & bootstrap, top-level state/routing/rendering/listeners. `UNIFY_API_ENDPOINT` is defined in `app.js`. |
-| `sw.js` | Offline Service Worker cache (`CACHE = 'unify-static-v60'`, `FILES` allowlist). |
+| `sw.js` | Offline Service Worker cache (`CACHE = 'unify-static-v61'`, `FILES` allowlist). |
 | `styles.css` | All styling (`.unify-*`, `.tod-*`, `.never-*`, Alias parchment/wood themes). Legacy `.mq-*` classes were removed in v58. |
 | `scripts/build-dist.mjs` | Builds `dist/` by copying **only** `sw.js` `FILES` + `sw.js` + `privacy.html` (excludes `backend/`, `tests/`, `.dev/`, `word-bank.json`). |
 | `src/games/registry.js` | Single source of truth for game IDs, open actions, views, and 2D world coordinates (`(0,0)` Hub, `(-1,0)` Alias, `(1,0)` ToD, `(0,1)` Never). |
@@ -143,3 +143,7 @@ When editing `src/data/tod-prompts.js` or `backend/src/card-quality.js` / `backe
 `npm run test:lab` starts a loopback-only observer panel on port 4174 (`LAB_PORT` override). `scripts/test-lab.mjs` rebuilds dist and runs the exported smoke scenario from `tests/e2e-smoke.mjs`, streaming real Chromium screenshots with action logs, assertion checkpoints, pause/step/resume/stop, and adjustable delays. UI assets are in `scripts/test-lab/`; run artifacts go to gitignored `.test-lab/`. Runtime assets and SW versions are unaffected.
 
 The API is mocked exactly as in CI, profiles are ephemeral, and a pause stops future automation actions rather than game timers. This is browser smoke coverage, not Android, live backend, or full production SW offline coverage. Future gameplay regression assertions should live in the shared smoke scenario so CI and observed runs stay aligned.
+
+## 7. Phone controls (v61)
+
+The mobile override at the end of `styles.css` keeps touch targets >=48px, main actions >=56px (Alias scoring >=68px), and ToD/Never questions >=20px. Short-height layouts reduce scenery instead of shrinking controls. Keep the override after compact-height rules. `tests/e2e-mobile.mjs` reuses smoke flows at four portrait phone sizes and one touch landscape size; checks actual rendered geometry and saves screenshots under `.test-lab/mobile/`. It runs through `npm run test:e2e` in CI. Pure test scripts and screenshots never enter the PWA allowlist.
