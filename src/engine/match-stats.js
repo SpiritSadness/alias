@@ -1,6 +1,6 @@
-import { teamColor, tieContenders } from '../../game-rules.js?v=75';
-import { playStyle } from '../../play-modes.js?v=75';
-import { countRoundWins } from './turn-engine.js?v=75';
+import { teamColor, tieContenders } from '../../game-rules.js?v=76';
+import { playStyle } from '../../play-modes.js?v=76';
+import { countRoundWins } from './turn-engine.js?v=76';
 
 function isBetterTurn(candidate, current) {
   if (!candidate || candidate.special) return false;

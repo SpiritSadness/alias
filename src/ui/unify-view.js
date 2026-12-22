@@ -1,6 +1,6 @@
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=75';
-import { esc } from './dom.js?v=75';
-import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=75';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=76';
+import { esc } from './dom.js?v=76';
+import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=76';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -29,7 +29,7 @@ function renderSoundMiniBtn(soundEnabled, cls = 'unify-mini-btn is-icon-only uni
 function renderPartyHeader({ game, playing, companyPlayers, soundEnabled }) {
   const backAction = playing ? `${game}-back-setup` : 'back-unify';
   return `<header class="unify-header party-header">
-    <button class="unify-mini-btn party-back" type="button" data-action="${backAction}" aria-label="${playing ? 'Вернуться к настройкам игры' : 'Вернуться в Unify'}" title="${playing ? 'Настройки игры' : 'Unify'}">${ICONS.back}<span>${playing ? 'Назад' : 'Unify'}</span></button>
+    <button class="unify-mini-btn party-back" type="button" data-action="${backAction}" aria-label="${playing ? 'Назад к настройкам игры' : 'Вернуться в Unify'}" title="${playing ? 'Настройки игры' : 'Unify'}">${ICONS.back}<span>${playing ? 'Назад' : 'Unify'}</span></button>
     <button class="unify-mini-btn party-company" type="button" data-action="open-company" aria-label="Компания: ${companyPlayers.length || 'игроки'}" title="Общая компания Unify">${ICONS.users}<span>Компания</span>${companyPlayers.length ? `<small aria-hidden="true">${companyPlayers.length}</small>` : ''}</button>
     <button class="unify-mini-btn is-icon-only party-info" type="button" data-action="open-${game}-info" aria-label="Правила игры" title="Правила игры">${ICONS.info}</button>
     ${renderSoundMiniBtn(soundEnabled)}

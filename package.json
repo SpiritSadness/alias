@@ -14,7 +14,7 @@
     "test:content": "node tests/e2e-content-lifecycle.mjs",
     "test:data": "node tests/e2e-data-durability.mjs",
     "test:pwa": "node tests/e2e-pwa-update.mjs && node tests/e2e-pwa-cold-recovery.mjs",
-    "test:layout": "node tests/e2e-layout.mjs && node tests/e2e-nav-text.mjs",
+    "test:layout": "node tests/e2e-layout.mjs && node tests/e2e-nav-text.mjs && node tests/e2e-nav-label.mjs",
     "test:pwa:legacy": "node tests/e2e-legacy-pwa.mjs"
   },
   "dependencies": {

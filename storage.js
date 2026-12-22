@@ -1,7 +1,7 @@
-import { isValidGame, gameIdentity } from './session.js?v=75';
-import { prepareHistory } from './history.js?v=75';
-import { canonicalFamily } from './words.js?v=75';
-import { upsertMatchRecord, removeMatchRecord } from './src/engine/match-stats.js?v=75';
+import { isValidGame, gameIdentity } from './session.js?v=76';
+import { prepareHistory } from './history.js?v=76';
+import { canonicalFamily } from './words.js?v=76';
+import { upsertMatchRecord, removeMatchRecord } from './src/engine/match-stats.js?v=76';
 
 const DB_NAME = 'svoyi-slova-v1';
 const GAME_KEY = 'game-v4';
