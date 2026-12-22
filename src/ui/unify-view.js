@@ -168,6 +168,7 @@ export function renderUnifyInfoDialog(installHtml = '') {
       <p><strong>Игровой хаб для живой компании.</strong> Unify создаётся как самостоятельный сборник любимых игр для вечеринок и поездок — без рекламы, назойливых подписок и обязательной регистрации.</p>
       <p><strong>Одна компания на весь вечер.</strong> Соберите друзей один раз в «Компании» и свободно переключайтесь между играми по ходу вечера, не вбивая имена заново.</p>
       <p><strong>Честный офлайн и полный контроль.</strong> Все данные хранятся на вашем телефоне, экран не гаснет в разгар раунда, в ⚙ можно скрыть темы 18+, а своими колодами — делиться по коду.</p>
+      <p><strong>Как играть без интернета.</strong> В Alias используется встроенный словарь. В «Правде или действии» и «Я никогда не…» есть встроенные колоды, интернет нужен для загрузки дополнительных карточек. В браузере перед первой игрой без сети откройте Unify с интернетом и дождитесь загрузки файлов для офлайн-игры.</p>
       <p class="unify-about-note">Впереди новые игры, свежие паки карт и онлайн-комнаты по коду. Подробные правила каждой игры — по кнопке «i» внутри неё.</p>
       <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></p>
     </div>
@@ -255,7 +256,7 @@ export function renderUnifySettingsDialog({ settings = {}, plusCatalog = [], res
   </dialog>`;
 }
 
-export function renderUnifyHubView({ aliasWordsCount = 5431, todCardsTotal = 164, neverCardsTotal = 150, companyPlayers = [], onboarding = false, soundEnabled = true, isOnline = false, settings = {}, plusCatalog = [], resetDataConfirm = false, installHtml = '', transitioning = false } = {}) {
+export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164, neverCardsTotal = 150, companyPlayers = [], onboarding = false, soundEnabled = true, isOnline = false, settings = {}, plusCatalog = [], resetDataConfirm = false, installHtml = '', transitioning = false } = {}) {
   const trCls = transitioning ? ' is-transitioning' : '';
   const company = formatCompanySummary(companyPlayers);
   const aliasSub = isOnline ? 'Команды, пары' : `Команды, пары · ${pluralWordsRu(aliasWordsCount)}`;

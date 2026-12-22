@@ -49,7 +49,7 @@ npm run test:content             # Гонки сети и сброса с отл
 npm run test:mobile              # Сенсорные кнопки и карточки: 5 размеров экрана
 npm run test:lab                 # Наблюдаемые E2E: http://127.0.0.1:4174/
 npm run cap:sync                 # Сборка dist/ и синхронизация с android/
-node .dev/server.mjs             # Локальная студия предпросмотра (http://127.0.0.1:4173/)
+npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
 node backend/scripts/export-seed.mjs  # Экспорт локальных колод в backend/seed.sql
 ```
 

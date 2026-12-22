@@ -695,7 +695,9 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
   assert.doesNotMatch(onlineHub, /5\s?431|164\s+карт|150\s+карт|Офлайн · локальная база/);
   assert.match(onlineHub, /Только офлайн/);
   const offlineHub = renderUnifyHubView({ isOnline: false, settings: { offlineOnly: true } });
-  assert.match(offlineHub, /5\s?431/);
+  assert.match(offlineHub, /4\s?164/);
+  assert.match(offlineHub, /Как играть без интернета/);
+  assert.match(offlineHub, /дождитесь загрузки файлов для офлайн-игры/);
   assert.match(offlineHub, /Офлайн · локальная база/);
 
   const onlineTodSetup = renderTodSetupView({

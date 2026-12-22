@@ -67,7 +67,7 @@ npm test                         # Run all unit + contract tests (79 tests)
 npm run test:e2e                 # Playwright E2E smoke test against dist/ (needs system Chromium/Chrome)
 npm run test:lab                 # Observable version of the same smoke test at http://127.0.0.1:4174/
 npm run cap:sync                 # Build dist/ + npx cap sync android
-node .dev/server.mjs             # Local preview studio at http://127.0.0.1:4173/ (app at /__app/)
+npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
 node backend/scripts/export-seed.mjs  # Regenerate gitignored backend/seed.sql from local decks
 ```
 
