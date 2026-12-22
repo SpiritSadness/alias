@@ -5,37 +5,37 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=80';
-import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=80';
-import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=80';
-import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=80';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=80';
-import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=80';
-import { createInitialDraft } from '../src/engine/game-state.js?v=80';
+import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=81';
+import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=81';
+import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=81';
+import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=81';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=81';
+import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=81';
+import { createInitialDraft } from '../src/engine/game-state.js?v=81';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=80';
-import { createAppSettings } from '../src/services/app-settings.js?v=80';
-import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=80';
-import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=80';
-import { createWakeLockManager } from '../src/services/wake-lock.js?v=80';
-import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=80';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=80';
-import { createCardDeck } from '../src/services/card-deck.js?v=80';
-import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=80';
-import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=80';
-import { createWordPool } from '../src/services/word-pool.js?v=80';
-import { WORDS } from '../words.js?v=80';
-import { renderHomeView } from '../src/ui/home-view.js?v=80';
-import { renderSetupView } from '../src/ui/setup-view.js?v=80';
-import { renderWordsView } from '../src/ui/words-view.js?v=80';
+} from '../src/controllers/setup-actions.js?v=81';
+import { createAppSettings } from '../src/services/app-settings.js?v=81';
+import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=81';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=81';
+import { createWakeLockManager } from '../src/services/wake-lock.js?v=81';
+import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=81';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=81';
+import { createCardDeck } from '../src/services/card-deck.js?v=81';
+import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=81';
+import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=81';
+import { createWordPool } from '../src/services/word-pool.js?v=81';
+import { WORDS } from '../words.js?v=81';
+import { renderHomeView } from '../src/ui/home-view.js?v=81';
+import { renderSetupView } from '../src/ui/setup-view.js?v=81';
+import { renderWordsView } from '../src/ui/words-view.js?v=81';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=80';
+} from '../src/ui/unify-view.js?v=81';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -739,6 +739,7 @@ test('One narrator action and a separate empty-then-named polite output; no stan
  assert.match(btn,/aria-label="Кто пояснит\? Выбрать или сменить рассказчика"/);
  assert.match(btn,/<span>Кто пояснит\?<\/span>$/);assert.doesNotMatch(btn,/Ника|·/);
  assert.equal(row(picked).split('<button').length-1,1);
+ assert.match(row(picked),/--narrator-color:#e86858/);assert.match(row(make('Лев')),/--narrator-color:#58b8e8/);
  assert.match(row(initial),/<output[^>]+aria-live="polite"[^>]*><\/output>/);
  assert.match(row(picked),/<output[^>]+role="status"[^>]+aria-atomic="true"[^>]*><span class="sr-only">Рассказчик: <\/span><span data-narrator-name>Ника<\/span><\/output>/);
  assert.doesNotMatch(row(picked),/·|Рассказывает|class="never-victim-note"/);

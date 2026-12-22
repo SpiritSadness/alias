@@ -1,6 +1,6 @@
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=80';
-import { esc } from './dom.js?v=80';
-import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=80';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=81';
+import { esc } from './dom.js?v=81';
+import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=81';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -505,7 +505,9 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
 
 export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled = true, transitioning = false } = {}) {
   const trCls = transitioning ? ' is-transitioning' : '';
-  const hasPlayers = buildCompanySeats(companyPlayers).length >= 2;
+  const seats = buildCompanySeats(companyPlayers);
+  const hasPlayers = seats.length >= 2;
+  const narratorColor = seats.find(seat => seat.label === never.victim)?.color || '#dab473';
   return `<div class="unify-shell is-party-play is-never-mood is-never-vibe-${esc(never.vibe)}${trCls}">
     ${renderPartyHeader({ game: 'never', playing: true, companyPlayers, soundEnabled })}
     <section class="tod-table-stage unify-stage-content">
@@ -523,7 +525,7 @@ export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled =
           </div>
         </div>
         <div class="never-narrator">
-          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" aria-label="Кто пояснит? Выбрать или сменить рассказчика">${ICONS.dice}<span>Кто пояснит?</span></button><output id="never-narrator-result" class="never-narrator-result" role="status" aria-live="polite" aria-atomic="true">${never.victim ? `<span class="sr-only">Рассказчик: </span><span data-narrator-name>${esc(never.victim)}</span>` : ''}</output>` : ''}
+          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" aria-label="Кто пояснит? Выбрать или сменить рассказчика">${ICONS.dice}<span>Кто пояснит?</span></button><output id="never-narrator-result" class="never-narrator-result" style="--narrator-color:${narratorColor}" role="status" aria-live="polite" aria-atomic="true">${never.victim ? `<span class="sr-only">Рассказчик: </span><span data-narrator-name>${esc(never.victim)}</span>` : ''}</output>` : ''}
         </div>
         <button class="tod-ember-cta" type="button" data-action="never-next"><span>Следующая карта</span>${ICONS.next}</button>
       </article>

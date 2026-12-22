@@ -1,9 +1,9 @@
-import { visibleCustomCards } from '../services/family-policy.js?v=80';
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=80';
-import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=80';
-import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=80';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=80';
-import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=80';
+import { visibleCustomCards } from '../services/family-policy.js?v=81';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=81';
+import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=81';
+import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=81';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=81';
+import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=81';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
 const COMPANY_PROMPTED_STORAGE_KEY = 'unify-company-prompted-v1';
@@ -783,6 +783,7 @@ export function createPartyGamesController({
         prefix.className = 'sr-only'; prefix.textContent = 'Рассказчик: ';
         const name = doc.createElement('span');
         name.dataset.narratorName = ''; name.textContent = picked.label;
+        result.style.setProperty('--narrator-color', picked.color);
         result.replaceChildren(prefix, name);
       }
       syncScene();

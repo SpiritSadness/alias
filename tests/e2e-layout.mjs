@@ -103,7 +103,13 @@ try{
  assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'Рассказчик: '+second);
  assert.deepEqual(await p.evaluate(()=>window.__narratorChanges),['Рассказчик: '+first,'Рассказчик: '+second]);
  assert.equal(await p.locator('.never-victim-note,.never-rule-cue,.party-roster-summary,#party-announcement').count(),0);
- if(width>=360&&width<700){const afterNext=await p.locator('[data-action=never-next]').boundingBox();assert.ok(Math.abs(beforeNext.y-afterNext.y)<=1);}
+ if(width>=360&&width<700){
+   const afterNext=await p.locator('[data-action=never-next]').boundingBox();assert.ok(Math.abs(beforeNext.y-afterNext.y)<=1);
+   const btn=await picker.boundingBox(),badge=await status.boundingBox();
+   assert.ok(Math.abs(btn.y-badge.y)<1&&Math.abs(btn.height-badge.height)<1&&Math.abs(btn.width-badge.width)<1);
+   assert.ok(Math.abs(badge.x-btn.x-btn.width-10)<1);
+   assert.equal(await status.evaluate(e=>getComputedStyle(e,'::before').content),'""');
+ }
  await take('never-story');
  // Deliberately double every rendered text size. This is a text stress, not
  // OS/browser zoom. Long strings may grow vertically but not be cropped.
