@@ -1,6 +1,6 @@
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=77';
-import { esc } from './dom.js?v=77';
-import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=77';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=78';
+import { esc } from './dom.js?v=78';
+import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=78';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -338,7 +338,7 @@ export function renderTodSetupView({ tod, todStats = null, customCards = [], com
   const tierStats = todStats?.[tod.heat];
   const canResetTier = tierStats && tierStats.fresh < tierStats.total;
   const tierCustomCount = tierStats?.custom || 0;
-  return `<div class="unify-shell is-tod-mood-${esc(tod.heat)}${trCls}">
+  return `<div class="unify-shell is-tod-setup is-tod-mood-${esc(tod.heat)}${trCls}">
     ${renderPartyHeader({ game: 'tod', playing: false, companyPlayers, soundEnabled })}
     <div class="unify-sky-window" aria-hidden="true"></div>
     <section class="tod-setup-panel unify-stage-content">

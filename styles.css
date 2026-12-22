@@ -4429,6 +4429,8 @@ dialog.install-dialog .field-note {
 
 @media (max-height: 580px) {
   .unify-shell { padding: calc(8px + env(safe-area-inset-top)) 10px 10px; }
+  /* Keep the complete Start target above the system gesture area after scrolling. */
+  .unify-shell.is-tod-setup { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   .unify-hero { margin-top: 0; gap: 4px; }
   .unify-sky-window { min-height: 36px; }
   .unify-sky-window.is-hub-sky { min-height: 36px; }

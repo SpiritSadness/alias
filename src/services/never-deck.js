@@ -1,5 +1,5 @@
-import { NEVER_PROMPTS } from '../data/never-prompts.js?v=77';
-import { createCardDeck } from './card-deck.js?v=77';
+import { NEVER_PROMPTS } from '../data/never-prompts.js?v=78';
+import { createCardDeck } from './card-deck.js?v=78';
 
 const SEEN_STORAGE_KEY = 'unify-never-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-never-custom-v1';

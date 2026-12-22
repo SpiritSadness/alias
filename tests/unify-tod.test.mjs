@@ -5,37 +5,37 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=77';
-import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=77';
-import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=77';
-import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=77';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=77';
-import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=77';
-import { createInitialDraft } from '../src/engine/game-state.js?v=77';
+import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=78';
+import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=78';
+import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=78';
+import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=78';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=78';
+import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=78';
+import { createInitialDraft } from '../src/engine/game-state.js?v=78';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=77';
-import { createAppSettings } from '../src/services/app-settings.js?v=77';
-import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=77';
-import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=77';
-import { createWakeLockManager } from '../src/services/wake-lock.js?v=77';
-import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=77';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=77';
-import { createCardDeck } from '../src/services/card-deck.js?v=77';
-import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=77';
-import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=77';
-import { createWordPool } from '../src/services/word-pool.js?v=77';
-import { WORDS } from '../words.js?v=77';
-import { renderHomeView } from '../src/ui/home-view.js?v=77';
-import { renderSetupView } from '../src/ui/setup-view.js?v=77';
-import { renderWordsView } from '../src/ui/words-view.js?v=77';
+} from '../src/controllers/setup-actions.js?v=78';
+import { createAppSettings } from '../src/services/app-settings.js?v=78';
+import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=78';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=78';
+import { createWakeLockManager } from '../src/services/wake-lock.js?v=78';
+import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=78';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=78';
+import { createCardDeck } from '../src/services/card-deck.js?v=78';
+import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=78';
+import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=78';
+import { createWordPool } from '../src/services/word-pool.js?v=78';
+import { WORDS } from '../words.js?v=78';
+import { renderHomeView } from '../src/ui/home-view.js?v=78';
+import { renderSetupView } from '../src/ui/setup-view.js?v=78';
+import { renderWordsView } from '../src/ui/words-view.js?v=78';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=77';
+} from '../src/ui/unify-view.js?v=78';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

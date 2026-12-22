@@ -1,6 +1,6 @@
-import { TEAM_COLORS, teamColor } from '../../game-rules.js?v=77';
-import { getWordDefinitions } from '../services/definitions-loader.js?v=77';
-import { esc } from './dom.js?v=77';
+import { TEAM_COLORS, teamColor } from '../../game-rules.js?v=78';
+import { getWordDefinitions } from '../services/definitions-loader.js?v=78';
+import { esc } from './dom.js?v=78';
 
 export function openColorsDialog(root, draft, colorTeamIndex) {
   const team = draft.teams[colorTeamIndex];
