@@ -1,18 +1,19 @@
 // A real phone-size layout decision gate: default text, long names, narrow
 // landscape, enlarged type, keyboard focus, and actual pre/post wheel states.
 import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import {chromium} from 'playwright-core';
+import {measureTextTargets} from './layout-text-geometry.mjs';
 import {findChromeExecutable,startDistServer} from './e2e-smoke.mjs';
-const {server,url}=await startDistServer(),out=process.env.UNIFY_LAYOUT_OUT||'.test-lab/layout';await fs.mkdir(out,{recursive:true});
-let browser;const rows=[];
+const {server,url}=await startDistServer(process.env.UNIFY_LAYOUT_DIST),out=process.env.UNIFY_LAYOUT_OUT||'.test-lab/layout';await fs.mkdir(out,{recursive:true});
+let browser;const rows=[],violations=[];
 try{
  browser=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true,args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
  for (const [width,height] of [[393,873],[360,640],[320,568],[844,390]]){
  const c=await browser.newContext({viewport:{width,height},locale:'ru-RU',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce',serviceWorkers:'block'});
  await c.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin?r.continue():r.abort());
- await c.addInitScript(()=>{if(!localStorage.getItem('unify-company-v1')){localStorage.setItem('unify-company-v1',JSON.stringify(['Ника','Женя','Саша'].map(name=>({name}))));localStorage.setItem('unify-offline-choice-v1','1')}});
+ await c.addInitScript(()=>{if(!localStorage.getItem('unify-company-v1')){localStorage.setItem('unify-company-v1',JSON.stringify(['Александра-Вероник','Владислав-Алексей','Екатерина-Виктория'].map(name=>({name}))));localStorage.setItem('unify-offline-choice-v1','1')}});
  const p=await c.newPage();p.setDefaultTimeout(7500);const errors=[];p.on('pageerror',e=>errors.push(e.message));
  const click=(a,s='')=>p.locator('[data-action="'+a+'"]'+s+':visible').first().click();
- await p.goto(url);await p.locator('.unify-launch-card').first().waitFor();
+ await p.goto(url);await p.locator('.unify-launch-card').first().waitFor();const build=await p.locator('meta[name=unify-build]').getAttribute('content');if(process.env.UNIFY_EXPECT_BUILD)assert.equal(build,process.env.UNIFY_EXPECT_BUILD);
  async function take(id){
   // Let style/layout and font metrics settle before measuring actual hit areas.
   await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
@@ -32,15 +33,29 @@ try{
   assert.ok(geom.minimum>=47.5,JSON.stringify({id,width,geom}));if(geom.font)assert.ok(geom.font>=20);
   if(geom.header){assert.equal(new Set(geom.headerY).size,1);assert.ok(geom.backLines<=1,'Back caption split at '+width+': '+geom.backLines);assert.ok(geom.header.h>=48&&geom.header.h<=54);}
   if(width===320&&id==='never-story')await p.screenshot({path:path.join(out,'never-story-320.png'),animations:'disabled'});
-  // 200% text before restoring the real inline metrics for the next game action.
-  const stress=await p.evaluate(()=>{
-   const es=[...document.querySelectorAll('#app button,#app strong,#app p,#app span,#app small,#app h2')].filter(e=>e.getClientRects().length);
-   const old=es.map(e=>e.style.cssText),sizes=es.map(e=>parseFloat(getComputedStyle(e).fontSize));
-   es.forEach((e,i)=>{e.style.fontSize=2*sizes[i]+'px';});
-   const max=document.documentElement.scrollWidth;
-   es.forEach((e,i)=>{e.style.cssText=old[i]});return max;
-  });assert.ok(stress<=width+1,id+' 200% text: '+stress+'px at '+width);
-  rows.push({width,height,id,at200PercentWidth:stress,...geom});if(width===393)await p.screenshot({path:path.join(out,id+'.png'),animations:'disabled'});return geom;
+  const settle=()=>p.evaluate(async()=>{
+    await document.fonts.ready;
+    await Promise.all(document.getAnimations().filter(a=>a.playState==='running'&&Number.isFinite(a.effect?.getComputedTiming().iterations)).map(a=>a.finished.catch(()=>{})));
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  });
+  await settle();
+  const normalLabels=await p.evaluate(measureTextTargets);
+  await p.evaluate(()=>{
+    const es=[...document.querySelectorAll('#app button,#app strong,#app p,#app span,#app small,#app h2')].filter(e=>e.checkVisibility());
+    const sizes=es.map(e=>parseFloat(getComputedStyle(e).fontSize));window.__scaledStyles=es.map(e=>[e,e.style.cssText]);
+    es.forEach((e,i)=>{e.style.fontSize=2*sizes[i]+'px';});
+  });
+  await settle();await p.waitForTimeout(550);await settle();
+  const largeLabels=await p.evaluate(measureTextTargets),stress=largeLabels.width;
+  if(stress>width+1)violations.push([width,id,'document',stress]);
+  for(const [scale,v] of [['1x',normalLabels],['2x',largeLabels]])if(v.issues.length)violations.push([width,id,scale,...v.issues]);
+  if(width===320&&['alias-menu','alias-saved','tod-choice'].includes(id)){
+    const pos=id==='tod-choice'?largeLabels.choiceRows:largeLabels.menuRows;
+    if(new Set(pos).size!==pos.length)violations.push([width,id,'enlarged controls should reflow to one column',pos]);
+    await p.screenshot({path:path.join(out,id+'-320-2x.png'),animations:'disabled',fullPage:true});
+  }
+  await p.evaluate(()=>{for(const[e,css]of window.__scaledStyles)e.style.cssText=css;delete window.__scaledStyles;});await settle();
+  rows.push({build,width,height,id,at200PercentWidth:stress,normalLabels,largeLabels,...geom});if(width===393)await p.screenshot({path:path.join(out,id+'.png'),animations:'disabled'});return geom;
  }
  await click('open-alias');let g=await take('alias-menu');assert.ok(g.hero.h<=88&&g.spacer.h<=48);assert.ok(g.controls.every(b=>b.h>=48&&b.h<=64));
  await click('new-game');await click('setup-step','[data-step="2"]');await click('start-game');await click('start-turn');await p.locator('[data-action=correct]').waitFor();await click('pause-timer');
@@ -65,5 +80,5 @@ try{
  });assert.ok(wide<=width+1,'200% text overflow at '+width+': '+wide);
  assert.equal(await p.locator('.never-victim-note').isVisible(),true);assert.deepEqual(errors,[]);await c.close();
  }
- await fs.writeFile(path.join(out,'geometry.json'),JSON.stringify(rows,null,2));console.log('PASS',rows.length,'real screen measurements; layout geometry, keyboard, protected discard, enlarged text, own recorded screenshots');
+ await fs.writeFile(path.join(out,'geometry.json'),JSON.stringify(rows,null,2));await fs.writeFile(path.join(out,'violations.json'),JSON.stringify(violations,null,2));assert.deepEqual(violations,[],'visible content must stay inside its own 48px+ control at 1x and 2x');console.log('PASS',rows.length,'real screen measurements; layout geometry, keyboard, protected discard, enlarged text, own recorded screenshots');
 }finally{await browser?.close();server.closeAllConnections();server.close();}

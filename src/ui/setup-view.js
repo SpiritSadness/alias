@@ -1,10 +1,10 @@
-import { PACKS } from '../../words.js?v=73';
-import { selectedCategories, teamColor } from '../../game-rules.js?v=73';
-import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=73';
-import { SETUP_STEPS } from '../engine/game-state.js?v=73';
-import { normalizePartyMode } from '../engine/party-challenges.js?v=73';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=73';
-import { renderCompanyModal } from './unify-view.js?v=73';
+import { PACKS } from '../../words.js?v=74';
+import { selectedCategories, teamColor } from '../../game-rules.js?v=74';
+import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=74';
+import { SETUP_STEPS } from '../engine/game-state.js?v=74';
+import { normalizePartyMode } from '../engine/party-challenges.js?v=74';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=74';
+import { renderCompanyModal } from './unify-view.js?v=74';
 
 export function categoryLabel(draft) {
   const selected = selectedCategories(draft);

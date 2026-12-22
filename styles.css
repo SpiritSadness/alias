@@ -4731,3 +4731,39 @@ dialog.install-dialog .field-note {
   .playing-layout.is-paused .deck-area{margin-block:auto;}
   .playing-layout.is-paused .play-foot{flex:0 0 auto;}
 }
+
+/* Pair related actions only while BOTH have room at their actual text size.
+   The flex basis is in each button's own ems, so increasing its type triggers
+   a full-width second row without viewport detection or JavaScript. */
+@media (max-width: 600px), (pointer: coarse) and (max-width: 960px) {
+  .home-dock .home-actions-row, .tod-choice-split {display:flex;flex-flow:row wrap;}
+  .home-dock .home-actions-row > .btn-mini, .tod-choice-split > .tod-seal-btn {
+    flex:1 1 7.25em; max-inline-size:100%; min-inline-size:48px; block-size:auto;
+    white-space:normal; overflow-wrap:anywhere;
+  }
+  .home-dock .home-actions-row > [data-action=new-game] {flex-basis:100%;}
+  .home-dock .btn-mini > span, .tod-seal-btn > strong {min-inline-size:0;max-inline-size:100%;}
+  .home-dock .btn-mini > span:first-child {flex-wrap:wrap;}
+  .tod-choice-split > .tod-seal-btn {font-size:1.05rem;}
+}
+
+@media (max-width:600px), (pointer:coarse) and (max-width:960px) {
+  .wood-sign {container-type:inline-size;}
+  .sign-logo {
+    max-inline-size:100%;overflow-wrap:anywhere;
+    letter-spacing:clamp(0px,calc((100cqi - 5em) / 5),.12em);
+    text-indent:0;
+  }
+  .tod-heat-grid,.tod-outcome-row {display:flex;flex-flow:row wrap;}
+  .tod-heat-grid > .tod-heat-card {flex:1 1 5.8em;font-size:1rem;}
+  .tod-outcome-row > button {flex:1 1 7em;}
+  .tod-heat-grid > .tod-heat-card,.tod-outcome-row > button {
+    max-inline-size:100%;min-inline-size:48px;block-size:auto;overflow-wrap:anywhere;
+  }
+  .tod-heat-card > strong,.tod-heat-card > span {max-inline-size:100%;}
+  .never-counter-bar{flex-wrap:wrap;}
+  .never-stepper > .never-step-btn{inline-size:max(48px,1.3em);block-size:max(48px,1.5em);}
+}
+@media (max-width:350px) {
+  .tod-heat-grid > .tod-heat-card,.tod-outcome-row > button {flex-basis:100%;}
+}

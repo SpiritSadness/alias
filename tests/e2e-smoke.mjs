@@ -36,15 +36,16 @@ export function findChromeExecutable() {
   return undefined;
 }
 
-export function startDistServer() {
+export function startDistServer(directory=DIST_DIR) {
+  const base=path.resolve(directory);
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (req, res) => {
       try {
         const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
         let relPath = decodeURIComponent(reqUrl.pathname).replace(/^\/+/, '');
         if (!relPath || relPath.endsWith('/')) relPath += 'index.html';
-        const fullPath = path.resolve(DIST_DIR, relPath);
-        if (!fullPath.startsWith(DIST_DIR + path.sep) && fullPath !== path.join(DIST_DIR, 'index.html')) {
+        const fullPath = path.resolve(base, relPath);
+        if (!fullPath.startsWith(base + path.sep) && fullPath !== path.join(base, 'index.html')) {
           res.writeHead(403).end('Forbidden');
           return;
         }

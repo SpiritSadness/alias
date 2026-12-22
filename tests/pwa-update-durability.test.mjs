@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createGameStore} from '../src/services/game-store.js?v=73';
-import {createAppSettings,FAMILY_KEY} from '../src/services/app-settings.js?v=73';
+import {createGameStore} from '../src/services/game-store.js?v=74';
+import {createAppSettings,FAMILY_KEY} from '../src/services/app-settings.js?v=74';
 import {pin} from '../scripts/pin-offline.mjs';
 function fixture(){
  const initial={gameId:'test',phase:'handoff',_rev:4,teams:[{score:3}],timer:{remainingMs:3000,paused:true}};

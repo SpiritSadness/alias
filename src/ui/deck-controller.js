@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from './motion.js?v=73';
+import { prefersReducedMotion } from './motion.js?v=74';
 
 /**
  * Bind natural horizontal drag/swipe gestures to the active #word-card so players
