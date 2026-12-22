@@ -53,34 +53,83 @@ export async function handleInstallAction(action) {
   }
 }
 
-async function checkOffline(registration) {
-  const worker = registration.active;
-  if (!worker) return;
-  const channel = new MessageChannel();
-  channel.port1.onmessage = event => {
-    channel.port1.close();
-    if (offlineReady !== Boolean(event.data?.ready)) {
-      offlineReady = Boolean(event.data?.ready);
-      onChange();
-    }
-  };
-  worker.postMessage({ type: 'OFFLINE_STATUS' }, [channel.port2]);
+const build=document.querySelector('meta[name=unify-build]')?.content;
+function ask(worker, type, extra={}) {
+  return new Promise(resolve=>{
+    if(!worker)return resolve(null);
+    const ch=new MessageChannel();
+    const done=value=>{clearTimeout(timer);ch.port1.close();resolve(value);};
+    const timer=setTimeout(()=>done(null),2200);
+    ch.port1.onmessage=e=>done(e.data);
+    try{worker.postMessage({type,...extra},[ch.port2]);}catch{done(null);}
+  });
 }
-
-export async function initPwa(callback) {
-  onChange = callback;
-  if (isNativeShell || !('serviceWorker' in navigator)) return;
+export async function initPwa(callback,gate) {
+  onChange=callback;
+  if(isNativeShell||!('serviceWorker' in navigator))return;
+  const sw=navigator.serviceWorker,box=document.querySelector('#update-notice');
+  if(!box||!gate)return;
+  const label=box.querySelector('[role=status]'), apply=box.querySelector('[data-update-apply]');
+  let target=null,version=null,dismissed=null,busy=false,registration,refreshSerial=0,lastCheck=Date.now();
+  function show(message) {
+    box.hidden=!target || version===dismissed;
+    if(box.hidden)return;
+    const value=message || (gate.safe()?'Новая версия готова. Игру можно обновить.':'Новая версия скачана. Ход продолжится без изменений.');
+    if(label.textContent!==value)label.textContent=value;
+    apply.textContent=gate.safe()?'Обновить':'После хода';
+  }
+  async function refresh() {
+    const serial=++refreshSerial;
+    const waiting=registration.waiting,active=registration.active;
+    const [next,status]=await Promise.all([ask(waiting,'OFFLINE_STATUS'),ask(active,'OFFLINE_STATUS')]);
+    if(serial!==refreshSerial)return;
+    const currentReady=status?.ready===true && status.version===build;
+    if(currentReady!==offlineReady){offlineReady=currentReady;onChange();}
+    if(busy)return;
+    const candidate=next?.ready&&next.version&&next.version!==build?[waiting,next.version]:
+      status?.ready&&status.version&&status.version!==build?[active,status.version]:null;
+    [target,version]=candidate||[null,null];show();
+  }
+  // No click schedules a blind future reload. "После хода" leaves a reminder;
+  // the user can decide on an eligible screen, or dismiss it for this visit.
+  box.querySelector('[data-update-later]').onclick=()=>{dismissed=version;show();};
+  apply.onclick=async()=>{
+    if(busy||!target)return;
+    if(!gate.safe()){show('Сначала завершите ход, поставьте Alias на паузу или вернитесь в главное меню.');return;}
+    busy=true;const worker=target,next=version;let navigating=false;
+    const fail=(reason)=>{throw Error(reason==='windows'?'Закройте другие вкладки Unify и повторите.':'Обновление отложено: не удалось подтвердить сохранение или готовность файлов.');};
+    try {
+      gate.lock(true); apply.disabled=true;
+      const grant=await ask(worker,'PREPARE_UPDATE');
+      if(!grant?.ready||grant.version!==next)fail(grant?.reason);
+      const verify=await gate.checkpoint();
+      if(!verify||!await verify())fail();
+      const ok=await ask(worker,'APPLY_UPDATE',{version:next,token:grant.token});
+      if(!ok?.ready)fail(ok?.reason);
+      // A controller change alone never reloads a page. Read back the exact
+      // activated worker, one-client rule and latest durable game once more.
+      const end=Date.now()+4500;
+      while(worker.state!=='activated'&&Date.now()<end)await new Promise(r=>setTimeout(r,40));
+      const active=registration.active;
+      const final=await ask(active,'PREPARE_UPDATE');
+      if(active!==worker||!final?.ready||final.version!==next)fail(final?.reason);
+      if(!await verify())fail();
+      navigating=true;location.reload();
+    } catch(error){show(error.message);}
+    finally{if(!navigating){busy=false;gate.lock(false);apply.disabled=false;}}
+  };
   try {
-    const registration = await navigator.serviceWorker.register('./sw.js?v=66');
-    await navigator.serviceWorker.ready;
-    await checkOffline(registration);
-    navigator.serviceWorker.addEventListener('controllerchange', () => checkOffline(registration));
-    let lastUpdateCheck = Date.now();
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && Date.now() - lastUpdateCheck > 5 * 60 * 1000) {
-        lastUpdateCheck = Date.now();
-        registration.update().catch(() => {});
-      }
+    registration=await sw.register('./sw.js',{updateViaCache:'none'});
+    const watch=w=>w?.addEventListener('statechange',()=>{if(!busy)void refresh();});
+    registration.addEventListener('updatefound',()=>{watch(registration.installing);void refresh();});
+    watch(registration.installing);
+    sw.addEventListener('controllerchange',()=>{if(!busy)void refresh();});
+    await sw.ready;await refresh();
+    // Only re-read on actual screen/change, never reset focus or a running game.
+    const obs=new MutationObserver(()=>{if(!busy && !box.hidden)apply.textContent=gate.safe()?'Обновить':'После хода';});
+    obs.observe(document.querySelector('#app'),{childList:true});
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden){void refresh();if(Date.now()-lastCheck>300000){lastCheck=Date.now();registration.update().catch(()=>{});}}
     });
-  } catch (error) { console.warn('Офлайн-режим пока недоступен', error); }
+  } catch(error){console.warn('Офлайн-режим пока недоступен',error);}
 }

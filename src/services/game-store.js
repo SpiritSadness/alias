@@ -1,5 +1,5 @@
-import { pauseGame, writeCheckpoint, restoreGame, gameIdentity } from '../../session.js?v=43';
-import { migrateGameOnLoad } from '../engine/turn-engine.js?v=62';
+import { pauseGame, writeCheckpoint, restoreGame, gameIdentity } from '../../session.js?v=67';
+import { migrateGameOnLoad } from '../engine/turn-engine.js?v=67';
 
 /**
  * Coordinates in-memory game/UI state with IndexedDB revisions, localStorage checkpoints,
@@ -10,6 +10,7 @@ export function createGameStore({
   storeGame,
   saveGameAndReserveWord,
   saveSession,
+  getSession,
   removeGame,
   getGameRecord,
   subscribeExternalRevision,
@@ -63,6 +64,37 @@ export function createGameStore({
         recordDiagnostic('save-session', { message: error?.message, view: ui.view, phase: game?.phase });
       });
     }, 200);
+  }
+
+  // Explicit update consent only. Neither debounced persistUi nor the best-effort
+  // pause handler is an acknowledgment. Compare the entire game, not just its ID.
+  async function verifiedUpdateCheckpoint(stillSafe) {
+    const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const safe=()=>ready&&!staleWindow&&!sandboxMode&&!checkpointOnly&&stillSafe();
+    if (pauseInFlight) await pauseInFlight;
+    if (!safe()) return null;
+    clearTimeout(uiSaveTimer);
+    const current=await getGameRecord();
+    if (!safe() || current.revision!==observedRevision || gameIdentity(current.game)!==gameIdentity(game)) return null;
+    // A user-requested pause and its timer may be newer than the durable snapshot.
+    if (!same(current.game,game)) {
+      if (!game) return null;
+      await saveGame(structuredClone(game)); // transactional compare-and-set
+    }
+    const ui=getUiState(), snapshot={game:structuredClone(game),revision:observedRevision,
+      view:ui.view,draft:structuredClone(ui.draft)};
+    const row={view:snapshot.view,draft:snapshot.draft,gameRev:snapshot.revision,savedAt:Date.now(),
+      updateProof:crypto.randomUUID()};
+    await saveSession(row);
+    const verify=async()=>{
+      if (!safe()) return false;
+      const [record,savedUi]=await Promise.all([getGameRecord(),getSession()]);
+      const local=getUiState();
+      return safe() && same(record.game,snapshot.game) && same(game,snapshot.game)
+        && observedRevision===snapshot.revision && record.revision===snapshot.revision
+        && same(savedUi,row) && local.view===snapshot.view && same(local.draft,snapshot.draft);
+    };
+    return await verify() ? verify : null;
   }
 
   async function saveGame(value, options) {
@@ -225,6 +257,7 @@ export function createGameStore({
     commitSeenFamilies,
     resetSeenFamilies,
     pausePersist,
+    verifiedUpdateCheckpoint,
     discardGame,
     resetAllState,
     syncLatestGame,

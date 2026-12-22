@@ -5,37 +5,37 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=57';
-import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=62';
-import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=58';
-import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=46';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=62';
-import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=62';
-import { createInitialDraft } from '../src/engine/game-state.js?v=62';
+import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=67';
+import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=67';
+import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=67';
+import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=67';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=67';
+import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=67';
+import { createInitialDraft } from '../src/engine/game-state.js?v=67';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=62';
-import { createAppSettings } from '../src/services/app-settings.js?v=62';
-import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=59';
-import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=47';
-import { createWakeLockManager } from '../src/services/wake-lock.js?v=47';
-import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=47';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=62';
-import { createCardDeck } from '../src/services/card-deck.js?v=62';
-import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=51';
-import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=49';
-import { createWordPool } from '../src/services/word-pool.js?v=62';
-import { WORDS } from '../words.js?v=41';
-import { renderHomeView } from '../src/ui/home-view.js?v=62';
-import { renderSetupView } from '../src/ui/setup-view.js?v=62';
-import { renderWordsView } from '../src/ui/words-view.js?v=62';
+} from '../src/controllers/setup-actions.js?v=67';
+import { createAppSettings } from '../src/services/app-settings.js?v=67';
+import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=67';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=67';
+import { createWakeLockManager } from '../src/services/wake-lock.js?v=67';
+import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=67';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=67';
+import { createCardDeck } from '../src/services/card-deck.js?v=67';
+import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=67';
+import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=67';
+import { createWordPool } from '../src/services/word-pool.js?v=67';
+import { WORDS } from '../words.js?v=67';
+import { renderHomeView } from '../src/ui/home-view.js?v=67';
+import { renderSetupView } from '../src/ui/setup-view.js?v=67';
+import { renderWordsView } from '../src/ui/words-view.js?v=67';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=62';
+} from '../src/ui/unify-view.js?v=67';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -692,7 +692,7 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
   // Online views hide counts, deck pills, gauges, and any offline note
   const wordPool = createWordPool(WORDS);
   const onlineHub = renderUnifyHubView({ isOnline: true, settings: { offlineOnly: false } });
-  assert.doesNotMatch(onlineHub, /5\s?431|164\s+карт|150\s+карт|Офлайн · локальная база/);
+  assert.doesNotMatch(onlineHub, /4\s?164|164\s+карт|150\s+карт|Офлайн · локальная база/);
   assert.match(onlineHub, /Только офлайн/);
   const offlineHub = renderUnifyHubView({ isOnline: false, settings: { offlineOnly: true } });
   assert.match(offlineHub, /4\s?164/);

@@ -185,6 +185,16 @@ export function createAppSettings({ storage = null } = {}) {
       return { ...state };
     },
     syncFamilyFromStorage: syncFamily,
+    // Update preflight is stricter than normal rendering: the protective fallback
+    // "true" on unavailable storage is not evidence that the next page can restore it.
+    confirmedFamilyForReload() {
+      if (!writeConfirmed || localHold) return null;
+      try {
+        const token=storage.getItem(FAMILY_KEY);
+        if(token!==null && token!=='0' && token!=='1') return null;
+        return readFamily();
+      } catch { return null; }
+    },
     readOfflineOnly,
     offlineWriteConfirmed: () => !localOfflineChoice,
     familyWriteConfirmed: () => writeConfirmed,

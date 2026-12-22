@@ -1,0 +1,80 @@
+// Local two-release fixture, actual SW/CacheStorage/IndexedDB, no real backend.
+// The second marker belongs exclusively to this in-memory server, not a release.
+import fs from 'node:fs/promises';import http from 'node:http';import path from 'node:path';import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';import {chromium} from 'playwright-core';import {findChromeExecutable} from './e2e-smoke.mjs';
+const dist=new URL('../dist/',import.meta.url),document=await fs.readFile(new URL('index.html',dist),'utf8');
+const ver=document.match(/name="unify-build" content="(\d+)"/)[1],next=String(Number(ver)+1);
+const sw=await fs.readFile(new URL('sw.js',dist),'utf8'),files=[...sw.match(/const FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);
+const original=new Map(),future=new Map(),hashes={};
+function advance(s){return s.replaceAll('?v='+ver,'?v='+next).replace('unify-static-v'+ver,'unify-static-v'+next).replace('name="unify-build" content="'+ver+'"','name="unify-build" content="'+next+'"');}
+for(const f of files){const name=f==='./'?'index.html':f.split('?')[0].slice(2),bytes=await fs.readFile(new URL(name,dist));
+ original.set(name,bytes);const data=/\.(?:html|css|js|webmanifest)$/.test(name)?Buffer.from(advance(bytes.toString())):bytes;
+ future.set(name,data);hashes[advance(f)]='sha256-'+createHash('sha256').update(data).digest('base64');
+}
+original.set('sw.js',Buffer.from(sw));future.set('sw.js',Buffer.from(advance(sw).replace(/^const INTEGRITY = .*; \/\/ generated/m,'const INTEGRITY = '+JSON.stringify(hashes)+'; // generated')));
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
+let released=false,broken=false;
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1'),name=u.pathname.slice(1)||'index.html';
+ const b=(released?future:original).get(name);
+ // Simulate deployment/CDN skew: 200 OK, valid Javascript, wrong bytes.
+ const corrupt=broken&&released&&name==='appearance.js';
+ res.writeHead(b?200:404,{'Content-Type':mime[path.extname(name)]||'text/plain','Cache-Control':'no-store'});
+ res.end(corrupt?'/* wrong revision */':b??'missing');});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
+let browser;const errors=[];
+try{
+ browser=await chromium.launch({executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
+ const ctx=await browser.newContext({locale:'ru-RU',reducedMotion:'reduce',viewport:{width:393,height:873}});
+ await ctx.addInitScript(()=>{localStorage.setItem('unify-offline-choice-v1','1');localStorage.setItem('unify-family-choice-v1','1');
+ if(!localStorage.getItem('unify-company-v1'))localStorage.setItem('unify-company-v1','[{"name":"Игрок А"},{"name":"Игрок Б"}]')});
+ const p=await ctx.newPage();p.setDefaultTimeout(10500);p.on('pageerror',e=>errors.push(e.message));
+ const click=(a,s='')=>p.locator('[data-action="'+a+'"]'+s+':visible').first().click(),turn=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('alias-session-v4')).game);
+ const version=()=>p.locator('meta[name=unify-build]').getAttribute('content');
+ const help=()=>p.locator('#update-notice'),apply=()=>p.locator('[data-update-apply]').click();
+ const waitHelp=str=>p.waitForFunction(t=>document.querySelector('#update-notice')?.textContent.includes(t),str);
+ async function readyPage(p){await p.goto(url);await p.locator('.unify-launch-card').first().waitFor();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);}
+ await readyPage(p);
+ const b=await ctx.newPage();await readyPage(b);await p.bringToFront();
+ const upd=()=>p.evaluate(async()=>{
+  const reg=await navigator.serviceWorker.getRegistration();
+  const outcome=new Promise(resolve=>{
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;
+      w.addEventListener('statechange',()=>{if(['redundant','installed'].includes(w.state))resolve(w.state);});
+    },{once:true});
+  });await reg.update();return outcome;
+ });
+ released=broken=true;assert.equal(await upd(),'redundant');assert.equal(await version(),ver);
+ assert.equal(await help().isVisible(),false);assert.equal(await p.evaluate(()=>caches.has('unify-static-v'+document.querySelector('meta[name=unify-build]').content)),true);
+ // Old HTML and old lazy imports remain usable even while the server hosts the new release.
+ await ctx.setOffline(true);await b.reload();await b.locator('.unify-launch-card').first().waitFor();assert.equal(await b.locator('meta[name=unify-build]').getAttribute('content'),ver);
+ await ctx.setOffline(false);broken=false;assert.equal(await upd(),'installed');await help().waitFor();
+ await p.bringToFront();await apply();await waitHelp('Закройте другие вкладки');assert.equal(await version(),ver);await b.close();
+ // Real in-memory party screens cannot be silently reloaded. Delaying or
+ // dismissing does not cause a reload when a timer expires or a worker changes.
+ for (const [open,start,back] of [['open-tod','tod-start-table','tod-back-setup'],['open-never','never-start','never-back-setup']]){
+   await click(open);await click(start);await apply();await waitHelp('Сначала завершите');
+   assert.equal(await version(),ver);await click(back);await click('back-unify');
+ }
+ // A real played turn with points. Do not inject a synthetic game into storage.
+ await click('open-alias');await click('new-game');await click('setup-step','[data-step="2"]');await click('start-game');await click('start-turn');
+ await p.locator('[data-action=correct]').waitFor();await p.waitForTimeout(330);await click('correct');
+ await p.waitForFunction(()=>JSON.parse(localStorage.getItem('alias-session-v4')).game.teams.some(t=>t.score>0));
+ await apply();await waitHelp('Сначала завершите');assert.equal(await version(),ver);
+ await click('pause-timer');await p.locator('[data-action=resume-timer]').waitFor();
+ const old=await turn();
+ await p.evaluate(()=>{window.originalTxn=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(){throw new DOMException('synthetic','InvalidStateError')}});
+ await apply();await waitHelp('Обновление отложено');assert.equal(await version(),ver);
+ assert.equal(await p.locator('#app').evaluate(e=>e.inert),false);
+ await p.evaluate(()=>{IDBDatabase.prototype.transaction=window.originalTxn});
+ // Everything required for explicit update is in the two already verified builds.
+ await ctx.setOffline(true);await apply();await p.waitForFunction(v=>document.querySelector('meta[name=unify-build]')?.content===v,next,{timeout:15000});
+ await p.locator('[data-action=resume-timer]').waitFor();const restored=await turn();
+ for(const k of ['gameId','phase','turn','activeTeam','word','teams','timer'])assert.deepEqual(restored[k],old[k],k);
+ assert.equal(restored.timer.paused,true);assert.equal(await p.evaluate(()=>localStorage.getItem('unify-family-choice-v1')),'1');
+ assert.equal(await p.evaluate(()=>navigator.serviceWorker.controller!==null),true);
+ await click('resume-timer');await p.locator('[data-action=correct]').waitFor();
+ assert.equal((await turn()).word.family,restored.word.family);
+ const cold=await ctx.newPage();await cold.goto(url);await cold.waitForFunction(v=>document.querySelector('meta[name=unify-build]')?.content===v,next);
+ assert.ok(await cold.locator('#app').textContent());assert.deepEqual(errors,[]);
+ console.log('PASS real Chromium: corrupt SRI failed without eviction; old offline tab kept old build; another app window blocks activation; ToD/Never/live Alias not reloaded; failed IDB blocks update; explicit offline pause update retains game/score/word/team/timer/family; new tab opens latest offline.');
+}finally{await browser?.close();server.closeAllConnections();server.close();}

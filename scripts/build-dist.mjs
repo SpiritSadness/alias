@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import {pin} from './pin-offline.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +14,7 @@ async function readSwFiles() {
 }
 
 async function build() {
+  await pin(ROOT_DIR);
   const swFiles = await readSwFiles();
   const relSet = new Set(['sw.js', 'privacy.html']);
 

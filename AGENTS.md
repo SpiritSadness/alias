@@ -34,7 +34,7 @@ This file is the authoritative context for coding agents (Codex, etc.) continuin
 | Path | Responsibility |
 |---|---|
 | `index.html`, `entry.js`, `app.js` | HTML shell (strict CSP!), iframe guard & bootstrap, top-level state/routing/rendering/listeners. `UNIFY_API_ENDPOINT` is defined in `app.js`. |
-| `sw.js` | Offline Service Worker cache (`CACHE = 'unify-static-v62'`, `FILES` allowlist). |
+| `sw.js` | Offline Service Worker cache (release-pinned `CACHE`, allowlist + SHA-256 integrity). |
 | `styles.css` | All styling (`.unify-*`, `.tod-*`, `.never-*`, Alias parchment/wood themes). Legacy `.mq-*` classes were removed in v58. |
 | `scripts/build-dist.mjs` | Builds `dist/` by copying **only** `sw.js` `FILES` + `sw.js` + `privacy.html` (excludes `backend/`, `tests/`, `.dev/`, `word-bank.json`). |
 | `src/games/registry.js` | Single source of truth for game IDs, open actions, views, and 2D world coordinates (`(0,0)` Hub, `(-1,0)` Alias, `(1,0)` ToD, `(0,1)` Never). |
@@ -82,7 +82,8 @@ Note: `http://127.0.0.1:4173` is already listed in `backend/wrangler.jsonc` `ALL
 - Whenever you modify any runtime file (`app.js`, `styles.css`, `src/**`, etc.):
   1. Bump its `?v=NN` everywhere it is imported (follow the import chain up to `entry.js` and `index.html`).
   2. Update `sw.js` `FILES` to match **exactly** and bump `CACHE = 'unify-static-vNN'`.
-  3. Update imports in `tests/unify-tod.test.mjs` if they use `?v=NN`.
+  3. Rebuild the checked-in manifest: `node scripts/pin-offline.mjs --write`; never replace a previously shipped version in place.
+  4. Update imports in `tests/unify-tod.test.mjs` if they use `?v=NN`.
 - `tests/pwa-manifest.test.mjs` **enforces** zero missing files and zero conflicting `?v=` versions across the entire dependency graph.
 
 ### B. CSP & CORS

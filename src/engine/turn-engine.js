@@ -1,8 +1,8 @@
-import { buildTurnSummary, targetOutcome, tieContenders } from '../../game-rules.js?v=62';
-import { playStyle, turnRoles, advanceTurn, nextCycle, lastGuessers, applyScore, undoScore } from '../../play-modes.js?v=43';
-import { turnWords } from '../../review.js?v=41';
-import { defaultRoles, stealSpaces, stealsEnabled, needsFullCircle, cycleSize } from './game-state.js?v=62';
-import { pickTurnChallenge, shouldAssignChallenge } from './party-challenges.js?v=41';
+import { buildTurnSummary, targetOutcome, tieContenders } from '../../game-rules.js?v=67';
+import { playStyle, turnRoles, advanceTurn, nextCycle, lastGuessers, applyScore, undoScore } from '../../play-modes.js?v=67';
+import { turnWords } from '../../review.js?v=67';
+import { defaultRoles, stealSpaces, stealsEnabled, needsFullCircle, cycleSize } from './game-state.js?v=67';
+import { pickTurnChallenge, shouldAssignChallenge } from './party-challenges.js?v=67';
 
 function assignUpcomingChallenge(game, random = Math.random) {
   if (!game) return;
