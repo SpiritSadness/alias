@@ -83,7 +83,7 @@ export async function initPwa(callback,gate) {
     const waiting=registration.waiting,active=registration.active;
     const [next,status]=await Promise.all([ask(waiting,'OFFLINE_STATUS'),ask(active,'OFFLINE_STATUS')]);
     if(serial!==refreshSerial)return;
-    const currentReady=status?.ready===true && status.version===build;
+    const currentReady=(status?.ready===true && status.version===build) || (status?.fallback?.ready===true && status.fallback.version===build);
     if(currentReady!==offlineReady){offlineReady=currentReady;onChange();}
     if(busy)return;
     const candidate=next?.ready&&next.version&&next.version!==build?[waiting,next.version]:
@@ -119,7 +119,16 @@ export async function initPwa(callback,gate) {
     finally{if(!navigating){busy=false;gate.lock(false);apply.disabled=false;}}
   };
   try {
-    registration=await sw.register('./sw.js',{updateViaCache:'none'});
+    try{registration=await sw.register('./sw.js',{updateViaCache:'none'});}
+    catch(error){
+      // A cold offline client may be controlled by the verified new bytes at
+      // the old registration URL sw.js?v=62. Do not lose that registration's
+      // readiness/notifications merely because the canonical URL cannot refresh.
+      const here=new URL('./',document.baseURI),old=await sw.getRegistration(here.href);
+      const script=old?.active&&new URL(old.active.scriptURL);
+      if(!script||old.scope!==here.href||script.origin!==here.origin||script.pathname!==new URL('sw.js',here).pathname)throw error;
+      registration=old;
+    }
     const watch=w=>w?.addEventListener('statechange',()=>{if(!busy)void refresh();});
     registration.addEventListener('updatefound',()=>{watch(registration.installing);void refresh();});
     watch(registration.installing);

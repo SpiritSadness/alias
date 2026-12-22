@@ -1,5 +1,5 @@
-import { PACKS } from '../../words.js?v=67';
-import { PIXEL_SNOW_CAP, PX_SCROLL, PX_TRASH, PX_UNDO, esc, packIcon, renderHeader } from './dom.js?v=67';
+import { PACKS } from '../../words.js?v=69';
+import { PIXEL_SNOW_CAP, PX_SCROLL, PX_TRASH, PX_UNDO, esc, packIcon, renderHeader } from './dom.js?v=69';
 
 export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = false, isOnline = false }) {
   const breakdown = wordPool.getBreakdown(PACKS, wordsFilter);

@@ -13,7 +13,8 @@
     "test:mobile": "node tests/e2e-mobile.mjs",
     "test:content": "node tests/e2e-content-lifecycle.mjs",
     "test:data": "node tests/e2e-data-durability.mjs",
-    "test:pwa": "node tests/e2e-pwa-update.mjs"
+    "test:pwa": "node tests/e2e-pwa-update.mjs && node tests/e2e-pwa-cold-recovery.mjs",
+    "test:pwa:legacy": "node tests/e2e-legacy-pwa.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

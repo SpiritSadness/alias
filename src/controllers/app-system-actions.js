@@ -1,4 +1,4 @@
-import { CONTENT_RESET_KEY } from '../services/content-provider.js?v=67';
+import { CONTENT_RESET_KEY } from '../services/content-provider.js?v=69';
 
 /**
  * Hub, global settings, PWA install, celebrations, sync, and confirmed full-data reset actions.
