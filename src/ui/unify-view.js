@@ -124,16 +124,16 @@ export function renderCompanyModal(customPlayers = [], { onboarding = false } = 
   </dialog>`;
 }
 
-function renderCustomDeckTransferTools({ prefix, totalCustomCount = 0, shareCode = '', importOpen = false }) {
+function renderCustomDeckTransferTools({ prefix, totalCustomCount = 0, shareCode = '', importOpen = false, retry = null }) {
   return `<div class="unify-share-bar">
       <button type="button" class="tod-chip-btn ${totalCustomCount ? 'is-on' : ''}" data-action="${prefix}-share-custom">Поделиться кодом</button>
       <button type="button" class="tod-chip-btn ${importOpen ? 'is-on' : ''}" data-action="${prefix}-toggle-import">Загрузить код</button>
     </div>
     ${shareCode ? `<div class="unify-edit-row" style="margin-bottom:8px"><input class="unify-input unify-share-code-input" type="text" readonly value="${esc(shareCode)}" aria-label="Код для обмена колодой"></div>` : ''}
-    ${importOpen ? `<div class="unify-edit-row" style="margin-bottom:8px"><input class="unify-input" id="${prefix}-import-input" type="text" placeholder="Вставьте UNIFY1:…"><button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="${prefix}-import-custom">Ок</button></div>` : ''}`;
+    ${importOpen ? `<div class="unify-edit-row" style="margin-bottom:8px"><input class="unify-input" id="${prefix}-import-input" value="${esc(retry?.field === 'import' ? retry.text : '')}" type="text" placeholder="Вставьте UNIFY1:…"><button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="${prefix}-import-custom">Ок</button></div>` : ''}`;
 }
 
-export function renderTodCustomModal({ heat = 'party', customCards = [], draftKind = 'truth', shareCode = '', importOpen = false } = {}) {
+export function renderTodCustomModal({ heat = 'party', customCards = [], draftKind = 'truth', shareCode = '', importOpen = false, retry = null } = {}) {
   const heatNames = { chill: 'Разогрев', party: 'Весело', hot: 'Жарко 18+' };
   const list = customCards.filter(c => c.heat === heat);
   const rows = list.length
@@ -152,11 +152,11 @@ export function renderTodCustomModal({ heat = 'party', customCards = [], draftKi
       <button type="button" class="tod-mode-pill ${draftKind === 'dare' ? 'is-selected' : ''}" data-action="tod-custom-kind" data-kind="dare">Действие</button>
     </div>
     <div class="unify-edit-row">
-      <input class="unify-input" id="tod-custom-input" type="text" maxlength="140" placeholder="Вопрос или задание (от 4 символов)…">
+      <input class="unify-input" id="tod-custom-input" value="${esc(retry?.field === 'custom' ? retry.text : '')}" type="text" maxlength="140" placeholder="Вопрос или задание (от 4 символов)…">
       <button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="tod-add-custom">+</button>
     </div>
     <div class="unify-list-rows">${rows}</div>
-    ${renderCustomDeckTransferTools({ prefix: 'tod', totalCustomCount: customCards.length, shareCode, importOpen })}
+    ${renderCustomDeckTransferTools({ prefix: 'tod', totalCustomCount: customCards.length, shareCode, importOpen, retry })}
     <button class="tod-mode-pill is-selected" style="width:100%" type="button" data-action="close-dialog">Готово</button>
   </dialog>`;
 }
@@ -208,7 +208,9 @@ export function renderUnifySettingsDialog({ settings = {}, plusCatalog = [], res
     ['hapticsEnabled', 'Вибрация', 'Отклик при свайпах и окончании таймера'],
     ['ambientEnabled', 'Фоновый уют', 'Тихий шум ночи и камина при включённом звуке'],
     ['hideAdult', 'Семейный режим (Без 18+)', 'Скрывает взрослые темы и карточки во всех играх'],
-    ['offlineOnly', 'Только офлайн', 'Без интернета — использовать локальную базу']
+    ['offlineOnly', 'Только офлайн', settings.offlineOnlyLocal
+      ? 'Выбор не сохранён. Только в этой вкладке запросы отключены; после повторного открытия проверьте настройку.'
+      : 'Без интернета — использовать локальную базу']
   ];
   const catalogHtml = plusCatalog.length
     ? `<details class="unify-plus-box">
@@ -369,7 +371,7 @@ export function renderTodSetupView({ tod, todStats = null, customCards = [], com
       <button class="tod-ember-cta" type="button" data-action="tod-start-table"><span>Начать</span>${ICONS.next}</button>
     </section>
     ${renderCompanyModal(companyPlayers, { onboarding: false })}
-    ${renderTodCustomModal({ heat: tod.heat, customCards, draftKind: tod.customDraftKind, shareCode: tod.shareCode, importOpen: tod.importOpen })}
+    ${renderTodCustomModal({ heat: tod.heat, customCards, draftKind: tod.customDraftKind, shareCode: tod.shareCode, importOpen: tod.importOpen, retry: tod.failedEdit?.category === tod.heat ? tod.failedEdit : null })}
     ${renderTodInfoDialog()}
   </div>`;
 }
@@ -444,7 +446,7 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
   </div>`;
 }
 
-export function renderNeverCustomModal({ vibe = 'company', customCards = [], shareCode = '', importOpen = false } = {}) {
+export function renderNeverCustomModal({ vibe = 'company', customCards = [], shareCode = '', importOpen = false, retry = null } = {}) {
   const vibeLabels = { company: 'Компания', life: 'Жизненно', spicy: '18+', all: 'Все темы' };
   const list = vibe === 'all' ? customCards : customCards.filter(c => c.vibe === vibe || c.vibe === 'all');
   const rows = list.length
@@ -458,11 +460,11 @@ export function renderNeverCustomModal({ vibe = 'company', customCards = [], sha
     <h3 id="never-custom-title" style="margin:0 0 4px;font-family:var(--font-display)">Свои карточки (${esc(vibeLabels[vibe] || 'Компания')})</h3>
     <p style="margin:0 0 8px;font-size:12px;color:#dfb88d">Продолжают фразу «Я никогда не…» и не повторяются.</p>
     <div class="unify-edit-row">
-      <input class="unify-input" id="never-custom-input" type="text" maxlength="140" placeholder="Например: не пел(а) в лифте…">
+      <input class="unify-input" id="never-custom-input" value="${esc(retry?.field === 'custom' ? retry.text : '')}" type="text" maxlength="140" placeholder="Например: не пел(а) в лифте…">
       <button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="never-add-custom">+</button>
     </div>
     <div class="unify-list-rows">${rows}</div>
-    ${renderCustomDeckTransferTools({ prefix: 'never', totalCustomCount: customCards.length, shareCode, importOpen })}
+    ${renderCustomDeckTransferTools({ prefix: 'never', totalCustomCount: customCards.length, shareCode, importOpen, retry })}
     <button class="tod-mode-pill is-selected" style="width:100%" type="button" data-action="close-dialog">Готово</button>
   </dialog>`;
 }
@@ -501,7 +503,7 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
       <button class="tod-ember-cta" type="button" data-action="never-start"><span>Начать</span>${ICONS.next}</button>
     </section>
     ${renderCompanyModal(companyPlayers, { onboarding: false })}
-    ${renderNeverCustomModal({ vibe: never.vibe, customCards, shareCode: never.shareCode, importOpen: never.importOpen })}
+    ${renderNeverCustomModal({ vibe: never.vibe, customCards, shareCode: never.shareCode, importOpen: never.importOpen, retry: never.failedEdit?.category === never.vibe ? never.failedEdit : null })}
     ${renderNeverInfoDialog()}
   </div>`;
 }

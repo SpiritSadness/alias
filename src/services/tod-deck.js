@@ -1,5 +1,5 @@
 import { TOD_PROMPTS } from '../data/tod-prompts.js?v=57';
-import { createCardDeck } from './card-deck.js?v=62';
+import { createCardDeck } from './card-deck.js?v=66';
 
 const SEEN_STORAGE_KEY = 'unify-tod-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-custom-tod-v1';
@@ -108,8 +108,8 @@ export function createTodDeck({ storage = null, random = Math.random, getCachedC
     },
 
     /** Remove a custom card by ID. */
-    removeCustomCard(id) {
-      return deck.removeCustomCard(id);
+    removeCustomCard(id, allowed) {
+      return deck.removeCustomCard(id, allowed);
     },
 
     /** Reset seen cards for one heat tier or the entire ToD deck. */

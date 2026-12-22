@@ -1,5 +1,5 @@
 import { NEVER_PROMPTS } from '../data/never-prompts.js?v=46';
-import { createCardDeck } from './card-deck.js?v=62';
+import { createCardDeck } from './card-deck.js?v=66';
 
 const SEEN_STORAGE_KEY = 'unify-never-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-never-custom-v1';
@@ -105,8 +105,8 @@ export function createNeverDeck({ storage = null, random = Math.random, getCache
       return deck.importCustomCards(list);
     },
 
-    removeCustomCard(id) {
-      return deck.removeCustomCard(id);
+    removeCustomCard(id, allowed) {
+      return deck.removeCustomCard(id, allowed);
     },
 
     reset(vibe = null) {

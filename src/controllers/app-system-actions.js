@@ -1,3 +1,5 @@
+import { CONTENT_RESET_KEY } from '../services/content-provider.js?v=65r3';
+
 /**
  * Hub, global settings, PWA install, celebrations, sync, and confirmed full-data reset actions.
  */
@@ -57,26 +59,53 @@ export async function handleSystemAction({
     return true;
   }
   if (action === 'confirm-reset-app-data') {
+    const warn = msg => {
+      setResetDataConfirm(true);
+      render(true);
+      const dlg = root.querySelector('#unify-settings-dialog');
+      const confirm = dlg?.querySelector('.unify-reset-confirm');
+      if (confirm) {
+        const warning = document.createElement('p');
+        warning.textContent = msg;
+        confirm.prepend(warning); // keep the reason readable after the toast fades
+        confirm.querySelector('[data-action="confirm-reset-app-data"]').textContent = 'Повторить сброс';
+      }
+      if (dlg && !dlg.open) dlg.showModal();
+      showToast(msg);
+      return true;
+    };
+    let finish;
+    try {
+      // Write + read back before the *first* irreversible operation, including IndexedDB.
+      finish = contentProvider.beginReset();
+    } catch {
+      return warn('Сброс не начат: не удалось подтвердить доступ к хранилищу. Данные не удалялись. Проверьте доступ и повторите.');
+    }
     setResetDataConfirm(false);
-    if (!sandboxMode) {
-      await clearAllDatabaseData();
-      try {
-        for (const key of Object.keys(window.localStorage)) {
-          if (key.startsWith('alias-') || key.startsWith('unify-')) {
-            window.localStorage.removeItem(key);
+    try {
+      finish.assertOwned();
+      if (!sandboxMode) {
+        await clearAllDatabaseData();
+        finish.assertOwned();
+        const storage = window.localStorage;
+        for (const key of Object.keys(storage)) {
+          if (key !== CONTENT_RESET_KEY && (key.startsWith('alias-') || key.startsWith('unify-'))) {
+            storage.removeItem(key);
+            if (storage.getItem(key) !== null) throw new Error('reset-remove-unconfirmed');
           }
         }
-      } catch {
-        // Optional storage
       }
+      appSettings.reset();
+      partyController.resetAll();
+      wordPool.replaceSeen(new Set());
+      resetLocalUiState();
+      store.resetAllState();
+      setView('unify');
+      finish();
+    } catch {
+      finish(false);
+      return warn('Завершение сброса не подтверждено. Часть данных могла быть удалена. Проверьте доступ к хранилищу и повторите.');
     }
-    appSettings.reset();
-    contentProvider?.clearCache?.();
-    partyController.resetAll();
-    wordPool.replaceSeen(new Set());
-    resetLocalUiState();
-    store.resetAllState();
-    setView('unify');
     transitionToHub();
     syncSystemRuntime();
     root.querySelector('#unify-settings-dialog')?.close();
@@ -87,11 +116,17 @@ export async function handleSystemAction({
   if (action === 'toggle-app-setting') {
     const plusWasOpen = Boolean(root.querySelector('#unify-settings-dialog .unify-plus-box')?.open);
     const key = button.dataset.setting;
-    const next = appSettings.toggle(key);
+    // Even if another window changed the flag after this button was painted,
+    // a button shown as off requests ON; it must never silently turn it off.
+    const displayed = (key === 'hideAdult' || key === 'offlineOnly') ? button.getAttribute?.('aria-pressed') : null;
+    const next = displayed === 'true' || displayed === 'false'
+      ? appSettings.set(key, displayed !== 'true') : appSettings.toggle(key);
     if (key === 'hideAdult') {
       sanitizeAliasDraftFamily();
       partyController.enforceFamilyFilter();
-      showToast(next.hideAdult ? 'Семейный режим: темы 18+ скрыты' : 'Темы 18+ снова доступны');
+      showToast(appSettings.familyWriteConfirmed()
+        ? (next.hideAdult ? 'Семейный режим: темы 18+ скрыты' : 'Темы 18+ снова доступны')
+        : 'Не удалось сохранить выбор. В этой вкладке темы 18+ скрыты; после перезапуска проверьте настройку.');
     } else if (key === 'ambientEnabled') {
       setAmbientEnabled(next.ambientEnabled);
       if (next.ambientEnabled && !isSoundEnabled()) {
@@ -99,7 +134,15 @@ export async function handleSystemAction({
       }
     } else if (key === 'offlineOnly') {
       contentProvider?.syncSetting?.();
-      showToast(next.offlineOnly ? 'Режим: только офлайн' : 'Авто-режим: подстраиваемся под сеть');
+      const choice = appSettings.readOfflineOnly();
+      if (!appSettings.offlineWriteConfirmed()) {
+        const failed = displayed === 'true' ? 'Не удалось сохранить авто-режим.' : 'Не удалось сохранить «Только офлайн».';
+        showToast(failed + ' Только в этой вкладке запросы отключены. После повторного открытия проверьте настройку.');
+      } else {
+        showToast(choice === null || choice !== next.offlineOnly
+          ? 'Не удалось подтвердить режим сети. Пока используем только локальные карточки.'
+          : choice ? 'Режим: только офлайн' : 'Авто-режим: подстраиваемся под сеть');
+      }
     } else if (key === 'hapticsEnabled' && next.hapticsEnabled) {
       triggerHaptic('tap');
     }

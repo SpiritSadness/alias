@@ -1,21 +1,22 @@
 import { readHistoryFile } from './history.js?v=41';
+import { createAliasFamilyGuard } from './src/services/family-policy.js?v=64';
 import { PACKS, WORDS } from './words.js?v=41';
 import {
   getSeen, saveGameAndReserveWord, getGameRecord, saveGame as storeGame,
   getSession, saveSession,
   importSeen, markSeenBatch, clearSeenFamilies,
   requestPersistentStorage, subscribeExternalRevision,
-  removeGame, getMatchHistory, saveMatchHistoryEntry,
+  removeGame, withDeckWrite, getMatchHistory, saveMatchHistoryEntry,
   clearAllDatabaseData
-} from './storage.js?v=62';
-import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=62';
+} from './storage.js?v=66';
+import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=66';
 import {
   togglePreference, unlockAudio, playSound, isSoundEnabled,
   setAmbientEnabled, setAudioVolumes, syncAudioVisibility
 } from './preferences.js?v=62';
 import { teamColor, selectedCategories, isAliasWord } from './game-rules.js?v=62';
 import {
-  pauseGame, readCheckpoint, restoreGame, normaliseSettings, gameIdentity
+  pauseGame, readCheckpoint, restoreGame, gameIdentity
 } from './session.js?v=43';
 import { createNavigation } from './navigation.js?v=46';
 import { canReview, reviewWords } from './review.js?v=41';
@@ -23,7 +24,7 @@ import { playStyle } from './play-modes.js?v=43';
 import {
   createInitialDraft, settingsSnapshot, starterKey, clampInt, isGameResumable, isGameFinished
 } from './src/engine/game-state.js?v=62';
-import { normalizePartyMode } from './src/engine/party-challenges.js?v=41';
+import { restoreDraft } from './src/services/restore-draft.js?v=66';
 import {
   timerLeft, beginCountdownState, tickCountdownState, prepareTurnState,
   prepareSuddenWordState, attachWordState, guessedTurnFamilies, applyAnswerState,
@@ -31,27 +32,27 @@ import {
 } from './src/engine/turn-engine.js?v=62';
 import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=62';
 import { createWordPool } from './src/services/word-pool.js?v=62';
-import { createAppSettings } from './src/services/app-settings.js?v=62';
-import { createContentProvider } from './src/services/content-provider.js?v=59';
+import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=65r4';
+import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content-provider.js?v=65r3';
 import { createEntitlementService } from './src/services/entitlements.js?v=47';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=47';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=49';
-import { createPartyGamesController } from './src/controllers/party-games-controller.js?v=62';
-import { handleSystemAction } from './src/controllers/app-system-actions.js?v=59';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=62';
+import { createPartyGamesController } from './src/controllers/party-games-controller.js?v=66';
+import { handleSystemAction } from './src/controllers/app-system-actions.js?v=65r3';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=66';
 import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=51';
 import { createActionRunner } from './src/services/action-queue.js?v=41';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=41';
-import { createGameStore } from './src/services/game-store.js?v=62';
+import { createGameStore } from './src/services/game-store.js?v=66';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=62';
+} from './src/controllers/setup-actions.js?v=66';
 import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=62';
-import { renderHomeView } from './src/ui/home-view.js?v=62';
+import { renderHomeView } from './src/ui/home-view.js?v=64';
 import { renderStatsView } from './src/ui/stats-view.js?v=62';
 import { renderWordsView } from './src/ui/words-view.js?v=62';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=62';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=66';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
@@ -60,7 +61,7 @@ import {
 import {
   renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=62';
+} from './src/ui/unify-view.js?v=66';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=38';
 import { openDefinitionDialog } from './src/ui/dialogs.js?v=62';
 import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=62';
@@ -96,6 +97,7 @@ let matchHistory = [];
 let sandboxMatches = null;
 let draft = createInitialDraft();
 
+const isAliasFamilyHeld = createAliasFamilyGuard(WORDS);
 const appSettings = createAppSettings({ storage: window.localStorage });
 const entitlements = createEntitlementService({ storage: window.localStorage });
 const wakeLock = createWakeLockManager();
@@ -108,7 +110,7 @@ const UNIFY_API_ENDPOINT = 'https://unify-content-api.andreyzabrodin1440p.worker
 const contentProvider = createContentProvider({
   storage: window.localStorage,
   endpoint: UNIFY_API_ENDPOINT,
-  isOfflineOnly: () => appSettings.get().offlineOnly,
+  isOfflineOnly: appSettings.readOfflineOnly,
   onStatusChange: () => {
     if (['unify', 'tod-setup', 'never-setup', 'home', 'setup', 'words'].includes(view)) {
       render(true);
@@ -119,6 +121,18 @@ const contentProvider = createContentProvider({
 const partyController = createPartyGamesController({
   storage: window.localStorage,
   isSandbox: () => store.isSandbox(),
+  editDeck: async work => {
+    const storage = window.localStorage, stamp = storage.getItem(CONTENT_RESET_KEY);
+    if (stamp?.startsWith('pending:')) throw Object.assign(Error(), {code:'DECK_CONTEXT_CHANGED'});
+    const before = appSettings.get().hideAdult;
+    return withDeckWrite(() => {
+      appSettings.syncFamilyFromStorage();
+      if (storage.getItem(CONTENT_RESET_KEY) !== stamp || appSettings.get().hideAdult !== before) {
+        throw Object.assign(Error(), {code:'DECK_CONTEXT_CHANGED'});
+      }
+      return work();
+    });
+  },
   getHideAdult: () => appSettings.get().hideAdult,
   contentProvider,
   getView: () => view,
@@ -343,13 +357,33 @@ function bindActiveInteractiveElements() {
   }
 }
 
+// A hidden adult Alias screen cannot become a stale first frame on return.
+function concealBackgroundAlias() {
+  if (view !== 'game' || !isAliasFamilyHeld(store.getGame(), true)) return false;
+  if (root.childNodes.length) {
+    clearInteractiveBindings();
+    root.replaceChildren();
+    lastRenderSignature = '';
+  }
+  return true;
+}
+
 function render(forceFull = false, { revealSelector = null } = {}) {
   const game = store.getGame();
   const staleWindow = store.isStale();
   const sandboxMode = store.isSandbox();
 
+  appSettings.syncFamilyFromStorage();
+  appSettings.readOfflineOnly();
+  const settings = { ...appSettings.get(), offlineOnlyLocal: !appSettings.offlineWriteConfirmed() };
+  const familyHeld = isAliasFamilyHeld(game, settings.hideAdult);
+  // Check before every paint, including the fast DOM patch, history and tab sync.
+  if (view === 'game' && familyHeld) {
+    pauseGame(game);
+    view = 'home';
+  }
+  if (document.hidden && concealBackgroundAlias()) return;
   syncAtmosphere();
-  const settings = appSettings.get();
   if (settings.hideAdult) sanitizeAliasDraftFamily(draft);
   const party = partyController.getRenderState();
   const {
@@ -363,7 +397,7 @@ function render(forceFull = false, { revealSelector = null } = {}) {
   const companySig = companyPlayers.map(p => p.name).join(',');
 
   const signature = view === 'unify'
-    ? `unify:${todStats.customTotal || 0}:${neverStats.customTotal || 0}:${companySig}:${companyOnboarding ? 1 : 0}:${soundEnabled ? 1 : 0}:${isOnline ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${settings.offlineOnly ? 1 : 0}:${settings.keepAwake ? 1 : 0}:${settings.hapticsEnabled ? 1 : 0}:${settings.ambientEnabled ? 1 : 0}:${resetDataConfirm ? 1 : 0}:${worldTransitioning ? 1 : 0}`
+    ? `unify:${todStats.customTotal || 0}:${neverStats.customTotal || 0}:${companySig}:${companyOnboarding ? 1 : 0}:${soundEnabled ? 1 : 0}:${isOnline ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${settings.offlineOnly ? 1 : 0}:${settings.offlineOnlyLocal ? 1 : 0}:${settings.keepAwake ? 1 : 0}:${settings.hapticsEnabled ? 1 : 0}:${settings.ambientEnabled ? 1 : 0}:${resetDataConfirm ? 1 : 0}:${worldTransitioning ? 1 : 0}`
     : view === 'tod-setup'
       ? `tod-setup:${tod.heat}:${tod.turnMode}:${tod.customDraftKind}:${customCards.length}:${tod.importOpen ? 1 : 0}:${tod.shareCode ? 1 : 0}:${todStats[tod.heat]?.fresh}:${companySig}:${soundEnabled ? 1 : 0}:${isOnline ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${worldTransitioning ? 1 : 0}`
       : view === 'tod-play'
@@ -421,7 +455,7 @@ function render(forceFull = false, { revealSelector = null } = {}) {
             : view === 'never-play'
               ? renderNeverPlayView({ never, companyPlayers, soundEnabled, transitioning: worldTransitioning })
               : view === 'home'
-                ? renderHomeView({ game, matchHistory: activeHistory, freshWords: freshHomeWords, isOnline })
+                ? renderHomeView({ game, familyHeld, matchHistory: activeHistory, freshWords: freshHomeWords, isOnline })
                 : view === 'stats'
                   ? renderStatsView({ matchHistory: activeHistory })
                   : view === 'words'
@@ -654,9 +688,19 @@ const aliasActionState = {
 };
 
 async function handleAction(action, button) {
+  if (appSettings.syncFamilyFromStorage() && !(action === 'toggle-app-setting' && button.dataset.setting === 'hideAdult')) {
+    // A click from the old UI must not advance, reveal, or administer its adult content.
+    render(true); return;
+  }
   const game = store.getGame();
   const sandboxMode = store.isSandbox();
 
+  if (action === 'resume-game' && isAliasFamilyHeld(game, appSettings.get().hideAdult)) {
+    view = 'home';
+    render(true);
+    root.querySelector('#family-held-note')?.focus();
+    return;
+  }
   const gameEntry = findGameByOpenAction(action);
   if (gameEntry) {
     if (!worldTransitioning) {
@@ -932,13 +976,32 @@ document.addEventListener('visibilitychange', () => {
   syncAudioVisibility();
   if (document.hidden) {
     requestBackgroundPause();
+    concealBackgroundAlias();
   } else if (store.isReady()) {
+    appSettings.syncFamilyFromStorage();
+    contentProvider.syncSetting({ probe: false });
     render(true);
   }
 });
-window.addEventListener('pagehide', requestBackgroundPause);
+window.addEventListener('focus', () => {
+  if (!store.isReady()) return;
+  contentProvider.syncSetting({ probe: false });
+  if (appSettings.syncFamilyFromStorage()) render(true);
+});
+window.addEventListener('pagehide', () => { requestBackgroundPause(); concealBackgroundAlias(); });
+window.addEventListener('storage', event => {
+  if (event.storageArea !== window.localStorage || !store.isReady()) return;
+  if (isOfflineStorageKey(event.key) || event.key === CONTENT_RESET_KEY) {
+    contentProvider.syncSetting({ probe: false });
+  }
+  if (isFamilyStorageKey(event.key) && appSettings.syncFamilyFromStorage()) render(true);
+});
 window.addEventListener('pageshow', event => {
-  if (event.persisted && store.isReady()) render(true);
+  if (event.persisted && store.isReady()) {
+    appSettings.syncFamilyFromStorage();
+    contentProvider.syncSetting({ probe: false });
+    render(true);
+  }
 });
 
 async function init() {
@@ -953,37 +1016,16 @@ async function init() {
 
     const backup = readCheckpoint();
     const ui = backup && (!savedUi || backup.savedAt >= savedUi.savedAt) ? backup : savedUi;
-    if (ui?.draft && Array.isArray(ui.draft.teams) && ui.draft.teams.length >= 2 && ui.draft.teams.length <= 6) {
-      draft = {
-        ...draft,
-        ...ui.draft,
-        teams: ui.draft.teams.map((team, index) => ({
-          id: team.id || crypto.randomUUID(),
-          name: String(team.name || ''),
-          players: Array.isArray(team.players) ? team.players.map(String) : ['', ''],
-          color: teamColor(team, index)
-        }))
-      };
-      draft.playStyle = playStyle(draft);
-      if (!Array.isArray(draft.participants) || draft.participants.length < 3) {
-        draft.participants = [
-          { id: 'person-a', name: 'Игрок 1' },
-          { id: 'person-b', name: 'Игрок 2' },
-          { id: 'person-c', name: 'Игрок 3' }
-        ];
-      }
-      draft.categories = selectedCategories(ui.draft).filter(id => wordPool.getPool({ categories: [id] }).length > 0);
-      draft.allowRepeats = Boolean(ui.draft.allowRepeats);
-      draft.tieMode = draft.tieMode === 'sudden' ? 'sudden' : 'round';
-    }
-    draft.partyMode = normalizePartyMode(draft.partyMode);
-    draft = normaliseSettings(draft);
-    draft.setupStep = clampInt(draft.setupStep, 0, 2);
-    draft.setupFurthest = 2;
+    const recovery = restoreDraft(ui?.draft, {
+      alternate: (ui === backup ? savedUi : backup)?.draft,
+      game: savedGame,
+      hasCategory: id => wordPool.getPool({ categories: [id] }).length > 0
+    });
+    draft = recovery.draft;
     prevSetupStep = draft.setupStep;
-    if (draft.previousSettings && (!Array.isArray(draft.previousSettings.teams) || !Array.isArray(draft.previousSettings.participants))) {
-      delete draft.previousSettings;
-    }
+    if (recovery.issues.length) recordDiagnostic('draft-recovered', {
+      code: 'INVALID_DRAFT_SHAPE', message: recovery.issues.join(','), view:'unify'
+    });
 
     const candidateGame = backup?.game && (backup.game._rev || 0) === record.revision &&
       (!savedGame || gameIdentity(backup.game) === gameIdentity(savedGame)) &&
@@ -991,6 +1033,7 @@ async function init() {
       ? backup.game
       : savedGame;
 
+    store.setCheckpointOnly(Boolean(candidateGame && !savedGame));
     let nextGame = restoreGame(candidateGame);
     if (nextGame && !draft.lastStarter) {
       draft.lastStarter = starterKey(nextGame);
@@ -1017,7 +1060,7 @@ async function init() {
     store.setCommittedGame(nextGame);
     let needsSave = migrated.changed;
 
-    if (nextGame && ['playing', 'suddenWord'].includes(nextGame.phase) && (!nextGame.word || nextGame.pendingWord)) {
+    if (nextGame && !isAliasFamilyHeld(nextGame, appSettings.get().hideAdult) && ['playing', 'suddenWord'].includes(nextGame.phase) && (!nextGame.word || nextGame.pendingWord)) {
       const sudden = nextGame.phase === 'suddenWord';
       const updated = await store.reserveAndSaveWord(
         wordPool.getPool(nextGame),

@@ -1,7 +1,8 @@
+import { visibleCustomCards } from '../services/family-policy.js?v=64';
 import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=62';
-import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=62';
+import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=66';
 import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=58';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=62';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=66';
 import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=47';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
@@ -15,6 +16,7 @@ const LEGACY_TOD_PLAYERS_STORAGE_KEY = 'unify-tod-players-v1';
 export function createPartyGamesController({
   storage = null,
   isSandbox = () => false,
+  editDeck = work => work(),
   getHideAdult = () => false,
   contentProvider = null,
   getView = () => 'unify',
@@ -177,12 +179,27 @@ export function createPartyGamesController({
     compactPlayers();
   }
 
+  const visibleDeck = game => visibleCustomCards(game,
+    (game === 'tod' ? todDeck : neverDeck).getCustomCards(), Boolean(getHideAdult()));
+  let lastFamilySetting = Boolean(getHideAdult());
+
   function enforceFamilyFilter() {
     const hideAdult = Boolean(getHideAdult());
-    if (hideAdult && tod.heat === 'hot') tod.heat = 'party';
+    if (lastFamilySetting !== hideAdult) {
+      // Generated share codes are views of a previous filter, never the source deck.
+      tod.shareCode = ''; never.shareCode = '';
+      tod.failedEdit = null; never.failedEdit = null;
+      lastFamilySetting = hideAdult;
+    }
+    if (hideAdult && tod.heat === 'hot') {
+      tod.heat = 'party'; tod.promptKind = ''; tod.promptId = ''; tod.promptText = '';
+      stopWheelSpin(); stopTodActionTimer();
+      if (getView() === 'tod-play') setView('tod-setup');
+    }
     if (hideAdult && never.vibe === 'spicy') never.vibe = 'company';
-    if (hideAdult && never.cardVibe === 'spicy' && getView() !== 'never-play') {
-      never.cardVibe = 'company';
+    if (hideAdult && never.cardVibe === 'spicy') {
+      never.cardVibe = 'company'; never.cardId = ''; never.text = ''; never.victim = '';
+      if (getView() === 'never-play') setView('never-setup');
     }
   }
 
@@ -408,6 +425,49 @@ export function createPartyGamesController({
     field?.select?.();
   }
 
+  async function changeDeck(game, op, root, id) {
+    const model = game === 'tod' ? tod : never, deck = game === 'tod' ? todDeck : neverDeck;
+    const field = op === 'import' ? 'import' : 'custom';
+    const input = root?.querySelector('#' + game + '-' + field + '-input'), text = input?.value || '';
+    const allowed = c => visibleCustomCards(game,[c],Boolean(getHideAdult())).length > 0;
+    const category = game === 'tod' ? model.heat : model.vibe;
+    const shape = game === 'tod' ? {heat:category,kind:tod.customDraftKind,text} : {vibe:category,text};
+    const decoded = op === 'import' ? decodeCustomDeck(text,{expectedGame:game}) : null;
+    if (decoded && !decoded.ok) { showToast(decoded.error); input?.focus?.(); return true; }
+    let result;
+    try {
+      result = await editDeck(() => {
+        if (op === 'add' && !allowed(shape)) throw Object.assign(Error(), {code:'DECK_CONTEXT_CHANGED'});
+        if (op === 'add') return deck.addCustomCard(shape);
+        if (op === 'remove') return deck.removeCustomCard(id,allowed);
+        return deck.importCustomCards(decoded.cards.filter(allowed));
+      });
+    } catch (error) {
+      if (error?.code === 'DECK_CONTEXT_CHANGED') {
+        model.failedEdit = null;
+        render(true);
+        showToast('Настройки или состояние игры изменились. Откройте нужную колоду ещё раз.');
+        return true;
+      }
+      const msg = op === 'remove' ? 'Удаление не подтверждено. Проверьте место и повторите.' :
+        'Запись не подтверждена. Текст оставлен для повтора. Проверьте место в хранилище.';
+      // No rerender on failure: preserve focus and exact text. Keep a tab-local
+      // retry draft as well, scoped to this category, if a later render is needed.
+      if (op !== 'remove' && allowed(shape)) model.failedEdit = {field,text,category};
+      showToast(msg);input?.focus?.();return true;
+    }
+    if (op === 'add' && !result) { showToast('Напишите хотя бы 4 символа');input?.focus?.();return true; }
+    model.failedEdit = null;
+    if (op === 'import') model.importOpen = false;
+    model.shareCode = '';
+    render(true);
+    const dlg=root?.querySelector('#'+game+'-custom-dialog');
+    dlg?.showModal?.();
+    if (op === 'add') {dlg?.querySelector('#'+game+'-custom-input')?.focus?.();showToast('Своя карточка добавлена');}
+    if (op === 'import') showToast(result.addedCount ? 'Добавлено новых карт: '+result.addedCount : 'Новых доступных карточек нет');
+    return true;
+  }
+
   async function handleAction({ action, button, root, draft }) {
     enforceFamilyFilter();
 
@@ -588,36 +648,10 @@ export function createPartyGamesController({
       root?.querySelector('#tod-custom-dialog')?.showModal?.();
       return true;
     }
-    if (action === 'tod-add-custom') {
-      const input = root?.querySelector('#tod-custom-input');
-      const added = todDeck.addCustomCard({
-        heat: tod.heat,
-        kind: tod.customDraftKind,
-        text: input?.value || ''
-      });
-      if (!added) {
-        showToast('Напишите хотя бы 4 символа');
-        input?.focus?.();
-        return true;
-      }
-      tod.shareCode = '';
-      render(true);
-      const dlg = root?.querySelector('#tod-custom-dialog');
-      dlg?.showModal?.();
-      dlg?.querySelector('#tod-custom-input')?.focus?.();
-      showToast('Своя карточка добавлена');
-      return true;
-    }
-    if (action === 'tod-del-custom') {
-      todDeck.removeCustomCard(button.dataset.id);
-      tod.shareCode = '';
-      render(true);
-      root?.querySelector('#tod-custom-dialog')?.showModal?.();
-      return true;
-    }
+    if (action === 'tod-add-custom') return changeDeck('tod','add',root);
+    if (action === 'tod-del-custom') return changeDeck('tod','remove',root,button.dataset.id);
     if (action === 'tod-share-custom') {
-      const cards = todDeck.getCustomCards();
-      const allowedCards = getHideAdult() ? cards.filter(c => c.heat !== 'hot') : cards;
+      const allowedCards = visibleDeck('tod');
       if (!allowedCards.length) {
         showToast('Сначала добавьте хотя бы 1 свою карточку');
         return true;
@@ -634,22 +668,7 @@ export function createPartyGamesController({
       if (tod.importOpen) dlg?.querySelector('#tod-import-input')?.focus?.();
       return true;
     }
-    if (action === 'tod-import-custom') {
-      const input = root?.querySelector('#tod-import-input');
-      const decoded = decodeCustomDeck(input?.value || '', { expectedGame: 'tod' });
-      if (!decoded.ok) {
-        showToast(decoded.error);
-        input?.focus?.();
-        return true;
-      }
-      const { addedCount } = todDeck.importCustomCards(decoded.cards);
-      tod.importOpen = false;
-      tod.shareCode = '';
-      render(true);
-      root?.querySelector('#tod-custom-dialog')?.showModal?.();
-      showToast(addedCount ? `Добавлено новых карт: ${addedCount}` : 'Все карты из кода уже есть');
-      return true;
-    }
+    if (action === 'tod-import-custom') return changeDeck('tod','import',root);
     if (action === 'company-add-player') {
       if (companyPlayers.length >= 10) return true;
       companyPlayers.push({ name: '' });
@@ -697,35 +716,10 @@ export function createPartyGamesController({
       root?.querySelector('#never-custom-dialog')?.showModal?.();
       return true;
     }
-    if (action === 'never-add-custom') {
-      const input = root?.querySelector('#never-custom-input');
-      const added = neverDeck.addCustomCard({
-        vibe: never.vibe,
-        text: input?.value || ''
-      });
-      if (!added) {
-        showToast('Напишите хотя бы 4 символа');
-        input?.focus?.();
-        return true;
-      }
-      never.shareCode = '';
-      render(true);
-      const dlg = root?.querySelector('#never-custom-dialog');
-      dlg?.showModal?.();
-      dlg?.querySelector('#never-custom-input')?.focus?.();
-      showToast('Своя карточка добавлена');
-      return true;
-    }
-    if (action === 'never-del-custom') {
-      neverDeck.removeCustomCard(button.dataset.id);
-      never.shareCode = '';
-      render(true);
-      root?.querySelector('#never-custom-dialog')?.showModal?.();
-      return true;
-    }
+    if (action === 'never-add-custom') return changeDeck('never','add',root);
+    if (action === 'never-del-custom') return changeDeck('never','remove',root,button.dataset.id);
     if (action === 'never-share-custom') {
-      const cards = neverDeck.getCustomCards();
-      const allowedCards = getHideAdult() ? cards.filter(c => c.vibe !== 'spicy') : cards;
+      const allowedCards = visibleDeck('never');
       if (!allowedCards.length) {
         showToast('Сначала добавьте хотя бы 1 свою карточку');
         return true;
@@ -742,22 +736,7 @@ export function createPartyGamesController({
       if (never.importOpen) dlg?.querySelector('#never-import-input')?.focus?.();
       return true;
     }
-    if (action === 'never-import-custom') {
-      const input = root?.querySelector('#never-import-input');
-      const decoded = decodeCustomDeck(input?.value || '', { expectedGame: 'never' });
-      if (!decoded.ok) {
-        showToast(decoded.error);
-        input?.focus?.();
-        return true;
-      }
-      const { addedCount } = neverDeck.importCustomCards(decoded.cards);
-      never.importOpen = false;
-      never.shareCode = '';
-      render(true);
-      root?.querySelector('#never-custom-dialog')?.showModal?.();
-      showToast(addedCount ? `Добавлено новых карт: ${addedCount}` : 'Все карты из кода уже есть');
-      return true;
-    }
+    if (action === 'never-import-custom') return changeDeck('never','import',root);
     if (action === 'never-start') {
       never.turnCount = 0;
       never.cardId = '';
@@ -858,8 +837,8 @@ export function createPartyGamesController({
       never,
       todStats,
       neverStats,
-      customCards: todDeck.getCustomCards(),
-      neverCustomCards: neverDeck.getCustomCards(),
+      customCards: visibleDeck('tod'),
+      neverCustomCards: visibleDeck('never'),
       unifyPlayers: extractCompanyNames(companyPlayers),
       companyPlayers,
       companyOnboarding: Boolean(onboardingTargetView),
@@ -889,6 +868,7 @@ export function createPartyGamesController({
   }
 
   function resetAll() {
+    tod.failedEdit = null; never.failedEdit = null;
     stopWheelSpin();
     stopTodActionTimer();
     todDeck.clearAll();

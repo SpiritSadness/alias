@@ -1,4 +1,4 @@
-import { pauseGame, writeCheckpoint, restoreGame } from '../../session.js?v=43';
+import { pauseGame, writeCheckpoint, restoreGame, gameIdentity } from '../../session.js?v=43';
 import { migrateGameOnLoad } from '../engine/turn-engine.js?v=62';
 
 /**
@@ -22,6 +22,7 @@ export function createGameStore({
 }) {
   let game = null;
   let committedGame = null;
+  let checkpointOnly = false;
   let observedRevision = 0;
   let staleWindow = false;
   let ready = false;
@@ -31,6 +32,7 @@ export function createGameStore({
   let pauseInFlight = null;
 
   function acceptGame(saved) {
+    checkpointOnly = false;
     game = saved;
     observedRevision = saved?._rev || observedRevision;
     committedGame = structuredClone(saved);
@@ -125,16 +127,26 @@ export function createGameStore({
     await run;
   }
 
-  async function discardGame() {
-    if (!sandboxMode) observedRevision = await removeGame();
+  async function discardGame({ families = [], history = null } = {}) {
+    const keep = game?.allowRepeats ? [] : families;
+    let result;
+    if (!sandboxMode) {
+      // The guard describes the version the caller saw, not a fresh read taken at click time.
+      result = await removeGame({ gameId: gameIdentity(committedGame), revision: observedRevision, checkpointOnly }, { families: keep, history });
+      observedRevision = result.revision;
+    }
+    wordPool.markSeenMany(keep);
+    checkpointOnly = false;
     game = null;
     committedGame = null;
     staleWindow = false;
     persistCheckpoint(false);
+    return result?.history;
   }
 
   async function syncLatestGame() {
     const record = await getGameRecord();
+    checkpointOnly = false;
     let nextGame = restoreGame(record.game);
     observedRevision = record.revision;
     staleWindow = false;
@@ -181,6 +193,7 @@ export function createGameStore({
   }
 
   function resetAllState() {
+    checkpointOnly = false;
     clearTimeout(uiSaveTimer);
     game = null;
     committedGame = null;
@@ -193,6 +206,7 @@ export function createGameStore({
     getGame: () => game,
     setGame(next) { game = next; },
     getCommittedGame: () => committedGame,
+    setCheckpointOnly(value) { checkpointOnly = Boolean(value); },
     setCommittedGame(next) { committedGame = structuredClone(next); },
     getObservedRevision: () => observedRevision,
     setObservedRevision(rev) { observedRevision = rev; },

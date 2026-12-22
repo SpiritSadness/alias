@@ -22,7 +22,7 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
-function findChromeExecutable() {
+export function findChromeExecutable() {
   const candidates = [
     process.env.CHROME_PATH,
     '/usr/bin/chromium',
@@ -36,7 +36,7 @@ function findChromeExecutable() {
   return undefined;
 }
 
-function startDistServer() {
+export function startDistServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (req, res) => {
       try {

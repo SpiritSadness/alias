@@ -127,7 +127,7 @@ function loadRecord(store, done) {
             ? raw._rev
             : 0;
         const game = isValidGame(raw) ? { ...raw, gameId: gameIdentity(raw), _rev: revision } : null;
-        done({ game, revision });
+        done({ game, revision }, {hasStored: values.current !== undefined || values.legacy !== undefined, legacy: values.legacy});
       }
     };
   }
@@ -237,20 +237,68 @@ export async function saveSession(session) {
   });
 }
 
-export async function removeGame() {
+// Compare and delete within ONE write transaction. A missed BroadcastChannel
+// notification is not consent to remove the newer game or its associated records.
+export async function removeGame(expected, { families = [], history = null } = {}) {
   const db = await openDb();
-  const nextRevision = await transactionResult(db, 'meta', 'readwrite', (store, set) => {
-    store.get(REVISION_KEY).onsuccess = event => {
-      const next = (Number.isInteger(event.target.result) ? event.target.result : 0) + 1;
-      for (const key of [GAME_KEY, 'game']) store.delete(key);
-      store.put(next, REVISION_KEY);
-      set(next);
-    };
+  const result = await new Promise((resolve, reject) => {
+    const tx = db.transaction(families.length ? ['meta', 'seen'] : ['meta'], 'readwrite');
+    const meta = tx.objectStore('meta');
+    let value, failure;
+    tx.oncomplete = () => resolve(value);
+    tx.onerror = tx.onabort = () => reject(failure || tx.error || new Error('Партия не удалена'));
+    loadRecord(meta, (record, {hasStored, legacy}) => {
+      try {
+        if (!expected?.gameId || !Number.isSafeInteger(expected.revision) ||
+            expected.revision !== record.revision ||
+            (record.game ? gameIdentity(record.game) !== expected.gameId : hasStored || !expected.checkpointOnly)) {
+          throw new GameConflictError();
+        }
+        value = { revision: record.revision + 1 };
+        if (history) {
+          meta.get(MATCH_HISTORY_KEY).onsuccess = e => {
+            value.history = history === 'clear' ? [] : removeMatchRecord(e.target.result, expected.gameId);
+            meta.put(value.history, MATCH_HISTORY_KEY);
+          };
+        }
+        if (families.length) {
+          const seen = tx.objectStore('seen'), now = new Date().toISOString();
+          for (const family of new Set(families.filter(Boolean).map(canonicalFamily))) {
+            seen.getKey(family).onsuccess = e => {
+              if (e.target.result === undefined) seen.add({ family, firstSeenAt: now });
+            };
+          }
+        }
+        if (legacy !== undefined && (!isValidGame(legacy) || gameIdentity(legacy) !== expected.gameId)) {
+          // A separate or unreadable dormant legacy record is not this game.
+          // Keep the bytes, and keep it dormant rather than resurrecting it.
+          meta.put(null, GAME_KEY);
+        } else {
+          meta.delete(GAME_KEY); meta.delete('game');
+        }
+        meta.put(value.revision, REVISION_KEY);
+      } catch (error) { failure = error; tx.abort(); }
+    });
   });
-  broadcastRevision(null, 'removed', nextRevision);
-  return nextRevision;
+  broadcastRevision(null, 'removed', result.revision);
+  return result;
 }
 
+// A readwrite transaction serializes cooperating tabs on this origin. Deck bytes
+// keep their existing localStorage format; the synchronous callback must verify
+// its write before returning. Do not start async work inside this transaction.
+export async function withDeckWrite(work) {
+  const db = await openDb();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction('meta','readwrite');
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('Память недоступна'));
+    tx.objectStore('meta').get('custom-card-edit-lock').onsuccess = () => {
+      // The lock transaction doesn't own deck bytes. A later unrelated IDB
+      // abort can't undo a verified localStorage edit or turn it into a retry.
+      try { resolve(work()); } catch (error) { reject(error); tx.abort(); }
+    };
+  });
+}
 export async function exportSeen() {
   const db = await openDb();
   return transactionResult(db, 'seen', 'readonly', (store, set) => {

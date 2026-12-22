@@ -19,7 +19,7 @@ function pluralGames(n) {
   return `${n} партий`;
 }
 
-export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnline = false }) {
+export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnline = false, familyHeld = false }) {
   const resume = isGameResumable(game);
   const scorePreview = resume && game?.teams?.length
     ? game.teams.slice(0, 4).map((team, idx) =>
@@ -53,9 +53,10 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
 
     <section class="home-dock">
       ${resume ? `
+        ${familyHeld ? '<p id="family-held-note" class="btn-cap" role="status" tabindex="-1">Партия с темой 18+ на паузе. Счёт и слова сохранены. Для семейной игры выберите «Новая игра». Чтобы вернуться к этой партии, выключите «Без 18+» в настройках Unify.</p>' : ''}
         <div class="resume-ticket">
-          <button class="sd-btn resume-main" type="button" data-action="resume-game">
-            <span class="resume-title-row">${PX_STAR}<span>Продолжить</span><span class="resume-pill-meta">${esc(resumeMeta)}</span></span>
+          <button class="sd-btn resume-main" type="button" data-action="resume-game" ${familyHeld ? 'aria-describedby="family-held-note"' : ''}>
+            <span class="resume-title-row">${PX_STAR}<span>${familyHeld ? 'Партия на паузе' : 'Продолжить'}</span><span class="resume-pill-meta">${esc(resumeMeta)}</span></span>
             <span class="resume-chips-row">${scorePreview}</span>
           </button>
           <button class="sd-icon-btn resume-discard" type="button" data-action="ask-discard-game" aria-label="Закрыть незавершённую партию" title="Сбросить незавершённую партию">${PX_TRASH}</button>

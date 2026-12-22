@@ -7,7 +7,7 @@ import {
   createNewGame, starterKey, isGameResumable, isGameFinished
 } from '../engine/game-state.js?v=62';
 import {
-  applySpecialAnswerState, applyUndoState, applyLastWordState,
+  guessedTurnFamilies, applySpecialAnswerState, applyUndoState, applyLastWordState,
   advanceToHandoffState, applyToggleRoundWordState, applyUpdateLastWordRoundState,
   applyPauseTimerState, applyResumeTimerState, applyStopDepletedState,
   applyExpandPoolState, applyRestartPoolState, applyStartTiebreakState,
@@ -16,9 +16,9 @@ import {
 import { removeMatchRecord } from '../engine/match-stats.js?v=62';
 import {
   getSeen, exportSeen, importSeen, deleteMatchHistoryEntry, clearMatchHistory
-} from '../../storage.js?v=62';
+} from '../../storage.js?v=66';
 import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=62';
-import { handleSetupAction } from './setup-actions.js?v=62';
+import { handleSetupAction } from './setup-actions.js?v=66';
 
 /**
  * Alias game lifecycle, setup wizard, dictionary, history, and stats actions.
@@ -184,8 +184,8 @@ export async function handleAliasAction({
   if (action === 'ask-discard-game') { root.querySelector('#discard-game-dialog')?.showModal(); return true; }
   if (action === 'confirm-discard-game') {
     closeOverlay();
-    if (['round', 'playing', 'lastWord', 'depleted', 'empty'].includes(game?.phase)) await flushTurnSeen(game);
-    await store.discardGame();
+    const families = ['round', 'playing', 'lastWord', 'depleted', 'empty'].includes(game?.phase) ? guessedTurnFamilies(game) : [];
+    await store.discardGame({ families });
     render(true);
     showToast('Незавершённая партия убрана');
     return true;
@@ -194,8 +194,8 @@ export async function handleAliasAction({
     const id = button.dataset.id;
     if (sandboxMode) state.setSandboxMatches(removeMatchRecord(state.getSandboxMatches() || [], id));
     else {
-      state.setMatchHistory(await deleteMatchHistoryEntry(id));
-      if (game && game.gameId === id && isGameFinished(game)) await store.discardGame();
+      state.setMatchHistory(game && game.gameId === id && isGameFinished(game)
+        ? await store.discardGame({ history: 'remove' }) : await deleteMatchHistoryEntry(id));
     }
     render(true);
     showToast('Запись удалена');
@@ -206,8 +206,8 @@ export async function handleAliasAction({
     closeOverlay();
     if (sandboxMode) state.setSandboxMatches([]);
     else {
-      state.setMatchHistory(await clearMatchHistory());
-      if (game && isGameFinished(game)) await store.discardGame();
+      state.setMatchHistory(game && isGameFinished(game)
+        ? await store.discardGame({ history: 'clear' }) : await clearMatchHistory());
     }
     render(true);
     showToast('Статистика очищена');

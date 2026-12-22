@@ -50,19 +50,31 @@ export function createCardDeck({
     }
   }
 
-  function saveCustom() {
-    if (!storage || !customStorageKey) return;
-    try {
-      storage.setItem(customStorageKey, JSON.stringify(customCards));
-    } catch {
-      // Ignore quota errors
-    }
+  let pendingAdd = null;
+  const persistenceError = () => Object.assign(new Error('Не удалось подтвердить запись колоды. Проверьте свободное место и повторите.'), {code:'DECK_UNVERIFIED'});
+  function records() {
+    if (!storage || !customStorageKey) throw persistenceError();
+    const raw = storage.getItem(customStorageKey);
+    const rows = raw === null ? [] : JSON.parse(raw);
+    // Never replace an unreadable or unknown deck with a new empty one.
+    if (!Array.isArray(rows) || rows.some(c => !normalizeStoredCustom(c))) throw persistenceError();
+    return rows;
+  }
+  function accept(rows) { customCards = rows.map(normalizeStoredCustom); }
+  function write(rows) {
+    const encoded = JSON.stringify(rows);
+    storage.setItem(customStorageKey, encoded);
+    if (storage.getItem(customStorageKey) !== encoded) throw persistenceError();
+    accept(rows);
+  }
+  function edit(work) {
+    try { return work(records()); } catch { throw persistenceError(); }
   }
 
   load();
 
   function makeId(suffix = '') {
-    const base = `${idPrefix}-${Date.now().toString(36)}-${Math.floor(random() * 99999).toString(36)}`;
+    const base = idPrefix + '-' + (globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + '-' + Math.floor(random() * 1e9).toString(36)));
     return suffix ? `${base}-${suffix}` : base;
   }
 
@@ -138,39 +150,45 @@ export function createCardDeck({
     addCustomCard(input) {
       const normalized = normalizeNewCustom(input);
       if (!normalized) return null;
-      const card = { id: makeId(), ...normalized };
-      customCards.unshift(card);
-      saveCustom();
-      return card;
+      return edit(rows => {
+        const key = dedupeKey(normalized);
+        // Keep the operation ID across a lost write acknowledgment. Retrying
+        // explicitly must not duplicate a card that actually reached storage.
+        const card = pendingAdd?.key === key ? pendingAdd.card : { id: makeId(), ...normalized };
+        pendingAdd = {key,card};
+        if (!rows.some(c => c.id === card.id && dedupeKey(normalizeStoredCustom(c)) === key)) write([card, ...rows]);
+        else accept(rows);
+        pendingAdd = null;
+        return card;
+      });
     },
 
     importCustomCards(list = []) {
-      const existing = new Set(customCards.map(dedupeKey));
-      let addedCount = 0;
-      let skippedCount = 0;
-      for (const raw of Array.isArray(list) ? list : []) {
-        const normalized = normalizeNewCustom(raw);
-        if (!normalized) { skippedCount += 1; continue; }
-        const key = dedupeKey(normalized);
-        if (existing.has(key)) { skippedCount += 1; continue; }
-        existing.add(key);
-        customCards.unshift({ id: makeId(String(addedCount)), ...normalized });
-        addedCount += 1;
-      }
-      if (addedCount) saveCustom();
-      return { addedCount, skippedCount };
+      return edit(rows => {
+        const existing = new Set(rows.map(c => dedupeKey(normalizeStoredCustom(c))));
+        const additions = [];
+        let skippedCount = 0;
+        for (const raw of Array.isArray(list) ? list : []) {
+          const normalized = normalizeNewCustom(raw);
+          if (!normalized) { skippedCount++; continue; }
+          const key = dedupeKey(normalized);
+          if (existing.has(key)) { skippedCount++; continue; }
+          existing.add(key);
+          additions.unshift({ id: makeId(String(additions.length)), ...normalized });
+        }
+        if (additions.length) write([...additions,...rows]); else accept(rows);
+        return { addedCount: additions.length, skippedCount };
+      });
     },
 
-    removeCustomCard(id) {
-      const before = customCards.length;
-      customCards = customCards.filter(c => c.id !== id);
-      if (customCards.length !== before) {
-        seen.delete(id);
-        saveCustom();
-        saveSeen();
+    removeCustomCard(id, allowed = () => true) {
+      return edit(rows => {
+        const next = rows.filter(c => c.id !== id || !allowed(normalizeStoredCustom(c)));
+        if (next.length === rows.length) { accept(rows); return false; }
+        write(next);
+        seen.delete(id); saveSeen();
         return true;
-      }
-      return false;
+      });
     },
 
     resetBucket(cards = null) {
@@ -187,10 +205,11 @@ export function createCardDeck({
     },
 
     clearAll() {
-      seen.clear();
-      customCards = [];
-      saveSeen();
-      saveCustom();
+      // Confirmed full reset already removed all matching keys. The explicit
+      // deck reset also supports stand-alone use; never report unverified success.
+      if (storage && customStorageKey && storage.getItem(customStorageKey) !== null) write([]);
+      customCards = []; pendingAdd = null;
+      seen.clear(); saveSeen();
     }
   };
 }

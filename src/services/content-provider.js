@@ -9,6 +9,9 @@
  */
 
 export const ONLINE_CACHE_STORAGE_KEY = 'unify-online-cache-v1';
+// A reset fence shared by browser tabs. Opaque, local only, never sent.
+export const CONTENT_RESET_KEY = 'unify-content-reset-v1';
+const fenceBlocked = value => value === undefined || (typeof value === 'string' && value.startsWith('pending:'));
 const MAX_CACHED_PER_GAME = 500;
 const DEFAULT_TIMEOUT_MS = 2500;
 const DEFAULT_RECOVERY_SUCCESSES = 2;
@@ -66,12 +69,20 @@ export function createContentProvider({
 
   let effectiveMode = 'offline';
   let offlineReason = isOfflineOnly() ? 'manual' : 'network';
-  let consecutiveSuccesses = 0;
+  // Backend health and permission to use the network are independent.
+  // A transient unreadable preference or a reset must not erase a known outage.
+  let recoveryRequired = navigatorRef?.onLine === false;
+  let consecutivePings = 0;
   let recheckTimer = 0;
   let disposed = false;
+  let epoch = 0, resetDepth = 0;
+  let removeMonitoring = null;
+  let observedPolicy = policy();
+  let storedFence = readFence();
+  const controllers = new Set();
   let inflightCheck = null;
   const buffers = new Map(); // bucketKey -> Array<card>
-  const inflightPrefetch = new Set();
+  const inflightPrefetch = new Map();
   const cachedByGame = { tod: [], never: [], alias: [] };
 
   function loadCache() {
@@ -80,6 +91,8 @@ export function createContentProvider({
       const raw = storage.getItem(ONLINE_CACHE_STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
+      // A stale tab cannot make a pre-reset cache eligible on the next boot.
+      if (fenceBlocked(storedFence) || (parsed?.resetFence ?? null) !== storedFence) return;
       for (const game of ['tod', 'never', 'alias']) {
         if (Array.isArray(parsed?.[game])) {
           cachedByGame[game] = parsed[game]
@@ -96,7 +109,9 @@ export function createContentProvider({
   function saveCache() {
     if (!storage) return;
     try {
-      storage.setItem(ONLINE_CACHE_STORAGE_KEY, JSON.stringify(cachedByGame));
+      if (!fenceBlocked(storedFence) && readFence() === storedFence) {
+        storage.setItem(ONLINE_CACHE_STORAGE_KEY, JSON.stringify({ ...cachedByGame, resetFence: storedFence }));
+      }
     } catch {
       // Ignore quota errors
     }
@@ -146,11 +161,14 @@ export function createContentProvider({
   }
 
   function getStatus() {
+    const forced = disposed ? 'disposed' : resetDepth || fenceBlocked(storedFence) ? 'reset' :
+      observedPolicy === 'auto' ? null : observedPolicy;
+    const mode = forced ? 'offline' : effectiveMode;
     return {
-      mode: effectiveMode,
-      isOnline: effectiveMode === 'online',
-      offlineReason: effectiveMode === 'offline' ? offlineReason : null,
-      manualOffline: Boolean(isOfflineOnly()),
+      mode,
+      isOnline: mode === 'online',
+      offlineReason: mode === 'offline' ? forced || offlineReason : null,
+      manualOffline: observedPolicy === 'manual',
       cachedCounts: {
         tod: cachedByGame.tod.length,
         never: cachedByGame.never.length,
@@ -159,84 +177,124 @@ export function createContentProvider({
     };
   }
 
+  function policy() {
+    const manual = isOfflineOnly();
+    if (manual !== true && manual !== false) return 'unverified';
+    return manual ? 'manual' : navigatorRef?.onLine === false ? 'network' : 'auto';
+  }
+
+  function readFence() {
+    try { return storage ? storage.getItem(CONTENT_RESET_KEY) : null; }
+    catch { return undefined; } // no durable write without a readable fence
+  }
+
+  function forgetCards() {
+    buffers.clear();
+    for (const game of Object.keys(cachedByGame)) cachedByGame[game] = [];
+  }
+
+  function invalidateWork() {
+    ++epoch;
+    consecutivePings = 0;
+    inflightCheck = null;
+    inflightPrefetch.clear();
+    const previous = [...controllers];
+    controllers.clear();
+    for (const c of previous) c.abort();
+  }
+
+  function noteNetworkFailure() {
+    // Drop any concurrently pending card/ping from before the failure. Neither
+    // a late result nor its finally may contribute to this recovery sequence.
+    recoveryRequired = true;
+    invalidateWork();
+  }
+
+  // Check storage directly: an old fetch may resolve before a queued 'storage'
+  // event. Abort saves work; epoch is the actual guard if an adapter ignores it.
+  function observe() {
+    if (disposed || resetDepth) return false;
+    const fence = readFence(), next = policy();
+    if (!recoveryRequired && navigatorRef?.onLine === false) noteNetworkFailure();
+    if (fence !== storedFence || next !== observedPolicy) {
+      invalidateWork();
+      if (fence !== storedFence) {
+        storedFence = fence;
+        forgetCards();
+        loadCache();
+      }
+      observedPolicy = next;
+    }
+    if (fenceBlocked(fence)) { setStatus('offline', 'reset'); return false; }
+    if (next !== 'auto') { setStatus('offline', next); return false; }
+    if (recoveryRequired) {
+      // Only probes are eligible. Restoring settings access is not a successful ping.
+      setStatus('offline', 'network');
+    } else if (offlineReason === 'unverified' || offlineReason === 'reset') {
+      setStatus('online', null);
+    }
+    return true;
+  }
+
+  function mayApply(captured) {
+    return captured === epoch && observe() && captured === epoch;
+  }
+
   async function callWithTimeout(action, payload) {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    let timer = 0;
+    if (controller) controllers.add(controller);
+    let timer;
     try {
       const work = fetcher({ action, payload, signal: controller?.signal });
       const timeout = new Promise((_, reject) => {
         timer = setTimeout(() => {
-          controller?.abort?.();
           reject(new Error('timeout'));
+          controller?.abort();
         }, timeoutMs);
       });
       return await Promise.race([work, timeout]);
     } finally {
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
+      controllers.delete(controller);
     }
   }
 
-  function evaluateImmediateOffline() {
-    if (isOfflineOnly()) {
-      consecutiveSuccesses = 0;
-      setStatus('offline', 'manual');
-      return true;
-    }
-    if (navigatorRef && navigatorRef.onLine === false) {
-      consecutiveSuccesses = 0;
-      setStatus('offline', 'network');
-      return true;
-    }
-    return false;
-  }
-
-  async function checkConnectivity({ forceImmediateRecovery = false } = {}) {
-    if (disposed) return getStatus();
-    if (evaluateImmediateOffline()) return getStatus();
-    if (inflightCheck) return inflightCheck;
-
-    inflightCheck = (async () => {
+  function checkConnectivity() {
+    if (!observe()) return Promise.resolve(getStatus());
+    if (inflightCheck) return inflightCheck.promise;
+    const run = { epoch };
+    inflightCheck = run;
+    run.promise = (async () => {
       try {
         const res = await callWithTimeout('ping', {});
-        if (res && res.ok === false) throw new Error('server-not-ok');
-        consecutiveSuccesses += 1;
-        const needed = forceImmediateRecovery || offlineReason === 'manual' ? 1 : recoverySuccesses;
-        if (effectiveMode === 'online' || consecutiveSuccesses >= needed) {
-          setStatus('online', null);
-        }
+        if (!mayApply(run.epoch)) return getStatus();
+        if (res?.ok !== true) throw new Error('server-not-ok');
+        if (recoveryRequired && ++consecutivePings < recoverySuccesses) return getStatus();
+        recoveryRequired = false;
+        consecutivePings = 0;
+        setStatus('online', null);
       } catch {
-        consecutiveSuccesses = 0;
-        setStatus('offline', 'network');
+        if (mayApply(run.epoch)) {
+          noteNetworkFailure();
+          setStatus('offline', 'network');
+        }
       } finally {
-        inflightCheck = null;
+        if (inflightCheck === run) inflightCheck = null;
       }
       return getStatus();
     })();
-    return inflightCheck;
+    return run.promise;
   }
 
-  function syncSetting() {
-    if (isOfflineOnly()) {
-      consecutiveSuccesses = 0;
-      setStatus('offline', 'manual');
-      return getStatus();
-    }
-    if (navigatorRef && navigatorRef.onLine === false) {
-      consecutiveSuccesses = 0;
-      setStatus('offline', 'network');
-      return getStatus();
-    }
-    // Optimistically flip straight to online when user leaves manual Offline while browser reports online
-    if (offlineReason === 'manual') {
-      consecutiveSuccesses = 1;
-      setStatus('online', null);
-    }
-    void checkConnectivity({ forceImmediateRecovery: true });
+  function syncSetting({ probe = true } = {}) {
+    if (!observe()) return getStatus();
+    if (!recoveryRequired && offlineReason === 'manual') setStatus('online', null);
+    if (probe) void checkConnectivity();
     return getStatus();
   }
 
   function startRecheckLoop() {
-    if (disposed || recheckTimer || !recheckMs || recheckMs <= 0) return;
+    if (disposed || resetDepth || recheckTimer || !recheckMs || recheckMs <= 0) return;
     recheckTimer = setInterval(() => {
       if (!isOfflineOnly()) void checkConnectivity();
     }, recheckMs);
@@ -249,9 +307,10 @@ export function createContentProvider({
   }
 
   async function prefetch({ game, bucketKey, params = {}, excludeIds = [] }) {
-    if (disposed || !game || !bucketKey || evaluateImmediateOffline()) return 0;
+    if (!game || !bucketKey || !observe() || recoveryRequired) return 0;
     if (inflightPrefetch.has(bucketKey)) return 0;
-    inflightPrefetch.add(bucketKey);
+    const run = { epoch };
+    inflightPrefetch.set(bucketKey, run);
     try {
       const res = await callWithTimeout('cards', {
         game,
@@ -259,12 +318,9 @@ export function createContentProvider({
         excludeIds,
         limit: batchSize
       });
+      if (!mayApply(run.epoch)) return 0;
       if (!res || res.ok === false || !Array.isArray(res.cards)) {
         throw new Error('bad-payload');
-      }
-      consecutiveSuccesses += 1;
-      if (effectiveMode !== 'online' && consecutiveSuccesses >= recoverySuccesses) {
-        setStatus('online', null);
       }
       const existingBuf = buffers.get(bucketKey) || [];
       const bufIds = new Set(existingBuf.map(c => c.id));
@@ -280,15 +336,18 @@ export function createContentProvider({
       mergeIntoCache(game, res.cards);
       return pushed;
     } catch {
-      consecutiveSuccesses = 0;
-      setStatus('offline', 'network');
+      if (mayApply(run.epoch)) {
+        noteNetworkFailure();
+        setStatus('offline', 'network');
+      }
       return 0;
     } finally {
-      inflightPrefetch.delete(bucketKey);
+      if (inflightPrefetch.get(bucketKey) === run) inflightPrefetch.delete(bucketKey);
     }
   }
 
   function takeBufferedCard(bucketKey, { excludeId = null, seenIds = null } = {}) {
+    if (!observe()) return null;
     const buf = buffers.get(bucketKey);
     if (!buf || !buf.length) return null;
     while (buf.length > 0) {
@@ -302,47 +361,103 @@ export function createContentProvider({
   }
 
   function getCachedCards(game) {
+    if (disposed || resetDepth) return [];
+    observe();
+    if (fenceBlocked(storedFence)) return [];
     return Array.isArray(cachedByGame[game]) ? [...cachedByGame[game]] : [];
   }
 
   function getBufferSize(bucketKey) {
+    if (!observe()) return 0;
     return (buffers.get(bucketKey) || []).length;
   }
 
-  function clearCache() {
-    buffers.clear();
-    cachedByGame.tod = [];
-    cachedByGame.never = [];
-    cachedByGame.alias = [];
-    try {
-      storage?.removeItem?.(ONLINE_CACHE_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
+  function writeVerifiedFence(value) {
+    if (!storage) throw new Error('reset-storage-unavailable');
+    storage.setItem(CONTENT_RESET_KEY, value);
+    if (readFence() !== value) throw new Error('reset-fence-unconfirmed');
+  }
+
+  function beginReset() {
+    if (resetDepth || !storage || readFence() === undefined) throw new Error('reset-fence-unavailable');
+    const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}:${Math.random()}`;
+    const hold = 'pending:' + id;
+    // Before confirmation, do NOT invalidate the in-memory cache, remove a key
+    // or touch IndexedDB. A thrown or silently ignored write cannot authorize deletion.
+    writeVerifiedFence(hold);
+    ++resetDepth;
+    stopRecheckLoop();
+    invalidateWork();
+    forgetCards();
+    storedFence = hold;
+    const assertOwned = () => {
+      if (readFence() !== hold) throw new Error('reset-fence-lost');
+    };
+    let closed = false;
+    function finish(ok = true) {
+      if (closed) return;
+      closed = true;
+      try {
+        if (ok) {
+          assertOwned();
+          storage.removeItem(ONLINE_CACHE_STORAGE_KEY);
+          if (storage.getItem(ONLINE_CACHE_STORAGE_KEY) !== null) throw new Error('reset-cache-unconfirmed');
+          assertOwned();
+          writeVerifiedFence('done:' + id);
+        }
+        // Any partial failure leaves 'pending' in place. Old requests, other
+        // cooperating tabs and cold starts cannot revive or create cache while held.
+      } finally {
+        --resetDepth;
+        invalidateWork();
+        storedFence = readFence();
+        if (!disposed) {
+          syncSetting({ probe: false });
+          if (effectiveMode === 'offline' && offlineReason === 'network') startRecheckLoop();
+        }
+      }
     }
+    finish.assertOwned = assertOwned;
+    return finish;
+  }
+
+  function clearCache() {
+    beginReset()();
+  }
+
+  function dispose() {
+    disposed = true;
+    invalidateWork();
+    stopRecheckLoop();
+    removeMonitoring?.();
+    removeMonitoring = null;
   }
 
   function startMonitoring() {
-    if (!win?.addEventListener) return () => {};
-    const handleOnline = () => {
-      if (!isOfflineOnly()) void checkConnectivity({ forceImmediateRecovery: false });
-    };
-    const handleOffline = () => {
-      consecutiveSuccesses = 0;
-      setStatus('offline', 'network');
-    };
-    win.addEventListener('online', handleOnline);
-    win.addEventListener('offline', handleOffline);
-    return () => {
-      disposed = true;
-      stopRecheckLoop();
-      win.removeEventListener('online', handleOnline);
-      win.removeEventListener('offline', handleOffline);
-    };
+    if (win?.addEventListener && !removeMonitoring && !disposed) {
+      const handleOnline = () => { void checkConnectivity(); };
+      const handleOffline = () => {
+        noteNetworkFailure();
+        if (!observe()) return; // manual wins even over a network-offline event
+        setStatus('offline', 'network');
+      };
+      win.addEventListener('online', handleOnline);
+      win.addEventListener('offline', handleOffline);
+      removeMonitoring = () => {
+        win.removeEventListener('online', handleOnline);
+        win.removeEventListener('offline', handleOffline);
+      };
+      if (effectiveMode === 'offline' && offlineReason === 'network') startRecheckLoop();
+    }
+    return dispose;
   }
 
   // Initial synchronous boot state: avoid flashing Offline on normal online launch
   loadCache();
-  if (isOfflineOnly()) {
+  if (fenceBlocked(storedFence) || observedPolicy === 'unverified') {
+    effectiveMode = 'offline';
+    offlineReason = fenceBlocked(storedFence) ? 'reset' : 'unverified';
+  } else if (isOfflineOnly()) {
     effectiveMode = 'offline';
     offlineReason = 'manual';
   } else if (navigatorRef && navigatorRef.onLine === false) {
@@ -354,8 +469,8 @@ export function createContentProvider({
   }
 
   return {
-    isOnline: () => effectiveMode === 'online',
-    getStatus,
+    isOnline: () => observe() && effectiveMode === 'online',
+    getStatus: () => { observe(); return getStatus(); },
     syncSetting,
     checkConnectivity,
     prefetch,
@@ -363,10 +478,8 @@ export function createContentProvider({
     getCachedCards,
     getBufferSize,
     clearCache,
+    beginReset,
     startMonitoring,
-    dispose() {
-      disposed = true;
-      stopRecheckLoop();
-    }
+    dispose
   };
 }
