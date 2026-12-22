@@ -27,7 +27,7 @@ class Policy(unittest.TestCase):
                       GITHUB_SHA=SHA,LAST_PUBLISHED_VERSION_CODE="6",RUNNER_TEMP=temp.name,ANDROID_HOME=temp.name)
         self.jar=self.r/"bundletool-1.18.2.jar"; self.jar.write_bytes(b"synthetic tool; not executed")
         p=patch.object(v,"BUNDLETOOL",v.digest(self.jar));p.start();self.addCleanup(p.stop)
-        self.results={"GIT_UNAVAILABLE":SHA,"APK_SIGNATURE_INVALID":"Signer #1 certificate SHA-256 digest: "+v.CERT,
+        self.results={"GIT_UNAVAILABLE":SHA,"APK_SIGNATURE_INVALID":"Number of signers: 1\nSigner #1 certificate SHA-256 digest: "+v.CERT,
                       "AAB_SIGNATURE_INVALID":"","APK_MANIFEST_INVALID":APK,"AAB_MANIFEST_INVALID":XML}
         (self.r/"dist").mkdir()
         for path,prefix in ((v.APK,"assets/public/"),(v.AAB,"base/assets/public/")):
@@ -78,7 +78,7 @@ class Policy(unittest.TestCase):
     def test_unsigned_bundle(self):
         self.results["AAB_SIGNATURE_INVALID"]=v.Rejected("AAB_SIGNATURE_INVALID");self.blocked("AAB_SIGNATURE_INVALID")
     def test_certificate_mismatch(self):
-        self.results["APK_SIGNATURE_INVALID"]="Signer #1 certificate SHA-256 digest: "+"a"*64;self.blocked("APK_CERTIFICATE_MISMATCH")
+        self.results["APK_SIGNATURE_INVALID"]="Number of signers: 1\nSigner #1 certificate SHA-256 digest: "+"a"*64;self.blocked("APK_CERTIFICATE_MISMATCH")
     def test_additional_signer(self):
         self.results["APK_SIGNATURE_INVALID"]+="\nSigner #2 certificate SHA-256 digest: "+"b"*64;self.blocked("APK_CERTIFICATE_MISMATCH")
     def test_wrong_bundle_code(self):

@@ -68,9 +68,21 @@ def aab_identity(s):
     return tuple(doc.get(k,"") for k in ("package",ANDROID+"versionCode",ANDROID+"versionName"))
 
 def apk_signer(text):
-    signers = [x.split(": ",1)[-1].strip().lower() for x in text.splitlines()
-               if re.match(r"^Signer #[0-9]+ certificate SHA-256 digest:",x)]
-    require(signers == [CERT], "APK_CERTIFICATE_MISMATCH")
+    # apksigner must already have exited successfully. Trust only an unambiguous
+    # single signer and its certificate, never the nearby public-key digest.
+    lines = [line.strip() for line in text.splitlines()]
+    counts = [line for line in lines if line.lower().startswith("number of signers")]
+    require(counts == ["Number of signers: 1"], "APK_CERTIFICATE_MISMATCH")
+    labels = set()
+    for line in lines:
+        if "certificate sha-256 digest" not in line.lower():
+            continue
+        item = re.fullmatch(r"(Signer #1|V(?:1|2|3(?:\.[12])?|4) Signer:) "
+                            r"certificate SHA-256 digest: ([0-9A-Fa-f]{64})", line)
+        require(item and item.group(1) not in labels and item.group(2).lower() == CERT,
+                "APK_CERTIFICATE_MISMATCH")
+        labels.add(item.group(1))
+    require(bool(labels), "APK_CERTIFICATE_MISMATCH")
 
 def web_assets(dist, pairs):
     expected = {}
