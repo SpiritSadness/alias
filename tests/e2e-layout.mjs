@@ -50,7 +50,7 @@ try{
   await settle();
   const normalLabels=await p.evaluate(measureTextTargets);
   await p.evaluate(()=>{
-    const es=[...document.querySelectorAll('#app button,#app strong,#app p,#app span,#app small,#app h2')].filter(e=>e.checkVisibility());
+    const es=[...document.querySelectorAll('#app button,#app strong,#app p,#app span,#app small,#app h2,#app output')].filter(e=>e.checkVisibility());
     const sizes=es.map(e=>parseFloat(getComputedStyle(e).fontSize));window.__scaledStyles=es.map(e=>[e,e.style.cssText]);
     es.forEach((e,i)=>{e.style.fontSize=2*sizes[i]+'px';});
   });
@@ -59,16 +59,16 @@ try{
   if(stress>width+1)violations.push([width,id,'document',stress]);
   for(const [scale,v] of [['1x',normalLabels],['2x',largeLabels]])if(v.issues.length)violations.push([width,id,scale,...v.issues]);
   if(width===320&&id==='never-story'){
-    const name=p.locator('[data-narrator-name]');
-    assert.ok((await name.innerText()).length>=15,'enlarged real long name');
-    const target=p.locator('[data-action=never-pick-victim]');
-    const wrap=await target.evaluate(e=>{
-      const r=document.createRange(),span=e.querySelector('.never-narrator-label');
-      r.selectNodeContents(span);const wholePrefix=r.getClientRects().length;
-      return {wholePrefix,targetHeight:e.getBoundingClientRect().height,fullHeight:e.scrollHeight<=e.clientHeight+1};
+    const result=p.locator('#never-narrator-result'),target=p.locator('[data-action=never-pick-victim]');
+    const row=await p.evaluate(()=>{
+      const e=document.querySelector('#never-narrator-result'),b=document.querySelector('[data-action=never-pick-victim]'),r=e.getBoundingClientRect();
+      const range=document.createRange();range.selectNodeContents(e.querySelector('[data-narrator-name]'));
+      return {stacked:r.top>=b.getBoundingClientRect().bottom+3,name:e.querySelector('[data-narrator-name]').innerText,
+        inside:[...range.getClientRects()].every(t=>t.x>=r.x&&t.right<=r.right&&t.top>=r.top&&t.bottom<=r.bottom),
+        overflow:e.scrollWidth>e.clientWidth+1,target:b.getBoundingClientRect().height};
     });
-    assert.equal(wrap.wholePrefix,1);assert.ok(wrap.targetHeight>=48&&wrap.fullHeight);
-    await target.scrollIntoViewIfNeeded();
+    assert.ok(row.stacked&&row.inside&&!row.overflow&&row.name.length>=15&&row.target>=48,JSON.stringify(row));
+    await result.scrollIntoViewIfNeeded();
     await p.screenshot({path:path.join(out,'never-story-320-2x.png'),animations:'disabled'});
   }
   if(width===320&&['alias-menu','alias-saved','tod-choice'].includes(id)){
@@ -92,23 +92,19 @@ try{
  g=await take('tod-wheel');assert.ok(g.wheel.w>=155&&g.wheel.w<=211);assert.equal(await p.locator('.tod-choice-heading').count(),0);
  await click('tod-spin');await p.locator('.tod-choice-heading').waitFor();
  await take('tod-choice');assert.match(await p.locator('.tod-choice-heading').getAttribute('aria-label'),/^Выбирает .+/);assert.equal(await p.locator('.party-responder').count(),0);
- await click('tod-pick','[data-kind=truth]');await take('tod-card');await click('back-unify');await click('open-never');await click('never-start');await click('never-hands-inc');const picker=p.locator('[data-action=never-pick-victim]'),status=p.locator('#party-announcement');
+ await click('tod-pick','[data-kind=truth]');await take('tod-card');await click('back-unify');await click('open-never');await click('never-start');await click('never-hands-inc');const picker=p.getByRole('button',{name:'Кто пояснит? Выбрать или сменить рассказчика',exact:true}),status=p.locator('#never-narrator-result');
  assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'');
- const pickedName=picker.locator('[data-narrator-name]');
- const normalize=s=>s.replace(/\s+/gu,' ').trim();
- const verifyPicker=async()=>{
-  const name=await pickedName.innerText(),label='Кто пояснит? · '+name;
-  assert.equal(normalize(await picker.innerText()),label);
-  const a=label+' — выбрать другого рассказчика',byRole=p.getByRole('button',{name:a,exact:true});
-  assert.equal(await byRole.count(),1);
-  assert.equal(await status.textContent(),'Рассказчик: '+name);
-  return {name,byRole};
- };
- await picker.tap();const first=await verifyPicker();await first.byRole.focus();await p.keyboard.press('Enter');
- const second=await verifyPicker();assert.notEqual(first.name,second.name);
- assert.equal(await second.byRole.evaluate(e=>document.activeElement===e),true,'keyboard re-selection keeps focus');
- assert.equal(await p.locator('.never-victim-note,.never-rule-cue,.party-roster-summary').count(),0);
- await p.getByRole('button',{name:/выбрать другого рассказчика/}).waitFor();await take('never-story');
+ const selected=status.locator('[data-narrator-name]');
+ const beforeNext=await p.locator('[data-action=never-next]').boundingBox();
+ await picker.evaluate(e=>{window.__narratorButton=e;window.__narratorChanges=[];new MutationObserver(rs=>window.__narratorChanges.push(...rs.map(r=>r.target.textContent))).observe(document.querySelector('#never-narrator-result'),{childList:true,subtree:true});});
+ await picker.tap();const first=await selected.textContent();assert.equal(await status.textContent(),'Рассказчик: '+first);
+ await picker.focus();await p.keyboard.press('Enter');const second=await selected.textContent();assert.notEqual(first,second);
+ assert.equal(await picker.evaluate(e=>document.activeElement===e&&e===window.__narratorButton),true);
+ assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'Рассказчик: '+second);
+ assert.deepEqual(await p.evaluate(()=>window.__narratorChanges),['Рассказчик: '+first,'Рассказчик: '+second]);
+ assert.equal(await p.locator('.never-victim-note,.never-rule-cue,.party-roster-summary,#party-announcement').count(),0);
+ if(width>=360&&width<700){const afterNext=await p.locator('[data-action=never-next]').boundingBox();assert.ok(Math.abs(beforeNext.y-afterNext.y)<=1);}
+ await take('never-story');
  // Deliberately double every rendered text size. This is a text stress, not
  // OS/browser zoom. Long strings may grow vertically but not be cropped.
  const wide=await p.evaluate(()=>{
@@ -117,8 +113,8 @@ try{
   }
   return document.documentElement.scrollWidth;
  });assert.ok(wide<=width+1,'200% text overflow at '+width+': '+wide);
- assert.equal(await p.getByRole('button',{name:/выбрать другого рассказчика/}).isVisible(),true);await click('never-next');assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'');
- await click('never-pick-victim');await click('back-unify');await p.locator('[data-action=open-never]').waitFor();assert.equal(await status.textContent(),'');
+ assert.equal(await p.getByRole('button',{name:/Кто пояснит\?/}).isVisible(),true);await click('never-next');assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'');
+ await click('never-pick-victim');await click('back-unify');await p.locator('[data-action=open-never]').waitFor();assert.equal(await status.count(),0);
  assert.deepEqual(errors,[]);await c.close();
  }
  await fs.writeFile(path.join(out,'geometry.json'),JSON.stringify(rows,null,2));await fs.writeFile(path.join(out,'violations.json'),JSON.stringify(violations,null,2));assert.deepEqual(violations,[],'visible content must stay inside its own 48px+ control at 1x and 2x');console.log('PASS',rows.length,'real screen measurements; layout geometry, keyboard, protected discard, enlarged text, own recorded screenshots');

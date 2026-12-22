@@ -1,9 +1,9 @@
-import { visibleCustomCards } from '../services/family-policy.js?v=79';
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=79';
-import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=79';
-import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=79';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=79';
-import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=79';
+import { visibleCustomCards } from '../services/family-policy.js?v=80';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=80';
+import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=80';
+import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=80';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=80';
+import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=80';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
 const COMPANY_PROMPTED_STORAGE_KEY = 'unify-company-prompted-v1';
@@ -753,8 +753,6 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'never-next') {
-      const announcement = root?.ownerDocument?.getElementById('party-announcement');
-      if (announcement) announcement.textContent = '';
       drawNeverCard(never.cardId);
       render(true);
       return true;
@@ -777,11 +775,19 @@ export function createPartyGamesController({
       const pool = candidates.length ? candidates : seats;
       const picked = pool[Math.floor(Math.random() * pool.length)];
       never.victim = picked.label;
-      const announcement = root?.ownerDocument?.getElementById('party-announcement');
-      if (announcement && previousVictim !== picked.label) announcement.textContent = 'Рассказчик: ' + picked.label;
+      const result = root?.querySelector('#never-narrator-result');
+      if (result && previousVictim !== picked.label) {
+        // Update one mounted live region, not the focused button or the whole card.
+        const doc = result.ownerDocument;
+        const prefix = doc.createElement('span');
+        prefix.className = 'sr-only'; prefix.textContent = 'Рассказчик: ';
+        const name = doc.createElement('span');
+        name.dataset.narratorName = ''; name.textContent = picked.label;
+        result.replaceChildren(prefix, name);
+      }
+      syncScene();
       winterCanvas.triggerRoomAnim('playerJump', 1);
       playSound('win');
-      render(true);
       return true;
     }
     if (action === 'open-tod-info') {
