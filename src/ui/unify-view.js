@@ -1,6 +1,6 @@
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=74';
-import { esc } from './dom.js?v=74';
-import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=74';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=75';
+import { esc } from './dom.js?v=75';
+import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=75';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',

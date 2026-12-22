@@ -6,7 +6,7 @@ let loadingPromise = null;
  */
 export async function loadDefinitions() {
   if (!loadingPromise) {
-    loadingPromise = import('../../definitions.js?v=74')
+    loadingPromise = import('../../definitions.js?v=75')
       .then(mod => mod.DEFINITIONS || {})
       .catch(error => {
         loadingPromise = null;

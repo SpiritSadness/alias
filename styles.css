@@ -4619,12 +4619,17 @@ dialog.install-dialog .field-note {
 
 /* Five stable touch targets: the group and back buttons carry text only where it fits. */
 .unify-header.party-header {
-  display:grid;grid-template-columns:minmax(48px,1fr) minmax(48px,1.3fr) repeat(3,48px);
+  display:flex;flex-flow:row wrap;justify-content:flex-start;
   align-items:stretch;gap:4px;margin:0 0 clamp(12px,2.4dvh,22px);
 }
 .party-header .unify-mini-btn {height:auto;min-width:48px;min-height:48px;padding:4px;line-height:1.12;white-space:normal;}
-.party-header .is-icon-only {width:48px;}
-.party-header .party-company,.party-header .party-back{overflow-wrap:anywhere;gap:3px;}
+/* Let intact controls wrap. The back slot is independent of whether the
+   action is called Unify or Назад, so setup/play geometry stays stable. */
+.party-header .is-icon-only {flex:0 0 48px;width:48px;}
+.party-header .party-back {flex:1 0 max(76px,4.8em);}
+.party-header .party-company {flex:1.3 0 max-content;}
+.party-header :is(.party-company,.party-back){min-inline-size:max-content;flex-wrap:nowrap;white-space:nowrap;overflow-wrap:normal;gap:3px;}
+.party-header :is(.party-company,.party-back)>:is(span,small){flex:none;white-space:nowrap;overflow-wrap:normal;}
 .party-header .party-company small{font:600 .75rem var(--font-mono);}
 .party-header .unify-btn-icon {flex:0 0 16px;width:16px;height:16px;}
 .is-party-play .tod-table-stage {flex:0 0 auto;gap:8px;width:100%;margin:0 auto;}

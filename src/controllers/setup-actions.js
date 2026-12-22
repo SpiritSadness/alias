@@ -1,8 +1,8 @@
-import { selectedCategories } from '../../game-rules.js?v=74';
-import { playStyle } from '../../play-modes.js?v=74';
-import { clampInt } from '../engine/game-state.js?v=74';
-import { normalizePartyMode } from '../engine/party-challenges.js?v=74';
-import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=74';
+import { selectedCategories } from '../../game-rules.js?v=75';
+import { playStyle } from '../../play-modes.js?v=75';
+import { clampInt } from '../engine/game-state.js?v=75';
+import { normalizePartyMode } from '../engine/party-challenges.js?v=75';
+import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=75';
 
 export const MAX_PLAYERS_PER_TEAM = 10;
 

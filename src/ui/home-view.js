@@ -1,6 +1,6 @@
-import { teamColor } from '../../game-rules.js?v=74';
-import { isGameResumable } from '../engine/game-state.js?v=74';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=74';
+import { teamColor } from '../../game-rules.js?v=75';
+import { isGameResumable } from '../engine/game-state.js?v=75';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=75';
 
 export const HERO_PREVIEW_WORDS = [
   'Alias',
