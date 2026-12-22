@@ -58,6 +58,19 @@ try{
   const largeLabels=await p.evaluate(measureTextTargets),stress=largeLabels.width;
   if(stress>width+1)violations.push([width,id,'document',stress]);
   for(const [scale,v] of [['1x',normalLabels],['2x',largeLabels]])if(v.issues.length)violations.push([width,id,scale,...v.issues]);
+  if(width===320&&id==='never-story'){
+    const name=p.locator('[data-narrator-name]');
+    assert.ok((await name.innerText()).length>=15,'enlarged real long name');
+    const target=p.locator('[data-action=never-pick-victim]');
+    const wrap=await target.evaluate(e=>{
+      const r=document.createRange(),span=e.querySelector('.never-narrator-label');
+      r.selectNodeContents(span);const wholePrefix=r.getClientRects().length;
+      return {wholePrefix,targetHeight:e.getBoundingClientRect().height,fullHeight:e.scrollHeight<=e.clientHeight+1};
+    });
+    assert.equal(wrap.wholePrefix,1);assert.ok(wrap.targetHeight>=48&&wrap.fullHeight);
+    await target.scrollIntoViewIfNeeded();
+    await p.screenshot({path:path.join(out,'never-story-320-2x.png'),animations:'disabled'});
+  }
   if(width===320&&['alias-menu','alias-saved','tod-choice'].includes(id)){
     const pos=id==='tod-choice'?largeLabels.choiceRows:largeLabels.menuRows;
     if(new Set(pos).size!==pos.length)violations.push([width,id,'enlarged controls should reflow to one column',pos]);
@@ -81,11 +94,19 @@ try{
  await take('tod-choice');assert.match(await p.locator('.tod-choice-heading').getAttribute('aria-label'),/^Выбирает .+/);assert.equal(await p.locator('.party-responder').count(),0);
  await click('tod-pick','[data-kind=truth]');await take('tod-card');await click('back-unify');await click('open-never');await click('never-start');await click('never-hands-inc');const picker=p.locator('[data-action=never-pick-victim]'),status=p.locator('#party-announcement');
  assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'');
- await click('never-pick-victim');const picked=(await picker.innerText()).trim();
- assert.notEqual(picked,'Кто пояснит?');assert.equal(await status.textContent(),'Рассказчик: '+picked);
- assert.ok((await picker.getAttribute('aria-label')).startsWith(picked));
- await click('never-pick-victim');assert.notEqual((await picker.innerText()).trim(),picked);
- assert.equal(await status.textContent(),'Рассказчик: '+(await picker.innerText()).trim());
+ const pickedName=picker.locator('[data-narrator-name]');
+ const normalize=s=>s.replace(/\s+/gu,' ').trim();
+ const verifyPicker=async()=>{
+  const name=await pickedName.innerText(),label='Кто пояснит? · '+name;
+  assert.equal(normalize(await picker.innerText()),label);
+  const a=label+' — выбрать другого рассказчика',byRole=p.getByRole('button',{name:a,exact:true});
+  assert.equal(await byRole.count(),1);
+  assert.equal(await status.textContent(),'Рассказчик: '+name);
+  return {name,byRole};
+ };
+ await picker.tap();const first=await verifyPicker();await first.byRole.focus();await p.keyboard.press('Enter');
+ const second=await verifyPicker();assert.notEqual(first.name,second.name);
+ assert.equal(await second.byRole.evaluate(e=>document.activeElement===e),true,'keyboard re-selection keeps focus');
  assert.equal(await p.locator('.never-victim-note,.never-rule-cue,.party-roster-summary').count(),0);
  await p.getByRole('button',{name:/выбрать другого рассказчика/}).waitFor();await take('never-story');
  // Deliberately double every rendered text size. This is a text stress, not

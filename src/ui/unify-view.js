@@ -1,6 +1,6 @@
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=78';
-import { esc } from './dom.js?v=78';
-import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=78';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=79';
+import { esc } from './dom.js?v=79';
+import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=79';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -523,7 +523,7 @@ export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled =
           </div>
         </div>
         <div class="never-narrator">
-          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" ${never.victim ? `aria-label="${esc(never.victim)} — выбрать другого рассказчика"` : ''} title="Выбрать рассказчика">${ICONS.dice}<span>${esc(never.victim || 'Кто пояснит?')}</span></button>` : ''}
+          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" ${never.victim ? `aria-label="Кто пояснит? · ${esc(never.victim)} — выбрать другого рассказчика"` : 'title="Выбрать рассказчика"'}>${ICONS.dice}<span><span class="never-narrator-label">Кто пояснит?</span>${never.victim ? ` ·&nbsp;<span data-narrator-name>${esc(never.victim)}</span>` : ''}</span></button>` : ''}
         </div>
         <button class="tod-ember-cta" type="button" data-action="never-next"><span>Следующая карта</span>${ICONS.next}</button>
       </article>
