@@ -1,5 +1,5 @@
-import { TOD_PROMPTS } from '../data/tod-prompts.js?v=69';
-import { createCardDeck } from './card-deck.js?v=69';
+import { TOD_PROMPTS } from '../data/tod-prompts.js?v=71';
+import { createCardDeck } from './card-deck.js?v=71';
 
 const SEEN_STORAGE_KEY = 'unify-tod-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-custom-tod-v1';

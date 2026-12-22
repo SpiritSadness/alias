@@ -1,4 +1,4 @@
-import { playStyle } from '../../play-modes.js?v=69';
+import { playStyle } from '../../play-modes.js?v=71';
 
 export const PARTY_CHALLENGES = [
   { id: 'whisper', title: 'Шёпотом', hint: 'Объясняйте очень тихо, почти шёпотом' },
