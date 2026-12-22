@@ -1,4 +1,4 @@
-import { turnWords } from './review.js?v=71';
+import { turnWords } from './review.js?v=72';
 export const TEAM_COLORS = [
   ['Рубин','#c93838'],['Хвоя','#2e6b3e'],['Индиго','#385c94'],['Янтарь','#d98a2b'],
   ['Слива','#754782'],['Бирюза','#35857e'],['Терракота','#bf5839'],['Сирень','#6d6ab0'],

@@ -91,7 +91,7 @@ async function aliasMenuGeometry(page) {
   assert.equal(buttons.length, 3);
   const viewport = page.viewportSize();
   if (viewport.width <= 600 || (await page.evaluate(() => matchMedia('(pointer: coarse)').matches))) {
-    assert.ok(buttons.every(button => button.height >= 84), 'Alias menu must remain large with and without a saved match');
+    assert.ok(buttons.every(button => button.height >= 48 && button.height <= 64), 'Default Alias menu actions must be compact, without shrinking touch targets: '+JSON.stringify(buttons));
   }
   return buttons;
 }
@@ -184,8 +184,8 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page1.click('[data-action="tod-skip-spin"]');
     await page1.waitForSelector('[data-action="tod-pick"][data-kind="truth"]');
     assert.deepEqual(await partyHeaderGeometry(page1), setupHeader, 'Party toolbar must keep the same slots after starting');
-    const choiceOrder = await page1.locator('.is-party-play').evaluate(shell => shell.querySelector('.tod-choice-spotlight').compareDocumentPosition(shell.querySelector('.party-responder')));
-    assert.ok(choiceOrder & 4, 'Choice card must precede the responder');
+    const choiceOrder = await page1.locator('.is-party-play').evaluate(shell => shell.querySelector('.tod-choice-spotlight').compareDocumentPosition(shell.querySelector('.party-roster-summary')));
+    assert.ok(choiceOrder & 4, 'Current player and choice must precede the secondary roster count');
     await page1.click('[data-action="tod-pick"][data-kind="truth"]');
     await page1.waitForSelector('#tod-timer-chip');
     assert.equal((await page1.locator('#tod-timer-chip').textContent())?.trim(), '▶ Таймер 5:00', 'Truth card must show manual unstarted timer');
@@ -279,9 +279,30 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page2.waitForSelector('[data-action="start-turn"]');
     await page2.click('[data-action="start-turn"]');
     await page2.waitForSelector('[data-action="correct"]', { timeout: 12000 });
-    await page2.click('[data-action="correct"]');
-    await page2.click('[data-action="skip"]');
-    await page2.click('[data-action="undo"]');
+    // Newly displayed words intentionally ignore a second tap for 160ms.
+    // Wait for the DOM to agree with the committed game and stay stable for
+    // that interval. One tap per action; no re-clicking or increased timeout.
+    const committed = () => page2.evaluate(() => JSON.parse(localStorage.getItem('alias-session-v4')).game);
+    const playable = async expected => {
+      await page2.waitForFunction(({expected,guard})=>{
+        const g=JSON.parse(localStorage.getItem('alias-session-v4')||'null')?.game;
+        const word=document.querySelector('#word-card .w-main');
+        if(!g||g.phase!=='playing'||g.timer?.paused||!word?.getClientRects().length||
+            word.textContent!==g.word?.text||g.actions?.length!==expected)return false;
+        const sig=JSON.stringify([g.gameId,g.word.family,expected]);
+        if(window.__qaWordSurface?.sig!==sig)window.__qaWordSurface={sig,since:performance.now()};
+        return performance.now()-window.__qaWordSurface.since>=guard;
+      },{expected,guard:160},{timeout:5000});
+    };
+    await playable(0);const initial=await committed();
+    await page2.click('[data-action="correct"]');await playable(1);
+    const scored=await committed();assert.equal(scored.actions[0].type,'correct');
+    assert.equal(scored.teams[scored.activeTeam].score,initial.teams[initial.activeTeam].score+1);
+    await page2.click('[data-action="skip"]');await playable(2);assert.equal((await committed()).actions[1].type,'skip');
+    assert.equal(await page2.locator('[data-action="undo"]').isEnabled(),true);
+    await page2.click('[data-action="undo"]');await playable(1);
+    const undone=await committed();assert.deepEqual(undone.actions,scored.actions);
+    assert.deepEqual(undone.teams.map(t=>t.score),scored.teams.map(t=>t.score));
     await page2.click('[data-action="pause-timer"]');
     await page2.waitForSelector('[data-action="resume-timer"]');
     await page2.click('[data-action="resume-timer"]');

@@ -6,12 +6,8 @@
 
 ## 1. Файлы сборки и графика в папке `release-kit/`
 
-- **Установочный подписанный APK (для теста на телефоне и RuStore при необходимости):**
-  `release-kit/builds/unify-android-release-apk/app-release.apk`
-- **Релизный подписанный App Bundle (основной файл для RuStore / Google Play):**
-  `release-kit/builds/unify-android-release-aab/app-release.aab`
-- **Отладочный APK (резервный):**
-  `release-kit/builds/unify-android-debug-apk/app-debug.apk`
+- Ссылка на подписанный кандидат берётся из фактически завершённого ручного workflow, а не из старой папки `builds`. Имя артефакта привязано к точному SHA, номеру запуска и попытке; внутри — проверенные APK, AAB и манифест. Обычный push даёт только debug-артефакт, не релиз.
+- Порядок проверки сертификата, версии и файлов: [RELEASE-GATE.md](./RELEASE-GATE.md). Веб-сборка сама по себе не подтверждает наличие подписанного Android-кандидата.
 - **Иконка магазина (`512×512` PNG):** `release-kit/store-icon-512.png`
 - **Промо-баннер / Feature Graphic (`1024×500` PNG):** `release-kit/feature-graphic-1024x500.png`
 - **Оформленные скриншоты (`1080×1920` PNG):** `release-kit/screenshots-store/` (`01`–`06`)
@@ -77,7 +73,7 @@ Unify — уютный сборник развлекательных игр дл
 ```text
 Первый релиз Unify!
 • Хаб для компаний с общей базой игроков
-• Alias (5 431 слово, 9 тем, перехваты, статистика)
+• Alias (4 164 игровых слова, 9 тем, перехваты, статистика)
 • Правда или действие (164 карточки, колесо выбора, свои карты и фанты)
 • Я никогда не… (150 карточек, счётчик признаний, выбор рассказчика)
 • Полная работа без интернета и Семейный режим
@@ -101,7 +97,7 @@ Unify — уютный сборник развлекательных игр дл
 Unify is a cozy collection of offline party games designed for friends, house parties, road trips, and game nights — all unified in one atmospheric hub with a shared player roster.
 
 INCLUDED GAMES (Russian interface & decks)
-• Alias — team and pair word-guessing game with 5,431 words across 9 lively packs, classic steal rounds, undo, pause, definitions, and custom rules.
+• Alias — team and pair word-guessing game with 4,164 drawable words across 9 packs, classic steal rounds, undo, pause, definitions, and custom rules.
 • Truth or Dare — 164 prompts and forfeit challenges with 3 heat levels (Chill, Party, Hot 18+), spin-the-wheel player picker, and shareable custom decks.
 • Never Have I Ever — 150 conversation prompts with confession counter and storyteller picker.
 

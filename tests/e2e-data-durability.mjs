@@ -87,7 +87,8 @@ try{
   const ctx=await context(),p=await page(ctx),key=keyFor(game),other=await page(ctx,false);
   const rows=()=>other.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),key);
   await click(p,'open-'+game);await click(p,game+'-open-custom');
-  const input=p.locator('#'+game+'-custom-input');await input.fill('Confirmed existing');await click(p,game+'-add-custom');
+  const input=p.getByRole('textbox',{name:game==='tod'?'Текст своего вопроса или задания':'Текст своей карточки',exact:true});
+  await input.fill('Confirmed existing');await p.getByRole('button',{name:'Добавить карточку',exact:true}).click();
   await p.getByText('Своя карточка добавлена').first().waitFor();assert.equal((await rows()).length,1);
   for(const kind of ['throw','silent','lost']){
    const text='Retry '+game+' '+kind;
@@ -99,7 +100,7 @@ try{
    await p.getByText('Своя карточка добавлена').first().waitFor();assert.equal((await rows()).filter(c=>c.text===text).length,1);
   }
   const exportCode=await p.evaluate(async game=>(await import('./src/services/deck-share.js?v=47')).encodeCustomDeck({game,cards:[game==='tod'?{text:'Imported sentinel',heat:'party',kind:'truth'}:{text:'Imported sentinel',vibe:'company'}]}),game);
-  await click(p,game+'-toggle-import');const field=p.locator('#'+game+'-import-input');await field.fill(exportCode);
+  await click(p,game+'-toggle-import');const field=p.getByRole('textbox',{name:'Код колоды для импорта',exact:true});await field.fill(exportCode);
   await p.evaluate(f=>window.fault=f,{key,kind:'silent'});await click(p,game+'-import-custom');await p.getByText(/^Запись не подтверждена/).first().waitFor();
   assert.equal(await field.inputValue(),exportCode);assert.equal((await rows()).some(c=>c.text==='Imported sentinel'),false);
   await p.evaluate(()=>window.fault=null);await click(p,game+'-import-custom');await p.getByText(/Добавлено новых карт/).first().waitFor();

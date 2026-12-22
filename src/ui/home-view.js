@@ -1,6 +1,6 @@
-import { teamColor } from '../../game-rules.js?v=71';
-import { isGameResumable } from '../engine/game-state.js?v=71';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=71';
+import { teamColor } from '../../game-rules.js?v=72';
+import { isGameResumable } from '../engine/game-state.js?v=72';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=72';
 
 export const HERO_PREVIEW_WORDS = [
   'Alias',
@@ -64,8 +64,7 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
       ` : ''}
         <div class="home-actions-row">
           <button class="sd-btn parchment btn-mini" type="button" data-action="new-game">
-            <span>Новая игра</span>
-            <span class="btn-cap">Начать с нуля</span>
+            <span>Новая игра</span><span class="home-forward" aria-hidden="true">→</span>
           </button>
           <button class="sd-btn parchment btn-mini" type="button" data-action="open-stats">
             <span>${PX_CHART}<span>Статистика</span></span>

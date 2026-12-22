@@ -1,8 +1,8 @@
-import { buildTurnSummary, teamColor, additionalTurnChanges } from '../../game-rules.js?v=71';
-import { playStyle, turnRoles, lastGuessers } from '../../play-modes.js?v=71';
-import { reviewWords } from '../../review.js?v=71';
-import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=71';
-import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=71';
+import { buildTurnSummary, teamColor, additionalTurnChanges } from '../../game-rules.js?v=72';
+import { playStyle, turnRoles, lastGuessers } from '../../play-modes.js?v=72';
+import { reviewWords } from '../../review.js?v=72';
+import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=72';
+import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=72';
 import {
   HOLLY_SVG,
   PIXEL_SNOW_CAP,
@@ -23,7 +23,7 @@ import {
   roundName,
   renderHeader,
   teamIcon
-} from './dom.js?v=71';
+} from './dom.js?v=72';
 
 export function currentStreak(game) {
   const actions = game?.actions;
@@ -248,7 +248,7 @@ function renderPlaying(game) {
     ? `<div class="challenge-strip" id="challenge-strip" title="${esc(game.turnChallenge.hint)}"><span class="role-pill">Задание</span><strong>${esc(game.turnChallenge.title)}</strong></div>`
     : '';
 
-  return `${gameHeader(game)}<main class="game-frame playing-layout">
+  return `${gameHeader(game)}<main class="game-frame playing-layout ${paused ? 'is-paused' : ''}">
     ${renderHudBanner(game)}
     ${challengeStrip}
     <div class="deck-area">
@@ -258,10 +258,10 @@ function renderPlaying(game) {
         ${PIXEL_SNOW_CAP}<div class="holly-tl">${HOLLY_SVG}</div><div class="holly-tr">${HOLLY_SVG}</div>
         <span class="swipe-stamp stamp-correct" aria-hidden="true">${PX_CHECK}<span>Угадали</span></span>
         <span class="swipe-stamp stamp-skip" aria-hidden="true">${PX_CROSS}<span>Пропуск</span></span>
-        ${paused ? `<div class="pause-shield" aria-hidden="true">${PX_PAUSE}<span>ПАУЗА</span></div>` : ''}
-        <span class="w-badge word-meta">${renderWordMeta(word)}</span>
-        <strong class="w-main${wordSizeClass(word.text)}">${esc(word.text)}</strong>
-        <span class="w-hint" id="word-footer">${renderCardFooterHint(game, streak)}</span>
+        ${paused ? `<div class="pause-shield" role="status">${PX_PAUSE}<span>ПАУЗА</span></div>` : ''}
+        <span class="w-badge word-meta" ${paused ? 'hidden' : ''}>${renderWordMeta(word)}</span>
+        <strong class="w-main${wordSizeClass(word.text)}" ${paused ? 'hidden' : ''}>${esc(word.text)}</strong>
+        <span class="w-hint" id="word-footer" ${paused ? 'hidden' : ''}>${renderCardFooterHint(game, streak)}</span>
       </div>
     </div>
     <div class="play-foot">
@@ -402,8 +402,8 @@ function renderRound(game) {
         <div><strong>${summary.skipped}</strong><span>${summary.special ? 'Без ответа' : hasPenalty && summary.skipped > 0 ? 'Пропуск (−1)' : 'Пропущено'}</span></div>
         ${showNetTile ? `<div><strong>${summary.net > 0 ? `+${summary.net}` : summary.net}</strong><span>В счёт</span></div>` : ''}
       </div>
+      <button class="sd-btn green button-full" style="margin:12px 0" type="button" data-action="next-turn">Дальше: ${esc(nextLabel)} →</button>
       ${renderAdditionalTurnChanges(summary)}${renderLastWordAward(summary, game)}${renderWordReview(game, 'turn')}
-      <button class="sd-btn green button-full" style="margin-top:12px" type="button" data-action="next-turn">Дальше: ${esc(nextLabel)} →</button>
     </section>
   </main>`;
 }

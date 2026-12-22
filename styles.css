@@ -4617,24 +4617,21 @@ dialog.install-dialog .field-note {
   .home-sky-spacer { min-height: 28px; }
 }
 
-/* Stable party toolbar: identical slots in setup and gameplay. */
+/* Five stable touch targets: the group and back buttons carry text only where it fits. */
 .unify-header.party-header {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: auto auto;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 16px;
+  display:grid;grid-template-columns:minmax(48px,1fr) minmax(48px,1.3fr) repeat(3,48px);
+  align-items:stretch;gap:4px;margin:0 0 clamp(12px,2.4dvh,22px);
 }
-.party-header .party-back { grid-column: 1 / 3; grid-row: 1; justify-self: stretch; }
-.party-header .party-company { grid-column: 3 / 5; grid-row: 1; justify-self: stretch; }
-.party-header .party-info { grid-column: 2; grid-row: 2; justify-self: end; }
-.party-header .unify-sound-btn { grid-column: 3; grid-row: 2; justify-self: end; }
-.party-header .party-home { grid-column: 4; grid-row: 2; justify-self: end; }
-.is-party-play .tod-table-stage { flex: 0 0 auto; }
-.party-responder { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 20px; }
-.party-responder .tod-circle-strip { margin-top: 2px; }
-.party-scene-space { height: 170px; min-height: 170px; flex: 0 0 170px; pointer-events: none; }
+.party-header .unify-mini-btn {height:auto;min-width:48px;min-height:48px;padding:4px;line-height:1.12;white-space:normal;}
+.party-header .is-icon-only {width:48px;}
+.party-header .party-company,.party-header .party-back{overflow-wrap:anywhere;gap:3px;}
+.party-header .party-company small{font:600 .75rem var(--font-mono);}
+.party-header .unify-btn-icon {flex:0 0 16px;width:16px;height:16px;}
+.is-party-play .tod-table-stage {flex:0 0 auto;gap:8px;width:100%;margin:0 auto;}
+.party-roster-summary{margin:12px auto 0;color:#fae3c2;background:#311d21e8;border-radius:4px;padding:5px 10px;font:500 .84rem/1.35 var(--font-body);text-align:center;}
+.party-scene-space{flex:1 1 4rem;min-height:clamp(24px,6dvh,68px);pointer-events:none;}
+@media(max-width:370px){.party-header .party-company>span{display:none;}}
+@media(max-width:295px){.unify-header.party-header{display:flex;flex-wrap:wrap;justify-content:center;}.party-header .party-back>span{display:none;}}
 .unify-volume-panel { margin-top: 16px; border-top: 1px solid #9a6f42; padding-top: 12px; }
 .unify-volume-panel summary { font: 700 17px var(--font-display); color: #ffe8a8; cursor: pointer; }
 .unify-volume-row { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; font-size: 15px; }
@@ -4649,14 +4646,57 @@ dialog.install-dialog .field-note {
 .wizard-panel .num-inline .preset-chips { min-width: 0; }
 .wizard-panel .setup-subbar-tools > * { min-width: 0; }
 @media (max-width: 600px), (pointer: coarse) and (max-width: 960px) {
-  .home-dock .sub-grid, .home-dock .home-actions-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .home-dock { gap: 14px; }
-  .home-dock .sd-btn { min-height: 84px; font-size: 21px; padding: 18px 14px; }
-  .home-dock .btn-cap { font-size: 16px; line-height: 1.35; }
-  .home-dock .resume-main { min-height: 104px; }
-  .resume-title-row { font-size: 21px; }
-  .resume-chip-inline { font-size: 14px; }
-  .party-header .unify-mini-btn { height: 48px; min-width: 48px; }
+  .home-stage{padding-inline:clamp(12px,4vw,20px);}
+  .sign-wrap{margin:9px 3px 0;}
+  .wood-sign{padding:9px 12px 10px;}
+  .sign-logo{font-size:clamp(26px,8.5vw,36px);line-height:1.16;margin:0 0 3px;}
+  .sign-sub{font-size:.77rem;line-height:1.25;}
+  .home-sky-spacer{flex:0 0 clamp(16px,5.5dvh,48px);min-height:0;}
+  .home-dock{gap:9px;}
+  .home-dock .home-actions-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
+  .home-dock .home-actions-row .btn-mini{min-height:54px;padding:6px 8px;gap:2px;line-height:1.18;font-size:1.02rem;}
+  .home-actions-row [data-action=new-game]{grid-column:1/-1;flex-direction:row;justify-content:space-between;padding-inline:16px!important;background:var(--parchment);font-size:1.125rem;font-weight:700;}
+  .home-forward{color:var(--wood-dark);font-size:1.2em;}
+  .home-actions-row .btn-cap{font-size:.8rem;line-height:1.25;opacity:1;}
+  .home-actions-row .px-icon{width:15px;height:15px;}
+  .home-dock .resume-main{min-height:68px;padding:7px 10px;gap:4px;}
+  .resume-title-row{font-size:1.08rem;line-height:1.18;flex-wrap:wrap;}
+  .resume-title-row>.px-icon{width:16px;height:16px;}
+  .resume-pill-meta{font-size:.73rem;}
+  .resume-ticket{align-items:center;}
+  .resume-discard{width:48px;min-height:48px;height:48px;align-self:center;}
+  .resume-chips-row{gap:4px;}
+  .resume-chip-inline{font-size:.74rem;line-height:1.2;max-width:100%;}
+  .resume-chip-inline>span{overflow-wrap:anywhere;}
+  .party-header .unify-mini-btn{height:auto;min-height:48px;}
+  .unify-shell:has(.party-header) .unify-sky-window{flex:0 0 clamp(18px,7dvh,65px);min-height:0;}
+  .is-party-play .tod-table-stage{margin-top:clamp(0px,2.2dvh,24px);}
+  .tod-wheel-wrap{width:clamp(166px,25dvh,212px);height:auto;aspect-ratio:1;}
+  .tod-wheel-disc{width:94%;height:auto;aspect-ratio:1;}
+  .tod-wheel-clapper{top:-4px;}
+  .tod-ember-cta,.tod-done-btn,.tod-fant-btn,.tod-swap-btn,.tod-quiet-link{min-height:48px;height:auto;padding:8px 10px;line-height:1.25;}
+  .tod-swap-btn,.tod-quiet-link{font-size:.89rem;box-shadow:none;}
+  .tod-choice-spotlight{padding:14px 12px 8px;gap:8px;box-shadow:inset 0 0 0 2px var(--seat-color,#dcb166),0 4px 0 #170f14;}
+  .tod-choice-spotlight .tod-choice-heading{font-size:1.23rem;line-height:1.3;overflow-wrap:anywhere;}
+  .tod-choice-split{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .tod-seal-btn{min-height:58px;padding:8px 5px;}
+  .tod-seal-btn strong{font-size:1.05rem;}
+  .is-party-play .tod-prompt-card{min-height:0;padding:14px;}
+  .tod-prompt-top{flex-wrap:wrap;margin-bottom:12px;gap:5px;}
+  .tod-current-player{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;font-size:1rem;}
+  .tod-prompt-badge{align-self:center;margin:0;padding:4px 7px;font-size:.81rem;}
+  .tod-prompt-text{flex:0 1 auto;min-height:0;margin:6px 0 18px;font-size:clamp(20px,5.6vw,24px);line-height:1.4;}
+  .never-counter-bar{display:flex;justify-content:space-between;align-items:center;gap:5px;margin:10px 0 0;padding:5px 8px;}
+  .never-stepper{gap:5px;}.never-stepper strong{font-size:1.25rem;}
+  .never-narrator{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:4px 0 10px;}
+  .never-victim-note{margin:0;text-align:left;overflow-wrap:anywhere;}
+  .never-rule-cue{margin:0;text-align:left;font-size:.89rem;}
+  .playing-layout.is-paused .deck-area{flex:0 0 auto;min-height:104px;max-height:none;margin:clamp(8px,2.5dvh,24px) 4px;}
+  .playing-layout.is-paused .word-scroll{min-height:104px;height:auto;padding:14px;}
+  .playing-layout.is-paused .word-scroll [hidden]{display:none;}
+  .pause-shield{font-size:1.2rem;}
+  .playing-layout.is-paused [data-action=end-turn]{background:var(--parchment);font-size:1rem;min-height:48px;padding:7px 12px;}
+  .unify-shell button:focus-visible,.home-stage button:focus-visible{outline:3px solid #fff;outline-offset:2px;}
   .wizard-panel .stardew-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .wizard-panel .tab-item { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 }
@@ -4665,3 +4705,29 @@ dialog.install-dialog .field-note {
 .wizard-panel > .holly-tl { left: 4px; }
 .update-notice:not([hidden]){position:relative;z-index:5;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.45rem;margin:.5rem auto;padding:.45rem .7rem;width:fit-content;max-width:calc(100% - 1rem);background:var(--panel,#182447);color:var(--text,#fff);border:1px solid currentColor;border-radius:.75rem}
 .update-notice button{min-height:48px;min-width:48px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.5rem;padding:0 .6rem}
+/* A reduced-motion user never sees a scaled entrance frame, including on the
+   first paint after switching cards. Keep transforms used for centering. */
+@media(max-width:370px) {
+  /* Let the short word «Назад» size its own slot. Company only needs the
+     people icon/count here. Enlarged text can wrap the toolbar as whole buttons. */
+  .unify-header.party-header {display:flex;flex-wrap:wrap;justify-content:flex-start;}
+  .party-header .party-back {flex:1 1 max-content;min-width:76px;white-space:nowrap;overflow-wrap:normal;}
+  .party-header .party-back>span {white-space:nowrap;}
+  .party-header .party-company {flex:1 1 48px;min-width:48px;}
+  .party-header .is-icon-only {flex:0 0 48px;}
+  .home-dock .resume-main {padding:5px 6px;gap:3px;}
+  .resume-title-row {justify-content:flex-start;gap:3px;font-size:1rem;}
+  .resume-pill-meta {padding:2px 3px;font-size:.6875rem;}
+  .resume-chips-row {gap:3px;}
+  .resume-chip-inline {gap:3px;padding-left:4px;}
+  .resume-chip-inline b {padding:2px 4px;margin-left:0;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .unify-stage-content, .tod-choice-spotlight, .tod-prompt-card { animation: none !important; }
+}
+
+@media (max-width: 600px), (pointer: coarse) and (max-width: 960px) {
+  .playing-layout.is-paused{justify-content:flex-start;}
+  .playing-layout.is-paused .deck-area{margin-block:auto;}
+  .playing-layout.is-paused .play-foot{flex:0 0 auto;}
+}

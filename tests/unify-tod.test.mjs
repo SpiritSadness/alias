@@ -5,37 +5,37 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=71';
-import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=71';
-import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=71';
-import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=71';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=71';
-import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=71';
-import { createInitialDraft } from '../src/engine/game-state.js?v=71';
+import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=72';
+import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=72';
+import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=72';
+import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=72';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=72';
+import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=72';
+import { createInitialDraft } from '../src/engine/game-state.js?v=72';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=71';
-import { createAppSettings } from '../src/services/app-settings.js?v=71';
-import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=71';
-import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=71';
-import { createWakeLockManager } from '../src/services/wake-lock.js?v=71';
-import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=71';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=71';
-import { createCardDeck } from '../src/services/card-deck.js?v=71';
-import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=71';
-import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=71';
-import { createWordPool } from '../src/services/word-pool.js?v=71';
-import { WORDS } from '../words.js?v=71';
-import { renderHomeView } from '../src/ui/home-view.js?v=71';
-import { renderSetupView } from '../src/ui/setup-view.js?v=71';
-import { renderWordsView } from '../src/ui/words-view.js?v=71';
+} from '../src/controllers/setup-actions.js?v=72';
+import { createAppSettings } from '../src/services/app-settings.js?v=72';
+import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=72';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=72';
+import { createWakeLockManager } from '../src/services/wake-lock.js?v=72';
+import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=72';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=72';
+import { createCardDeck } from '../src/services/card-deck.js?v=72';
+import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=72';
+import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=72';
+import { createWordPool } from '../src/services/word-pool.js?v=72';
+import { WORDS } from '../words.js?v=72';
+import { renderHomeView } from '../src/ui/home-view.js?v=72';
+import { renderSetupView } from '../src/ui/setup-view.js?v=72';
+import { renderWordsView } from '../src/ui/words-view.js?v=72';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=71';
+} from '../src/ui/unify-view.js?v=72';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -495,9 +495,9 @@ test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Da
     companyPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
   });
   assert.match(postSpinHtml, /class="tod-choice-spotlight is-wheel-reveal"/);
-  assert.match(postSpinHtml, /СЛОВО РУЛЕТКИ/);
+  assert.match(postSpinHtml, /Выбор рулетки/);
   assert.match(postSpinHtml, /Катя/);
-  assert.match(postSpinHtml, /Выбирай: Правда или Действие\?/);
+  assert.match(postSpinHtml, /Выбирает <strong>Катя<\/strong>/);
   assert.match(postSpinHtml, /data-action="tod-pick" data-kind="truth"/);
   assert.match(postSpinHtml, /data-action="tod-pick" data-kind="dare"/);
   assert.match(postSpinHtml, /data-action="tod-respin"/);

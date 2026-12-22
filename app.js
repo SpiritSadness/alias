@@ -1,6 +1,6 @@
-import { readHistoryFile } from './history.js?v=71';
-import { createAliasFamilyGuard } from './src/services/family-policy.js?v=71';
-import { PACKS, WORDS } from './words.js?v=71';
+import { readHistoryFile } from './history.js?v=72';
+import { createAliasFamilyGuard } from './src/services/family-policy.js?v=72';
+import { PACKS, WORDS } from './words.js?v=72';
 import {
   getSeen, saveGameAndReserveWord, getGameRecord, saveGame as storeGame,
   getSession, saveSession,
@@ -8,68 +8,68 @@ import {
   requestPersistentStorage, subscribeExternalRevision,
   removeGame, withDeckWrite, getMatchHistory, saveMatchHistoryEntry,
   clearAllDatabaseData
-} from './storage.js?v=71';
-import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=71';
+} from './storage.js?v=72';
+import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=72';
 import {
   togglePreference, unlockAudio, playSound, isSoundEnabled,
   setAmbientEnabled, setAudioVolumes, syncAudioVisibility
-} from './preferences.js?v=71';
-import { teamColor, selectedCategories, isAliasWord } from './game-rules.js?v=71';
+} from './preferences.js?v=72';
+import { teamColor, selectedCategories, isAliasWord } from './game-rules.js?v=72';
 import {
   pauseGame, readCheckpoint, restoreGame, gameIdentity
-} from './session.js?v=71';
-import { createNavigation } from './navigation.js?v=71';
-import { canReview, reviewWords } from './review.js?v=71';
-import { playStyle } from './play-modes.js?v=71';
+} from './session.js?v=72';
+import { createNavigation } from './navigation.js?v=72';
+import { canReview, reviewWords } from './review.js?v=72';
+import { playStyle } from './play-modes.js?v=72';
 import {
   createInitialDraft, settingsSnapshot, starterKey, clampInt, isGameResumable, isGameFinished
-} from './src/engine/game-state.js?v=71';
-import { restoreDraft } from './src/services/restore-draft.js?v=71';
+} from './src/engine/game-state.js?v=72';
+import { restoreDraft } from './src/services/restore-draft.js?v=72';
 import {
   timerLeft, beginCountdownState, tickCountdownState, prepareTurnState,
   prepareSuddenWordState, attachWordState, guessedTurnFamilies, applyAnswerState,
   applyTimeoutState, finishTurnState, applyStopDepletedState, migrateGameOnLoad
-} from './src/engine/turn-engine.js?v=71';
-import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=71';
-import { createWordPool } from './src/services/word-pool.js?v=71';
-import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=71';
-import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content-provider.js?v=71';
-import { createEntitlementService } from './src/services/entitlements.js?v=71';
-import { createWakeLockManager } from './src/services/wake-lock.js?v=71';
-import { bindNativeBackButton } from './src/services/native-bridge.js?v=71';
-import { createPartyGamesController } from './src/controllers/party-games-controller.js?v=71';
-import { handleSystemAction } from './src/controllers/app-system-actions.js?v=71';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=71';
-import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=71';
-import { createActionRunner } from './src/services/action-queue.js?v=71';
-import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=71';
-import { createGameStore } from './src/services/game-store.js?v=71';
+} from './src/engine/turn-engine.js?v=72';
+import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=72';
+import { createWordPool } from './src/services/word-pool.js?v=72';
+import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=72';
+import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content-provider.js?v=72';
+import { createEntitlementService } from './src/services/entitlements.js?v=72';
+import { createWakeLockManager } from './src/services/wake-lock.js?v=72';
+import { bindNativeBackButton } from './src/services/native-bridge.js?v=72';
+import { createPartyGamesController } from './src/controllers/party-games-controller.js?v=72';
+import { handleSystemAction } from './src/controllers/app-system-actions.js?v=72';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=72';
+import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=72';
+import { createActionRunner } from './src/services/action-queue.js?v=72';
+import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=72';
+import { createGameStore } from './src/services/game-store.js?v=72';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=71';
-import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=71';
-import { renderHomeView } from './src/ui/home-view.js?v=71';
-import { renderStatsView } from './src/ui/stats-view.js?v=71';
-import { renderWordsView } from './src/ui/words-view.js?v=71';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=71';
+} from './src/controllers/setup-actions.js?v=72';
+import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=72';
+import { renderHomeView } from './src/ui/home-view.js?v=72';
+import { renderStatsView } from './src/ui/stats-view.js?v=72';
+import { renderWordsView } from './src/ui/words-view.js?v=72';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=72';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
   COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
-} from './src/ui/game-view.js?v=71';
+} from './src/ui/game-view.js?v=72';
 import {
   renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=71';
-import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=71';
-import { openDefinitionDialog } from './src/ui/dialogs.js?v=71';
-import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=71';
+} from './src/ui/unify-view.js?v=72';
+import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=72';
+import { openDefinitionDialog } from './src/ui/dialogs.js?v=72';
+import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=72';
 import {
   triggerHaptic, animateScreenEnter,
   animateWordFlyOut, spawnScorePopup, bind3dTilt, animateScoreBars
-} from './src/ui/motion.js?v=71';
-import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=71';
+} from './src/ui/motion.js?v=72';
+import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=72';
 
 const ALIAS_WORD_COUNT = WORDS.filter(isAliasWord).length;
 const root = document.querySelector('#app');
