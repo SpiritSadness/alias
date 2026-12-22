@@ -1,9 +1,9 @@
-import { visibleCustomCards } from '../services/family-policy.js?v=76';
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=76';
-import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=76';
-import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=76';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=76';
-import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=76';
+import { visibleCustomCards } from '../services/family-policy.js?v=77';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=77';
+import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=77';
+import { buildCompanySeats, extractCompanyNames } from '../services/company-roster.js?v=77';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=77';
+import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=77';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
 const COMPANY_PROMPTED_STORAGE_KEY = 'unify-company-prompted-v1';
@@ -753,6 +753,8 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'never-next') {
+      const announcement = root?.ownerDocument?.getElementById('party-announcement');
+      if (announcement) announcement.textContent = '';
       drawNeverCard(never.cardId);
       render(true);
       return true;
@@ -768,12 +770,15 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'never-pick-victim') {
+      const previousVictim = never.victim;
       const seats = buildCompanySeats(companyPlayers);
       if (!seats.length) return true;
       const candidates = seats.filter(s => s.label !== never.victim);
       const pool = candidates.length ? candidates : seats;
       const picked = pool[Math.floor(Math.random() * pool.length)];
       never.victim = picked.label;
+      const announcement = root?.ownerDocument?.getElementById('party-announcement');
+      if (announcement && previousVictim !== picked.label) announcement.textContent = 'Рассказчик: ' + picked.label;
       winterCanvas.triggerRoomAnim('playerJump', 1);
       playSound('win');
       render(true);

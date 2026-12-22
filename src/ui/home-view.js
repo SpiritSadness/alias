@@ -1,6 +1,6 @@
-import { teamColor } from '../../game-rules.js?v=76';
-import { isGameResumable } from '../engine/game-state.js?v=76';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=76';
+import { teamColor } from '../../game-rules.js?v=77';
+import { isGameResumable } from '../engine/game-state.js?v=77';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=77';
 
 export const HERO_PREVIEW_WORDS = [
   'Alias',
@@ -31,8 +31,8 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
       ? roundName(game)
       : `Ход ${(game.teams[game.activeTeam]?.turns || 0) + 1} · цель ${game.targetScore}`)
     : '';
-  const statsCap = matchHistory.length ? pluralGames(matchHistory.length) : 'История игр';
-  const wordsCap = isOnline ? 'Темы и правила' : `Осталось ${freshWords.toLocaleString('ru')}`;
+  const statsCap = matchHistory.length ? pluralGames(matchHistory.length) : '';
+  const wordsCap = isOnline ? '' : `Осталось ${freshWords.toLocaleString('ru')}`;
 
   return `${renderHeader('home')}<main class="home-stage">
     <section class="sign-wrap" aria-label="Заголовок Alias">
@@ -68,11 +68,11 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
           </button>
           <button class="sd-btn parchment btn-mini" type="button" data-action="open-stats">
             <span>${PX_CHART}<span>Статистика</span></span>
-            <span class="btn-cap">${esc(statsCap)}</span>
+            ${statsCap ? `<span class="btn-cap">${esc(statsCap)}</span>` : ''}
           </button>
           <button class="sd-btn parchment btn-mini" type="button" data-action="open-words">
             <span>${PX_SCROLL}<span>Словарь</span></span>
-            <span class="btn-cap">${esc(wordsCap)}</span>
+            ${wordsCap ? `<span class="btn-cap">${esc(wordsCap)}</span>` : ''}
           </button>
         </div>
     </section>

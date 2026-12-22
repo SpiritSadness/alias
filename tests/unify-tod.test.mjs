@@ -5,37 +5,37 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=76';
-import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=76';
-import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=76';
-import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=76';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=76';
-import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=76';
-import { createInitialDraft } from '../src/engine/game-state.js?v=76';
+import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=77';
+import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=77';
+import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=77';
+import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=77';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=77';
+import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=77';
+import { createInitialDraft } from '../src/engine/game-state.js?v=77';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=76';
-import { createAppSettings } from '../src/services/app-settings.js?v=76';
-import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=76';
-import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=76';
-import { createWakeLockManager } from '../src/services/wake-lock.js?v=76';
-import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=76';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=76';
-import { createCardDeck } from '../src/services/card-deck.js?v=76';
-import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=76';
-import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=76';
-import { createWordPool } from '../src/services/word-pool.js?v=76';
-import { WORDS } from '../words.js?v=76';
-import { renderHomeView } from '../src/ui/home-view.js?v=76';
-import { renderSetupView } from '../src/ui/setup-view.js?v=76';
-import { renderWordsView } from '../src/ui/words-view.js?v=76';
+} from '../src/controllers/setup-actions.js?v=77';
+import { createAppSettings } from '../src/services/app-settings.js?v=77';
+import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=77';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=77';
+import { createWakeLockManager } from '../src/services/wake-lock.js?v=77';
+import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=77';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=77';
+import { createCardDeck } from '../src/services/card-deck.js?v=77';
+import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=77';
+import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=77';
+import { createWordPool } from '../src/services/word-pool.js?v=77';
+import { WORDS } from '../words.js?v=77';
+import { renderHomeView } from '../src/ui/home-view.js?v=77';
+import { renderSetupView } from '../src/ui/setup-view.js?v=77';
+import { renderWordsView } from '../src/ui/words-view.js?v=77';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=76';
+} from '../src/ui/unify-view.js?v=77';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -495,9 +495,9 @@ test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Da
     companyPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
   });
   assert.match(postSpinHtml, /class="tod-choice-spotlight is-wheel-reveal"/);
-  assert.match(postSpinHtml, /Выбор рулетки/);
+  assert.doesNotMatch(postSpinHtml, /Выбор рулетки|За столом:/);
   assert.match(postSpinHtml, /Катя/);
-  assert.match(postSpinHtml, /Выбирает <strong>Катя<\/strong>/);
+  assert.match(postSpinHtml, /aria-label="Выбирает Катя"><strong>Катя<\/strong>/);
   assert.match(postSpinHtml, /data-action="tod-pick" data-kind="truth"/);
   assert.match(postSpinHtml, /data-action="tod-pick" data-kind="dare"/);
   assert.match(postSpinHtml, /data-action="tod-respin"/);
@@ -716,7 +716,7 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
 
   const onlineHome = renderHomeView({ game: null, matchHistory: [], freshWords: 5431, isOnline: true });
   assert.doesNotMatch(onlineHome, /Осталось/);
-  assert.match(onlineHome, /Темы и правила/);
+  assert.doesNotMatch(onlineHome, /Темы и правила|История игр/);
 
   const onlineSetup = renderSetupView({ draft: { ...createInitialDraft(), setupStep: 2 }, wordPool, isOnline: true });
   assert.doesNotMatch(onlineSetup, /setup-word-count|Подходящих слов/);
@@ -728,4 +728,16 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
   provider.clearCache();
   assert.equal(provider.getCachedCards('tod').length, 0);
   assert.equal(map.has(ONLINE_CACHE_STORAGE_KEY), false);
+});
+
+test('One narrator control replaces its question with an escaped name; help and the company remain', () => {
+ const players=[{name:'Ника'},{name:'Лев'}];
+ const make=victim=>renderNeverPlayView({never:{vibe:'company',text:'…ел мороженое',handsCount:2,victim},companyPlayers:players});
+ const initial=make(''),picked=make('Ника'),unsafe=make('<Ника>');
+ assert.match(initial,/data-action="never-pick-victim"[^>]*>.*?<span>Кто пояснит\?<\/span>/s);
+ assert.match(picked,/aria-label="Ника — выбрать другого рассказчика"/);
+ assert.match(picked,/<span>Ника<\/span><\/button>/);
+ assert.doesNotMatch(picked,/class="never-victim-note"|Рассказывает|class="never-rule-cue"/);
+ assert.match(picked,/id="never-info-dialog"/);assert.match(picked,/data-action="open-company"/);
+ assert.match(unsafe,/&lt;Ника&gt; — выбрать другого рассказчика/);assert.doesNotMatch(unsafe,/<Ника>/);
 });

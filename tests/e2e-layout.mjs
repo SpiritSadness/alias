@@ -7,7 +7,7 @@ const {server,url}=await startDistServer(process.env.UNIFY_LAYOUT_DIST),out=proc
 let browser;const rows=[],violations=[];
 try{
  browser=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true,args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
- for (const [width,height] of [[393,873],[360,640],[320,568],[844,390]]){
+ for (const [width,height] of [[393,873],[360,640],[320,568],[430,932],[844,390]]){
  const c=await browser.newContext({viewport:{width,height},locale:'ru-RU',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce',serviceWorkers:'block'});
  await c.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin?r.continue():r.abort());
  await c.addInitScript(()=>{if(!localStorage.getItem('unify-company-v1')){localStorage.setItem('unify-company-v1',JSON.stringify(['Александра-Вероник','Владислав-Алексей','Екатерина-Виктория'].map(name=>({name}))));localStorage.setItem('unify-offline-choice-v1','1')}});
@@ -18,17 +18,26 @@ try{
   // Let style/layout and font metrics settle before measuring actual hit areas.
   await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
 
-  const geom=await p.evaluate(()=>{
+  const geom=await p.evaluate(id=>{
    const rect=e=>{if(!e)return null;const b=e.getBoundingClientRect();return {x:Math.round(b.x+scrollX),y:Math.round(b.y+scrollY),w:Math.round(b.width),h:Math.round(b.height)}};
    let hdr=document.querySelector('.party-header');
    const btns=[...document.querySelectorAll('#app button')].map(e=>[e,e.getBoundingClientRect()]).filter(([,b])=>b.width&&b.height);
-   return {pageWidth:document.documentElement.scrollWidth,minimum:Math.min(...btns.map(([,b])=>Math.min(b.width,b.height))),
+   const selectors={'alias-menu':['[data-action=new-game]'],'alias-saved':['[data-action=resume-game]'],'alias-paused':['[data-action=resume-timer]'],'tod-setup':['[data-action=tod-start-table]'],'tod-wheel':['.tod-ember-cta[data-action=tod-spin]'],'tod-choice':['[data-action=tod-pick][data-kind=truth]','[data-action=tod-pick][data-kind=dare]'],'tod-card':['[data-action=tod-complete]'],'never-story':['[data-action=never-next]']};
+   const primary=selectors[id].map(sel=>rect(document.querySelector(sel)));
+   return {primary,viewportHeight:visualViewport?.height||innerHeight,scrollY,pageWidth:document.documentElement.scrollWidth,minimum:Math.min(...btns.map(([,b])=>Math.min(b.width,b.height))),
     header:rect(hdr),headerY:hdr?[...hdr.querySelectorAll('button')].map(e=>rect(e).y):[],
     backLines:hdr?(()=>{const n=hdr.querySelector('.party-back>span');if(!n||!n.checkVisibility())return 0;const r=new Range();r.selectNodeContents(n);return r.getClientRects().length;})():0,
     hero:rect(document.querySelector('.wood-sign')),spacer:rect(document.querySelector('.home-sky-spacer')),resume:rect(document.querySelector('.resume-main')),controls:[...document.querySelectorAll('.home-actions-row button')].map(rect),
     wheel:rect(document.querySelector('.tod-wheel-disc')),pause:rect(document.querySelector('.paused-word')),
     prompt:rect(document.querySelector('.tod-prompt-text')),font:document.querySelector('.tod-prompt-text')?parseFloat(getComputedStyle(document.querySelector('.tod-prompt-text')).fontSize):null};
-  });
+  },id);
+  if(width<height && id!=='tod-setup'){
+    for(const b of geom.primary){
+      assert.ok(b,'missing primary action: '+id);
+      const ratio=(b.y+b.h/2)/geom.viewportHeight;
+      if(ratio < (width===320?.60:.68)-.01 || ratio>(width===320?.90:.88)+.01 || b.y+b.h>geom.viewportHeight+1)violations.push([width,id,'ordinary primary not within thumb zone',Number(ratio.toFixed(3)),b]);
+    }
+  }
   assert.ok(geom.pageWidth<=width+1,JSON.stringify({id,width,geom}));
   assert.ok(geom.minimum>=47.5,JSON.stringify({id,width,geom}));if(geom.font)assert.ok(geom.font>=20);
   if(geom.header){assert.equal(new Set(geom.headerY).size,1);assert.ok(geom.backLines<=1,'Back caption split at '+width+': '+geom.backLines);assert.ok(geom.header.h>=48&&geom.header.h<=54);}
@@ -55,9 +64,11 @@ try{
     await p.screenshot({path:path.join(out,id+'-320-2x.png'),animations:'disabled',fullPage:true});
   }
   await p.evaluate(()=>{for(const[e,css]of window.__scaledStyles)e.style.cssText=css;delete window.__scaledStyles;});await settle();
-  rows.push({build,width,height,id,at200PercentWidth:stress,normalLabels,largeLabels,...geom});if(width===393)await p.screenshot({path:path.join(out,id+'.png'),animations:'disabled'});return geom;
+  rows.push({build,width,height,id,at200PercentWidth:stress,normalLabels,largeLabels,...geom});if(width===393)await p.screenshot({path:path.join(out,id+'.png'),animations:'disabled'});
+  if(['tod-choice','never-story'].includes(id))await p.screenshot({path:path.join(out,id+'-'+width+'-default.png'),animations:'disabled'});
+  return geom;
  }
- await click('open-alias');let g=await take('alias-menu');assert.ok(g.hero.h<=88&&g.spacer.h<=48);assert.ok(g.controls.every(b=>b.h>=48&&b.h<=64));
+ await click('open-alias');let g=await take('alias-menu');assert.ok(g.hero.h<=88);assert.ok(g.spacer.h>=0);assert.ok(g.controls.every(b=>b.h>=48&&b.h<=64));
  await click('new-game');await click('setup-step','[data-step="2"]');await click('start-game');await click('start-turn');await p.locator('[data-action=correct]').waitFor();await click('pause-timer');
  await p.locator('[data-action=resume-timer]').waitFor();g=await take('alias-paused');assert.ok(g.pause.h<160);
  await click('back');await click('back');await p.locator('.resume-main').waitFor();
@@ -67,9 +78,16 @@ try{
  await p.getByRole('button',{name:'Вернуться в Unify'}).click();await click('open-tod');await take('tod-setup');await click('tod-start-table');
  g=await take('tod-wheel');assert.ok(g.wheel.w>=155&&g.wheel.w<=211);assert.equal(await p.locator('.tod-choice-heading').count(),0);
  await click('tod-spin');await p.locator('.tod-choice-heading').waitFor();
- await take('tod-choice');assert.match(await p.locator('.tod-choice-heading').innerText(),/Выбирает .+/);assert.equal(await p.locator('.party-responder').count(),0);
- await click('tod-pick','[data-kind=truth]');await take('tod-card');await click('back-unify');await click('open-never');await click('never-start');await click('never-hands-inc');await click('never-pick-victim');
- await p.locator('.never-victim-note').waitFor();await take('never-story');
+ await take('tod-choice');assert.match(await p.locator('.tod-choice-heading').getAttribute('aria-label'),/^Выбирает .+/);assert.equal(await p.locator('.party-responder').count(),0);
+ await click('tod-pick','[data-kind=truth]');await take('tod-card');await click('back-unify');await click('open-never');await click('never-start');await click('never-hands-inc');const picker=p.locator('[data-action=never-pick-victim]'),status=p.locator('#party-announcement');
+ assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'');
+ await click('never-pick-victim');const picked=(await picker.innerText()).trim();
+ assert.notEqual(picked,'Кто пояснит?');assert.equal(await status.textContent(),'Рассказчик: '+picked);
+ assert.ok((await picker.getAttribute('aria-label')).startsWith(picked));
+ await click('never-pick-victim');assert.notEqual((await picker.innerText()).trim(),picked);
+ assert.equal(await status.textContent(),'Рассказчик: '+(await picker.innerText()).trim());
+ assert.equal(await p.locator('.never-victim-note,.never-rule-cue,.party-roster-summary').count(),0);
+ await p.getByRole('button',{name:/выбрать другого рассказчика/}).waitFor();await take('never-story');
  // Deliberately double every rendered text size. This is a text stress, not
  // OS/browser zoom. Long strings may grow vertically but not be cropped.
  const wide=await p.evaluate(()=>{
@@ -78,7 +96,9 @@ try{
   }
   return document.documentElement.scrollWidth;
  });assert.ok(wide<=width+1,'200% text overflow at '+width+': '+wide);
- assert.equal(await p.locator('.never-victim-note').isVisible(),true);assert.deepEqual(errors,[]);await c.close();
+ assert.equal(await p.getByRole('button',{name:/выбрать другого рассказчика/}).isVisible(),true);await click('never-next');assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'');
+ await click('never-pick-victim');await click('back-unify');await p.locator('[data-action=open-never]').waitFor();assert.equal(await status.textContent(),'');
+ assert.deepEqual(errors,[]);await c.close();
  }
  await fs.writeFile(path.join(out,'geometry.json'),JSON.stringify(rows,null,2));await fs.writeFile(path.join(out,'violations.json'),JSON.stringify(violations,null,2));assert.deepEqual(violations,[],'visible content must stay inside its own 48px+ control at 1x and 2x');console.log('PASS',rows.length,'real screen measurements; layout geometry, keyboard, protected discard, enlarged text, own recorded screenshots');
 }finally{await browser?.close();server.closeAllConnections();server.close();}

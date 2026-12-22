@@ -1,5 +1,5 @@
-import { computeLibraryStats } from '../engine/match-stats.js?v=76';
-import { PIXEL_SNOW_CAP, PX_CHART, PX_TRASH, PX_TROPHY, esc, renderHeader } from './dom.js?v=76';
+import { computeLibraryStats } from '../engine/match-stats.js?v=77';
+import { PIXEL_SNOW_CAP, PX_CHART, PX_TRASH, PX_TROPHY, esc, renderHeader } from './dom.js?v=77';
 
 function formatMatchDate(iso) {
   if (!iso) return '';

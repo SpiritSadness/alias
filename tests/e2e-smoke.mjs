@@ -185,8 +185,8 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page1.click('[data-action="tod-skip-spin"]');
     await page1.waitForSelector('[data-action="tod-pick"][data-kind="truth"]');
     assert.deepEqual(await partyHeaderGeometry(page1), setupHeader, 'Party toolbar must keep the same slots after starting');
-    const choiceOrder = await page1.locator('.is-party-play').evaluate(shell => shell.querySelector('.tod-choice-spotlight').compareDocumentPosition(shell.querySelector('.party-roster-summary')));
-    assert.ok(choiceOrder & 4, 'Current player and choice must precede the secondary roster count');
+    assert.equal(await page1.locator('.party-roster-summary').count(),0,'No duplicate roster below the choice');
+    assert.ok(await page1.locator('header .party-company').isVisible(),'Company remains accessible in the header');
     await page1.click('[data-action="tod-pick"][data-kind="truth"]');
     await page1.waitForSelector('#tod-timer-chip');
     assert.equal((await page1.locator('#tod-timer-chip').textContent())?.trim(), '▶ Таймер 5:00', 'Truth card must show manual unstarted timer');

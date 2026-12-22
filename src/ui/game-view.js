@@ -1,8 +1,8 @@
-import { buildTurnSummary, teamColor, additionalTurnChanges } from '../../game-rules.js?v=76';
-import { playStyle, turnRoles, lastGuessers } from '../../play-modes.js?v=76';
-import { reviewWords } from '../../review.js?v=76';
-import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=76';
-import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=76';
+import { buildTurnSummary, teamColor, additionalTurnChanges } from '../../game-rules.js?v=77';
+import { playStyle, turnRoles, lastGuessers } from '../../play-modes.js?v=77';
+import { reviewWords } from '../../review.js?v=77';
+import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=77';
+import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=77';
 import {
   HOLLY_SVG,
   PIXEL_SNOW_CAP,
@@ -23,7 +23,7 @@ import {
   roundName,
   renderHeader,
   teamIcon
-} from './dom.js?v=76';
+} from './dom.js?v=77';
 
 export function currentStreak(game) {
   const actions = game?.actions;

@@ -1,6 +1,6 @@
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=76';
-import { esc } from './dom.js?v=76';
-import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=76';
+import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=77';
+import { esc } from './dom.js?v=77';
+import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=77';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -413,8 +413,7 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
            </article>`
         : showChoiceSpotlight
           ? `             <div class="tod-choice-spotlight ${tod.turnMode === 'wheel' ? 'is-wheel-reveal' : 'is-circle-turn'}" style="--seat-color:${activePlayer.color}">
-               <span class="tod-choice-eyebrow">${tod.turnMode === 'wheel' ? 'Выбор рулетки' : 'По кругу'}</span>
-               <h2 class="tod-choice-heading">Выбирает <strong>${esc(activePlayer.label)}</strong></h2>
+               <h2 class="tod-choice-heading" aria-label="Выбирает ${esc(activePlayer.label)}"><strong>${esc(activePlayer.label)}</strong></h2>
                <div class="tod-choice-split">
                  <button class="tod-seal-btn is-truth" type="button" data-action="tod-pick" data-kind="truth">
                    <strong>Правда</strong>
@@ -424,7 +423,7 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
                  </button>
                </div>
                ${tod.turnMode === 'wheel'
-                 ? `<button class="tod-swap-btn" type="button" data-action="tod-respin">${ICONS.wheel}<span>Крутить ещё раз</span></button>`
+                 ? `<button class="tod-swap-btn" type="button" data-action="tod-respin">${ICONS.wheel}<span>Крутить ещё</span></button>`
                  : ''}
              </div>`
           : `<div class="tod-wheel-wrap">
@@ -436,7 +435,6 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
              <button class="tod-ember-cta" type="button" data-action="tod-spin" ${spinBusy ? 'disabled' : ''}>${ICONS.wheel}<span>${esc(spinLabel)}</span></button>
              <button class="tod-quiet-link" type="button" data-action="tod-skip-spin" ${spinBusy ? 'disabled' : ''}>Без рулетки: ${esc(activePlayer.label)}</button>`}
     </section>
-    <p class="party-roster-summary">За столом: ${seats.length} · Состав в «Компании»</p>
     <div class="party-scene-space" data-party-scene="tod" aria-hidden="true"></div>
     ${renderCompanyModal(companyPlayers, { onboarding: false })}
     ${renderTodInfoDialog()}
@@ -516,7 +514,6 @@ export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled =
           <span class="tod-prompt-badge">Я НИКОГДА НЕ…</span>
         </div>
         <p class="tod-prompt-text">${esc(never.text)}</p>
-        <p class="never-rule-cue">Поднимают руку те, кто так делал</p>
         <div class="never-counter-bar">
           <span class="never-counter-label" id="hands-label">Делали так</span>
           <div class="never-stepper" role="group" aria-labelledby="hands-label">
@@ -526,8 +523,7 @@ export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled =
           </div>
         </div>
         <div class="never-narrator">
-          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" title="Выбрать, кто расскажет историю">${ICONS.dice}<span>Кто пояснит?</span></button>` : ''}
-          ${never.victim ? `<p class="never-victim-note" role="status">Рассказывает <strong>${esc(never.victim)}</strong></p>` : ''}
+          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" ${never.victim ? `aria-label="${esc(never.victim)} — выбрать другого рассказчика"` : ''} title="Выбрать рассказчика">${ICONS.dice}<span>${esc(never.victim || 'Кто пояснит?')}</span></button>` : ''}
         </div>
         <button class="tod-ember-cta" type="button" data-action="never-next"><span>Следующая карта</span>${ICONS.next}</button>
       </article>
