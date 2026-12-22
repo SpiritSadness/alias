@@ -1,114 +1,102 @@
-name: Android APK & Store Bundle
-
+name: Android QA and verified signed candidate
 on:
+  pull_request:
+    branches: [main, alias-2.0]
   push:
-    branches:
-      - main
-      - alias-2.0
-    tags:
-      - 'v*'
+    branches: [main, alias-2.0]
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release:
+        description: Prepare a signed candidate (never publish to a store)
+        type: boolean
+        default: false
+      expected_sha:
+        description: Full reviewed main SHA for release
+        type: string
+      last_published_version_code:
+        description: Highest confirmed versionCode across target tracks (0 for confirmed first release)
+        type: string
+
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  android:
-    name: Build Unify Android APK & AAB
-    runs-on: ubuntu-latest
-
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 24
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          node-version: '24'
-          cache: 'npm'
-
-      - name: Setup Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Prepare Android SDK & licenses
+          persist-credentials: false
+      - name: Validate release request if present
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          LAST_PUBLISHED_VERSION_CODE: ${{ inputs.last_published_version_code }}
+        run: python3 scripts/release/verify.py preflight
+      - uses: ./.github/actions/android-setup
+      - name: Test release gate with synthetic fixtures
+        run: python3 -m unittest discover -s scripts/release/tests -p 'test_*.py' -v
+      - name: Test the actual web build
         run: |
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          SM=$(command -v sdkmanager || ls "$SDK_DIR"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
-          echo "Using sdkmanager: $SM"
-          yes | "$SM" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
-          "$SM" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          npm ci
+          npm test
+          npm run cap:sync
+          npm run test:e2e
+      - name: Build debug and instrumentation (does not run on a device)
+        working-directory: android
+        run: bash ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Upload debug QA artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unify-debug-${{ github.sha }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run unit tests
-        run: npm test
-
-      - name: Build web dist and sync Capacitor Android
-        run: npm run cap:sync
-
-      - name: Run E2E browser smoke tests on dist/
-        run: npm run test:e2e
-
-      - name: Prepare release signing keystore if secrets are configured
+  release-candidate:
+    needs: quality
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      LAST_PUBLISHED_VERSION_CODE: ${{ inputs.last_published_version_code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Confirm exact reviewed checkout
+        run: python3 scripts/release/verify.py preflight
+      - uses: ./.github/actions/android-setup
+      - name: Prepare and test release runner web resources
+        run: |
+          npm ci
+          npm run cap:sync
+          npm run test:e2e
+      - name: Fetch official digest-pinned bundletool
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --max-time 120 --output "$RUNNER_TEMP/bundletool-1.18.2.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+      - name: Build signed files or fail
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/unify-release.p12
-            chmod 600 /tmp/unify-release.p12
-            echo "ANDROID_KEYSTORE_PATH=/tmp/unify-release.p12" >> "$GITHUB_ENV"
-          else
-            echo "Release keystore secrets not set; building unsigned release artifacts."
-          fi
-
-      - name: Build Debug APK, Release APK & Store AAB
-        working-directory: android
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: bash ./gradlew assembleDebug assembleRelease bundleRelease
-
-      - name: Remove temporary keystore
-        if: always()
-        run: rm -f /tmp/unify-release.p12
-
-      - name: Verify release signatures
-        run: |
-          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          APKSIGNER="$SDK_DIR/build-tools/37.0.0/apksigner"
-          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
-            "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
-            jarsigner -verify -strict android/app/build/outputs/bundle/release/app-release.aab | tail -n 5
-          else
-            echo "Unsigned release APK generated (keystore secrets missing)."
-          fi
-
-      - name: Upload Unify Signed Release APK artifact
-        uses: actions/upload-artifact@v4
+        run: bash scripts/release/build-signed.sh
+      - name: Verify the exact staged APK and AAB
+        run: python3 scripts/release/verify.py stage
+      - name: Upload signed candidate and manifest (not a store publication)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: unify-android-release-apk
-          path: android/app/build/outputs/apk/release/app-release*.apk
-          retention-days: 30
-
-      - name: Upload Unify Debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: unify-android-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
-
-      - name: Upload Unify Store AAB artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: unify-android-release-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          name: unify-verified-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: verified-release/
+          if-no-files-found: error
           retention-days: 30

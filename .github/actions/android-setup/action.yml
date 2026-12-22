@@ -1,0 +1,26 @@
+name: Prepare Android build tools
+description: Shared QA and build tooling; no signing material.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: '24'
+    - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Prepare SDK
+      shell: bash
+      run: |
+        set -euo pipefail
+        SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+        SM=$(command -v sdkmanager || true)
+        if [[ -z "$SM" ]]; then SM="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"; fi
+        [[ -x "$SM" ]] || { echo SDKMANAGER_UNAVAILABLE >&2; exit 1; }
+        yes | "$SM" --sdk_root="$SDK_DIR" --licenses >/dev/null || [[ ${PIPESTATUS[1]} == 0 ]]
+        "$SM" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+        printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$SDK_DIR" "$SDK_DIR" >> "$GITHUB_ENV"
+    - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      with:
+        cache-disabled: true
