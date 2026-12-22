@@ -4708,10 +4708,10 @@ dialog.install-dialog .field-note {
 /* A reduced-motion user never sees a scaled entrance frame, including on the
    first paint after switching cards. Keep transforms used for centering. */
 @media(max-width:370px) {
-  /* Let the short word «Назад» size its own slot. Company only needs the
-     people icon/count here. Enlarged text can wrap the toolbar as whole buttons. */
+  /* Keep the same slot for «Unify» and «Назад». At larger font sizes the
+     em-based slot can grow and the toolbar wraps whole buttons. */
   .unify-header.party-header {display:flex;flex-wrap:wrap;justify-content:flex-start;}
-  .party-header .party-back {flex:1 1 max-content;min-width:76px;white-space:nowrap;overflow-wrap:normal;}
+  .party-header .party-back {flex:1 1 4.8em;min-width:76px;white-space:nowrap;overflow-wrap:normal;}
   .party-header .party-back>span {white-space:nowrap;}
   .party-header .party-company {flex:1 1 48px;min-width:48px;}
   .party-header .is-icon-only {flex:0 0 48px;}

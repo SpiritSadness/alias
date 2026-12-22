@@ -1,4 +1,4 @@
-import { matchesWordSettings, selectedCategories, isAliasWord } from '../../game-rules.js?v=72';
+import { matchesWordSettings, selectedCategories, isAliasWord } from '../../game-rules.js?v=73';
 
 /**
  * Indexed word-pool helper that avoids scanning and normalizing the full
