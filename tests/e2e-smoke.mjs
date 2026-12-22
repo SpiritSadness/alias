@@ -287,7 +287,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page2.click('[data-action="resume-timer"]');
     await page2.waitForSelector('[data-action="pause-timer"]');
     const victoryCorner = await page2.evaluate(async () => {
-      const { createWinterCanvas } = await import('./src/ui/ambient-canvas.js?v=62');
+      const { createWinterCanvas } = await import('./src/ui/ambient-canvas.js?v='+document.querySelector('meta[name=unify-build]').content);
       const canvas = document.createElement('canvas');
       const winter = createWinterCanvas(canvas);
       try {

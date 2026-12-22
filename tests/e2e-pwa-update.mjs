@@ -25,7 +25,7 @@ let browser;const errors=[];
 try{
  browser=await chromium.launch({executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
  const ctx=await browser.newContext({locale:'ru-RU',reducedMotion:'reduce',viewport:{width:393,height:873}});
- await ctx.addInitScript(()=>{localStorage.setItem('unify-offline-choice-v1','1');localStorage.setItem('unify-family-choice-v1','1');
+ await ctx.addInitScript(()=>{if(localStorage.getItem('fixture-initialized'))return;localStorage.setItem('fixture-initialized','yes');localStorage.setItem('unify-offline-choice-v1','1');localStorage.setItem('unify-family-choice-v1','1');
  if(!localStorage.getItem('unify-company-v1'))localStorage.setItem('unify-company-v1','[{"name":"Игрок А"},{"name":"Игрок Б"}]')});
  const p=await ctx.newPage();p.setDefaultTimeout(10500);p.on('pageerror',e=>errors.push(e.message));
  const click=(a,s='')=>p.locator('[data-action="'+a+'"]'+s+':visible').first().click(),turn=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('alias-session-v4')).game);
@@ -75,6 +75,6 @@ try{
  await click('resume-timer');await p.locator('[data-action=correct]').waitFor();
  assert.equal((await turn()).word.family,restored.word.family);
  const cold=await ctx.newPage();await cold.goto(url);await cold.waitForFunction(v=>document.querySelector('meta[name=unify-build]')?.content===v,next);
- assert.ok(await cold.locator('#app').textContent());assert.deepEqual(errors,[]);
+ await cold.locator('#app [data-action=resume-timer],#app .unify-launch-card,#app [data-action=sync-game]').first().waitFor();assert.deepEqual(errors,[]);
  console.log('PASS real Chromium: corrupt SRI failed without eviction; old offline tab kept old build; another app window blocks activation; ToD/Never/live Alias not reloaded; failed IDB blocks update; explicit offline pause update retains game/score/word/team/timer/family; new tab opens latest offline.');
 }finally{await browser?.close();server.closeAllConnections();server.close();}

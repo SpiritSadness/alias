@@ -97,7 +97,7 @@ export async function initPwa(callback,gate) {
     if(busy||!target)return;
     if(!gate.safe()){show('Сначала завершите ход, поставьте Alias на паузу или вернитесь в главное меню.');return;}
     busy=true;const worker=target,next=version;let navigating=false;
-    const fail=(reason)=>{throw Error(reason==='windows'?'Закройте другие вкладки Unify и повторите.':'Обновление отложено: не удалось подтвердить сохранение или готовность файлов.');};
+    const fail=(reason)=>{const e=Error('Update deferred');e.updateReason=reason;throw e;};
     try {
       gate.lock(true); apply.disabled=true;
       const grant=await ask(worker,'PREPARE_UPDATE');
@@ -115,7 +115,7 @@ export async function initPwa(callback,gate) {
       if(active!==worker||!final?.ready||final.version!==next)fail(final?.reason);
       if(!await verify())fail();
       navigating=true;location.reload();
-    } catch(error){show(error.message);}
+    } catch(error){show(error?.updateReason==='windows'?'Закройте другие вкладки Unify и повторите.':'Обновление отложено: не удалось подтвердить сохранение или готовность файлов.');}
     finally{if(!navigating){busy=false;gate.lock(false);apply.disabled=false;}}
   };
   try {
