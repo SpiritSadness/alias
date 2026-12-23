@@ -18,6 +18,10 @@ on:
         description: Highest confirmed versionCode across target tracks (0 for confirmed first release)
         type: string
 
+# Use the runner-installed Chrome binary, not the distro Chromium launcher.
+env:
+  CHROME_PATH: /opt/google/chrome/chrome
+
 permissions:
   contents: read
 defaults:
@@ -44,6 +48,8 @@ jobs:
       - name: Test the actual web build
         run: |
           npm ci
+          node .github/scripts/verify-chrome-sandbox.mjs
+          node --test .github/scripts/verify-chrome-sandbox.test.mjs
           npm test
           npm run cap:sync
           npm run test:e2e
@@ -77,6 +83,7 @@ jobs:
       - name: Prepare and test release runner web resources
         run: |
           npm ci
+          node .github/scripts/verify-chrome-sandbox.mjs
           npm run cap:sync
           npm run test:e2e
       - name: Fetch official digest-pinned bundletool
