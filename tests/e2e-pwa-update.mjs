@@ -2,6 +2,7 @@
 // The second marker belongs exclusively to this in-memory server, not a release.
 import fs from 'node:fs/promises';import http from 'node:http';import path from 'node:path';import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';import {chromium} from 'playwright-core';import {findChromeExecutable} from './e2e-smoke.mjs';
+import {observeUpdate} from './helpers/observe-sw-update.mjs';
 async function readKit(directory){
  const doc=await fs.readFile(path.join(directory,'index.html'),'utf8'),ver=doc.match(/name="unify-build" content="(\d+)"/)?.[1];
  if(!ver)throw Error('Use test:pwa:legacy for old releases without the modern update UI');
@@ -22,11 +23,11 @@ if(base===current){
  future.set('sw.js',Buffer.from(advance(base.sw).replace(/^const INTEGRITY = .*; \/\/ generated/m,'const INTEGRITY = '+JSON.stringify(hashes)+'; // generated')));
 }
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
-let released=false,broken=false;
+let released=false,broken=false,corruptServed=0;
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1'),name=u.pathname.slice(1)||'index.html';
  const b=(released?future:original).get(name);
  // Simulate deployment/CDN skew: 200 OK, valid Javascript, wrong bytes.
- const corrupt=broken&&released&&name==='appearance.js';
+ const corrupt=broken&&released&&name==='appearance.js';if(corrupt)corruptServed++;
  res.writeHead(b?200:404,{'Content-Type':mime[path.extname(name)]||'text/plain','Cache-Control':'no-store'});
  res.end(corrupt?'/* wrong revision */':b??'missing');});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
@@ -44,19 +45,18 @@ try{
  async function readyPage(p){await p.goto(url);await p.locator('.unify-launch-card').first().waitFor();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);}
  await readyPage(p);
  const b=await ctx.newPage();await readyPage(b);await p.bringToFront();
- const upd=()=>p.evaluate(async()=>{
-  const reg=await navigator.serviceWorker.getRegistration();
-  const outcome=new Promise(resolve=>{
-    reg.addEventListener('updatefound',()=>{const w=reg.installing;
-      w.addEventListener('statechange',()=>{if(['redundant','installed'].includes(w.state))resolve(w.state);});
-    },{once:true});
-  });await reg.update();return outcome;
- });
- released=broken=true;assert.equal(await upd(),'redundant');assert.equal(await version(),ver);
+ const upd=async expected=>{
+  // A page timer cannot diagnose a stalled renderer. Bound that case from Node as well.
+  console.log('[pwa] observing '+expected+' candidate '+next);
+  let timer;try{return await Promise.race([p.evaluate(observeUpdate,{expected,version:next}),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('PWA renderer did not finish: '+expected+' '+next)),20_000);})]);
+  }finally{clearTimeout(timer);}
+ };
+ released=broken=true;assert.equal(await upd('redundant'),'redundant');assert.ok(corruptServed>0,'wrong bytes actually served');assert.equal(await version(),ver);
  assert.equal(await help().isVisible(),false);assert.equal(await p.evaluate(()=>caches.has('unify-static-v'+document.querySelector('meta[name=unify-build]').content)),true);
  // Old HTML and old lazy imports remain usable even while the server hosts the new release.
  await ctx.setOffline(true);await b.reload();await b.locator('.unify-launch-card').first().waitFor();assert.equal(await b.locator('meta[name=unify-build]').getAttribute('content'),ver);
- await ctx.setOffline(false);broken=false;assert.equal(await upd(),'installed');await help().waitFor();
+ await ctx.setOffline(false);broken=false;assert.equal(await upd('installed'),'installed');await help().waitFor();
  await p.bringToFront();await apply();await waitHelp('Закройте другие вкладки');assert.equal(await version(),ver);await b.close();
  // Real in-memory party screens cannot be silently reloaded. Delaying or
  // dismissing does not cause a reload when a timer expires or a worker changes.
