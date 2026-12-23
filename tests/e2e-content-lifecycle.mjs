@@ -24,7 +24,7 @@ try {
       if(u.hostname!=='unify-content-api.andreyzabrodin1440p.workers.dev')return realFetch(input,init);
       const action=u.pathname.split('/').pop();
       return new Promise((resolve,reject)=>{
-        const job={action,signal:init.signal,respond:body=>resolve(new Response(JSON.stringify(body),{status:200})),reject};
+        const job={action,signal:init.signal,respond:body=>resolve(body instanceof Response?body:new Response(JSON.stringify(body),{status:200})),reject};
         jobs.push(job);
         // Only the two designated actors in the stale-mirror scenario must
         // start healthy. Their boot ACK belongs to this mock, not to the
@@ -72,7 +72,7 @@ try {
   const waitN=(p,action,num)=>p.waitForFunction(([a,n])=>window.syntheticRequests.filter(j=>j.action===a).length>=n,[action,num]);
   const complete=async(p,action,idx,body)=>{await p.evaluate(([a,i,data])=>{
     window.syntheticRequests.filter(j=>j.action===a)[i].respond(data);
-    return new Promise(r=>setTimeout(r,0)); // allow fetch/json and subscriber microtasks to run
+    return new Promise(r=>setTimeout(r,0)); // yields to the page; not proof of persistence
   },[action,idx,body]);};
   const toggle=async p=>{await click(p,'open-unify-settings');await p.locator('[data-section=game]').click();await click(p,'toggle-app-setting','[data-setting=offlineOnly]');
     await p.locator('#unify-settings-dialog [data-action=close-dialog]').click();};
@@ -88,6 +88,13 @@ try {
   const marker=id=>({ok:true,cards:[{id,vibe:'company',text:'Synthetic '+id}]});
   const cached=p=>p.evaluate(k=>localStorage.getItem(k),key);
   const fence=p=>p.evaluate(()=>localStorage.getItem('unify-content-reset-v1'));
+  // Cross-tab persistence is established by the actual writer and by a matching
+  // record in the observing tab, not by returning headers or yielding one task.
+  const committedCard=(p,id)=>p.waitForFunction(([cacheKey,id,text])=>{
+    const data=JSON.parse(localStorage.getItem(cacheKey)||'null');
+    return data?.resetFence===localStorage.getItem('unify-content-reset-v1')&&
+      data?.never?.some(card=>card.id===id&&card.text===text);
+  },[key,id,marker(id).cards[0].text]);
   const checkDone=p=>p.waitForFunction(()=>!document.querySelector('#unify-settings-dialog')?.open&&document.querySelector('#toast').textContent.includes('Все локальные данные удалены'));
   const seedSeen=p=>p.evaluate(async()=>{
     const db=await import('./storage.js?v=62');await db.reserveWord([{family:'synthetic-qafence',text:'Synthetic'}]);
@@ -109,6 +116,7 @@ try {
   await b.evaluate(()=>{window.addEventListener('storage',e=>e.stopImmediatePropagation(),true);});
   await stillPending(b,'cards',0);await reset(a);await complete(b,'cards',0,marker('obsolete-sibling'));assert.equal(await cached(a),null);
   await click(b,'never-next');await waitN(b,'cards',2);await complete(b,'cards',1,marker('new-after-reset'));
+  await committedCard(a,'new-after-reset');
   const current=JSON.parse(await cached(a));assert.deepEqual(current.never.map(x=>x.id),['new-after-reset']);
   assert.ok(!JSON.stringify(current).includes('obsolete'));assert.deepEqual(unexpectedNetwork,[]);assert.deepEqual(errors,[]);
   console.log('PASS F3/F4 (Chromium): late ping, manual-mode draw, full reset and delayed cards in same / sibling tabs, fresh legitimate request; zero external requests.');
@@ -125,6 +133,7 @@ try {
     assert.ok(await hasSeen(a));assert.equal(await a.evaluate(()=>localStorage.getItem('unify-qa-sentinel')),'keep');
     assert.equal(await fence(a),prior);assert.doesNotMatch(await a.locator('#toast').innerText(),/Все локальные данные удалены/);
     await complete(b,'cards',i,marker('retained-from-unreset-session'));
+    await committedCard(a,'retained-from-unreset-session');
     assert.ok((await cached(a)).includes('retained-from-unreset-session'),'no reset actually happened');
     await a.evaluate(()=>{window.fenceFault=null});
     await click(a,'confirm-reset-app-data');await checkDone(a);
@@ -146,6 +155,7 @@ try {
     await click(a,'confirm-reset-app-data');await checkDone(a);
     assert.match(await fence(a),/^done:/);
     await click(cold,'never-next');await waitN(cold,'cards',1);await complete(cold,'cards',0,marker('fresh-after-retry'));
+    await committedCard(b,'fresh-after-retry');
     assert.deepEqual(JSON.parse(await cached(b)).never.map(x=>x.id),['fresh-after-retry']);await cold.close();
   }
   // A changes the real preference. B has already cached OFF and has a truly pending boot ping.
@@ -159,8 +169,21 @@ try {
   await start(unreadable);assert.equal(await actionCount(unreadable,'cards'),0,'restored read still says manual');
   await toggle(a);
   await unreadable.evaluate(()=>{window.holdNotifications=false;document.dispatchEvent(new Event('visibilitychange'));});
-  await click(unreadable,'never-next');await waitN(unreadable,'cards',1);await complete(unreadable,'cards',0,marker('fresh-after-policy-read'));
-  assert.ok((await cached(a)).includes('fresh-after-policy-read'));
+  await click(unreadable,'never-next');await waitN(unreadable,'cards',1);
+  // Headers arrive first; keep the genuine response body unreadable until A
+  // has positively observed the pre-commit state. Never write the cache here.
+  const fresh='fresh-after-policy-read';
+  await unreadable.evaluate(body=>{
+    const job=window.syntheticRequests.filter(j=>j.action==='cards')[0];
+    const stream=new ReadableStream({start(c){job.finishBody=()=>{c.enqueue(new TextEncoder().encode(JSON.stringify(body)));c.close()};}});
+    job.respond(new Response(stream,{status:200}));
+  },marker(fresh));
+  assert.ok(!(await cached(a)).includes(fresh),'headers alone cannot persist the card');
+  await stillPending(unreadable,'cards',0);
+  await unreadable.evaluate(()=>window.syntheticRequests.find(j=>j.action==='cards').finishBody());
+  await committedCard(a,fresh);
+  assert.ok((await cached(a)).includes(fresh));
+  assert.equal(await actionCount(unreadable,'cards'),1,'one fresh request; no retry masks a lost write');
   assert.deepEqual(unexpectedNetwork,[]);assert.deepEqual(errors,[]);
   console.log('PASS v65-r2 Chromium: verified first fence or zero deletion (IndexedDB + localStorage), failed second fence holds A/B/cold C; explicit retry and fresh draw work; denied policy read sends zero cards.');
 
