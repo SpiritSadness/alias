@@ -13,6 +13,9 @@ export function isFamilyStorageKey(key) {
 }
 
 export const DEFAULT_APP_SETTINGS = Object.freeze({
+  largeCards: false,
+  calmMotion: false,
+  guardExit: false,
   keepAwake: true,
   hapticsEnabled: true,
   ambientEnabled: false,
@@ -34,6 +37,7 @@ function sanitizeSettings(raw) {
     return { ...DEFAULT_APP_SETTINGS };
   }
   return {
+    ...Object.fromEntries(['largeCards','calmMotion','guardExit'].map(key => [key, typeof raw[key] === 'boolean' ? raw[key] : DEFAULT_APP_SETTINGS[key]])),
     keepAwake: raw.keepAwake === undefined ? DEFAULT_APP_SETTINGS.keepAwake : Boolean(raw.keepAwake),
     hapticsEnabled: raw.hapticsEnabled === undefined ? DEFAULT_APP_SETTINGS.hapticsEnabled : Boolean(raw.hapticsEnabled),
     ambientEnabled: raw.ambientEnabled === undefined ? DEFAULT_APP_SETTINGS.ambientEnabled : Boolean(raw.ambientEnabled),

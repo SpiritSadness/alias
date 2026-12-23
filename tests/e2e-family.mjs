@@ -30,7 +30,7 @@ try {
   const click=(a,s='')=>page.locator('[data-action="'+a+'"]'+s+':visible').first().click();
   const shown=s=>page.locator(s).first().waitFor({state:'visible'});
   const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('alias-session-v4')).game);
-  const family=async()=>{await click('open-unify-settings');await click('toggle-app-setting','[data-setting=hideAdult]');await page.locator('#unify-settings-dialog [data-action=close-dialog]').click();};
+  const family=async()=>{await click('open-unify-settings');await page.locator('[data-section=game]').click();await click('toggle-app-setting','[data-setting=hideAdult]');await page.locator('#unify-settings-dialog [data-action=close-dialog]').click();};
   await page.goto(url);await shown('.unify-launch-card');
   await click('open-never');await click('never-set-vibe','[data-vibe=spicy]');await click('never-open-custom');
   await page.locator('#never-custom-input').fill('Отмеченная тестовая карточка');await click('never-add-custom');

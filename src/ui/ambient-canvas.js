@@ -1,4 +1,4 @@
-import { createUnifySceneEngine } from './unify-scene.js?v=82';
+import { createUnifySceneEngine } from './unify-scene.js?v=86';
 
 /**
  * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:
@@ -28,7 +28,8 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   if (!ctx) return noop;
   const fxCtx = fxCanvas ? fxCanvas.getContext('2d', { alpha: true }) : null;
 
-  const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const systemMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const reduceMotion = () => systemMotion?.matches || document.documentElement.dataset.calmMotion === 'true';
   const isLightTheme = () => document.documentElement.dataset.theme === 'light';
 
   let vW = 240;
@@ -664,7 +665,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     if (!running) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
-    elapsed += dt;
+    if (!reduceMotion()) elapsed += dt; // Decorative time only. Game clocks are independent.
 
     updateCameraTargets();
     const spring = reduceMotion() ? 1 : Math.min(1, dt * 4.5);

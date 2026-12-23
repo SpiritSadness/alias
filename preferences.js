@@ -208,7 +208,7 @@ export function playSound(kind = 'tap') {
   if (!audioContext) return;
   const context = audioContext;
   const play = () => {
-    if (!soundEnabled || context.state !== 'running') return;
+    if (!soundEnabled || context.state !== 'running' || document.hidden) return false;
     const now = context.currentTime + 0.01;
     for (const note of melodies[kind] || melodies.tap) {
       const oscillator = context.createOscillator();
@@ -226,14 +226,26 @@ export function playSound(kind = 'tap') {
       oscillator.stop(now + note.d + note.dur + 0.02);
       oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
     }
+    return true;
   };
-  if (['suspended', 'interrupted'].includes(context.state)) context.resume().then(() => { syncAmbientNodes(); play(); }).catch(() => {});
-  else { syncAmbientNodes(); play(); }
+  if (['suspended', 'interrupted'].includes(context.state)) return context.resume().then(() => { syncAmbientNodes(); return play(); }).catch(() => false);
+  syncAmbientNodes(); return play();
 }
 
 export function syncAudioVisibility() {
   if (typeof document !== 'undefined' && !document.hidden && soundEnabled) unlockAudio();
   syncAmbientNodes();
+}
+
+// A confirmed full data reset removes both persisted keys. Align the live
+// appearance and audio with cold-start defaults without recreating those keys.
+export function resetLivePreferences() {
+  soundEnabled = true;
+  theme = 'dark';
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#182447');
+  setAmbientEnabled(false);
+  setAudioVolumes();
 }
 
 export function togglePreference(action) {

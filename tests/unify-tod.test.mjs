@@ -10,32 +10,32 @@ import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=8
 import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=82';
 import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=82';
 import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=82';
-import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=82';
+import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=86';
 import { createInitialDraft } from '../src/engine/game-state.js?v=82';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=82';
-import { createAppSettings } from '../src/services/app-settings.js?v=82';
+} from '../src/controllers/setup-actions.js?v=86';
+import { createAppSettings } from '../src/services/app-settings.js?v=86';
 import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=82';
-import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=82';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=86';
 import { createWakeLockManager } from '../src/services/wake-lock.js?v=82';
 import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=82';
 import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=82';
 import { createCardDeck } from '../src/services/card-deck.js?v=82';
-import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=82';
+import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=86';
 import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=82';
 import { createWordPool } from '../src/services/word-pool.js?v=82';
 import { WORDS } from '../words.js?v=82';
-import { renderHomeView } from '../src/ui/home-view.js?v=82';
-import { renderSetupView } from '../src/ui/setup-view.js?v=82';
-import { renderWordsView } from '../src/ui/words-view.js?v=82';
+import { renderHomeView } from '../src/ui/home-view.js?v=86';
+import { renderSetupView } from '../src/ui/setup-view.js?v=86';
+import { renderWordsView } from '../src/ui/words-view.js?v=86';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=82';
+} from '../src/ui/unify-view.js?v=86';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -311,6 +311,7 @@ test('AppSettings, Entitlements, WakeLock, and Family Mode filter work cleanly a
   const storage = createMemoryStorage();
   const settings = createAppSettings({ storage });
   assert.deepEqual(settings.get(), {
+    largeCards: false, calmMotion: false, guardExit: false,
     keepAwake: true,
     hapticsEnabled: true,
     ambientEnabled: false,
@@ -390,7 +391,7 @@ test('AppSettings, Entitlements, WakeLock, and Family Mode filter work cleanly a
   });
   assert.match(hubHtml, /id="unify-settings-dialog"/);
   assert.match(hubHtml, /open-unify-settings/);
-  assert.match(hubHtml, /Семейный режим \(Без 18\+\)/);
+  assert.match(hubHtml, /Скрывать темы 18\+/);
   assert.match(renderTodSetupView({ tod: controller.tod, hideAdult: true }), /^((?!data-heat="hot").)*$/s);
   assert.match(renderNeverSetupView({ never: controller.never, hideAdult: true }), /^((?!data-vibe="spicy").)*$/s);
 });
@@ -575,7 +576,8 @@ test('Store release readiness: privacy policy link, reset data confirm, native A
 
 test('Shared card-deck engine, game registry, and legacy company key migration work cleanly', () => {
   // Game registry contract
-  assert.equal(UNIFY_GAMES.length, 3);
+  assert.equal(UNIFY_GAMES.length, 4);
+  assert.equal(findGameByOpenAction('open-danetki')?.entryView,'danetki');
   assert.equal(findGameByOpenAction('open-alias')?.entryView, 'home');
   assert.equal(findGameByOpenAction('open-tod')?.entryView, 'tod-setup');
   assert.equal(findGameByOpenAction('open-never')?.entryView, 'never-setup');

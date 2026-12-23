@@ -17,8 +17,8 @@ import { removeMatchRecord } from '../engine/match-stats.js?v=82';
 import {
   getSeen, exportSeen, importSeen, deleteMatchHistoryEntry, clearMatchHistory
 } from '../../storage.js?v=82';
-import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=82';
-import { handleSetupAction } from './setup-actions.js?v=82';
+import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=86';
+import { handleSetupAction } from './setup-actions.js?v=86';
 
 /**
  * Alias game lifecycle, setup wizard, dictionary, history, and stats actions.

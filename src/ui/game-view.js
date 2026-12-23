@@ -23,7 +23,7 @@ import {
   roundName,
   renderHeader,
   teamIcon
-} from './dom.js?v=82';
+} from './dom.js?v=86';
 
 export function currentStreak(game) {
   const actions = game?.actions;
@@ -260,7 +260,7 @@ function renderPlaying(game) {
         <span class="swipe-stamp stamp-skip" aria-hidden="true">${PX_CROSS}<span>Пропуск</span></span>
         ${paused ? `<div class="pause-shield" role="status">${PX_PAUSE}<span>ПАУЗА</span></div>` : ''}
         <span class="w-badge word-meta" ${paused ? 'hidden' : ''}>${renderWordMeta(word)}</span>
-        <strong class="w-main${wordSizeClass(word.text)}" ${paused ? 'hidden' : ''}>${esc(word.text)}</strong>
+        <strong class="w-main${wordSizeClass(word.text)}" ${paused ? 'hidden' : ''}><span class="reading-copy">${esc(word.text)}</span></strong>
         <span class="w-hint" id="word-footer" ${paused ? 'hidden' : ''}>${renderCardFooterHint(game, streak)}</span>
       </div>
     </div>
@@ -294,7 +294,7 @@ function renderLastWord(game) {
       <div class="phase-emblem">${PX_CLOCK}</div>
       <h1>Последнее слово</h1>
       <p>${prompt}</p>
-      <div class="last-word-card"><span class="w-badge">Слово</span><strong class="w-main${wordSizeClass(game.word?.text)}">${esc(game.word?.text || '—')}</strong></div>
+      <div class="last-word-card"><span class="w-badge">Слово</span><strong class="w-main${wordSizeClass(game.word?.text)}"><span class="reading-copy">${esc(game.word?.text || '—')}</span></strong></div>
       <div class="winner-grid ${guessers.length === 1 ? 'is-single' : ''}">
         ${game.teams.flatMap((team, index) => guessers.includes(index) ? [`<button class="sd-btn green" type="button" data-action="last-word" data-index="${index}">${PX_CHECK}<span>${esc(team.name)}</span></button>`] : []).join('')}
         <button class="sd-btn parchment winner-none" type="button" data-action="last-word" data-index="-1">Никто не угадал</button>
@@ -511,7 +511,7 @@ function renderSuddenWord(game) {
     <section class="sd-panel turn-card center">
       ${PIXEL_SNOW_CAP}
       <div class="eyebrow">Решающее слово</div>
-      <div class="last-word-card"><span class="w-badge">Для всех финалистов</span><strong class="w-main${wordSizeClass(game.word?.text)}">${esc(game.word.text)}</strong></div>
+      <div class="last-word-card"><span class="w-badge">Для всех финалистов</span><strong class="w-main${wordSizeClass(game.word?.text)}"><span class="reading-copy">${esc(game.word.text)}</span></strong></div>
       <p class="field-note">Кто ответил первым?</p>
       <div class="winner-grid">${game.suddenContenders.map(index => `<button class="sd-btn green" type="button" data-action="sudden-answer" data-index="${index}">${esc(game.teams[index].name)}</button>`).join('')}</div>
       <button class="sd-btn parchment button-full" style="margin-top:8px" type="button" data-action="skip-sudden">Другое слово</button>
@@ -668,7 +668,7 @@ export function patchPlayingDom(root, game) {
   const wordMeta = wordCard.querySelector('.word-meta');
   const wordFooter = wordCard.querySelector('#word-footer');
   if (wordText) {
-    wordText.textContent = game.word.text;
+    (wordText.querySelector?.('.reading-copy') || wordText).textContent = game.word.text;
     const len = String(game.word.text || '').trim().length;
     wordText.classList.toggle('is-long', len >= 17 && len < 26);
     wordText.classList.toggle('is-xl', len >= 26);

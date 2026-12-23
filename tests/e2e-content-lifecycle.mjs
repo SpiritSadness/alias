@@ -74,9 +74,9 @@ try {
     window.syntheticRequests.filter(j=>j.action===a)[i].respond(data);
     return new Promise(r=>setTimeout(r,0)); // allow fetch/json and subscriber microtasks to run
   },[action,idx,body]);};
-  const toggle=async p=>{await click(p,'open-unify-settings');await click(p,'toggle-app-setting','[data-setting=offlineOnly]');
+  const toggle=async p=>{await click(p,'open-unify-settings');await p.locator('[data-section=game]').click();await click(p,'toggle-app-setting','[data-setting=offlineOnly]');
     await p.locator('#unify-settings-dialog [data-action=close-dialog]').click();};
-  const reset=async p=>{await click(p,'open-unify-settings');await click(p,'ask-reset-app-data');await click(p,'confirm-reset-app-data');
+  const reset=async p=>{await click(p,'open-unify-settings');await p.locator('[data-section=more]').click();await click(p,'ask-reset-app-data');await click(p,'confirm-reset-app-data');
     await p.waitForFunction(()=>!document.querySelector('#unify-settings-dialog')?.open&&document.querySelector('#toast')?.textContent.includes('Все локальные данные удалены'));};
   const start=async p=>{await click(p,'open-never');
     await p.locator('#company-dialog[open],[data-action=never-start]:visible').first().waitFor();
@@ -94,7 +94,7 @@ try {
     localStorage.setItem('unify-qa-sentinel','keep');
   });
   const hasSeen=p=>p.evaluate(async()=>(await (await import('./storage.js?v=62')).getSeen()).has('synthetic-qafence'));
-  const armReset=async p=>{await click(p,'open-unify-settings');await click(p,'ask-reset-app-data');};
+  const armReset=async p=>{await click(p,'open-unify-settings');await p.locator('[data-section=more]').click();await click(p,'ask-reset-app-data');};
 
   const a=await open();await waitN(a,'ping',1);await stillPending(a,'ping',0);await toggle(a);
   await complete(a,'ping',0,{ok:true});assert.match(await a.locator('.unify-hub-panel').innerText(),/Офлайн/);
@@ -186,7 +186,7 @@ try {
     const p=await open();await waitN(p,'ping',1);await complete(p,'ping',0,{ok:true});
     if(!requested)await toggle(p); // durable ON before testing a failed request for OFF
     await p.evaluate(k=>{window.prefWriteFault=k;},kind);
-    await click(p,'open-unify-settings');await click(p,'toggle-app-setting','[data-setting=offlineOnly]');
+    await click(p,'open-unify-settings');await p.locator('[data-section=game]').click();await click(p,'toggle-app-setting','[data-setting=offlineOnly]');
     assert.match(await p.locator('#toast').innerText(),requested?/Не удалось сохранить «Только офлайн»/:/Не удалось сохранить авто-режим/);
     const row=p.locator('[data-action=toggle-app-setting][data-setting=offlineOnly]');
     assert.equal(await row.getAttribute('aria-pressed'),'true');
@@ -211,7 +211,7 @@ try {
     assert.equal(await hub(t),false,'healthy boot is required before exercising the policy race');
   }
   await writer.evaluate(()=>{window.holdNotifications=true;window.holdGeneralWrite=true;});
-  await click(writer,'open-unify-settings');
+  await click(writer,'open-unify-settings');await writer.locator('[data-section=audio]').click();
   const volume=writer.locator('[data-volume=masterVolume]');await volume.press('Home');await volume.press('ArrowRight');
   await writer.waitForFunction(()=>typeof window.releaseGeneralWrite==='function');
   await toggle(owner);assert.equal(await owner.evaluate(()=>localStorage.getItem('unify-offline-choice-v1')),'1');

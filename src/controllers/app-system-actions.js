@@ -45,17 +45,17 @@ export async function handleSystemAction({
   if (action === 'open-unify-settings') {
     setResetDataConfirm(false);
     render(true);
-    root.querySelector('#unify-settings-dialog')?.showModal();
+    const dlg = root.querySelector('#unify-settings-dialog');
+    if (dlg && !dlg.open) dlg.showModal();
+    dlg?.querySelector('#unify-settings-title')?.focus({preventScroll:true});
     return true;
   }
   if (action === 'ask-reset-app-data' || action === 'cancel-reset-app-data') {
-    const plusWasOpen = Boolean(root.querySelector('#unify-settings-dialog .unify-plus-box')?.open);
     setResetDataConfirm(action === 'ask-reset-app-data');
     render(true);
     const dlg = root.querySelector('#unify-settings-dialog');
-    const plusBox = dlg?.querySelector('.unify-plus-box');
-    if (plusBox && plusWasOpen) plusBox.open = true;
-    dlg?.showModal();
+    if (dlg && !dlg.open) dlg.showModal();
+    dlg?.querySelector(action === 'ask-reset-app-data' ? '[data-action="cancel-reset-app-data"]' : '[data-action="ask-reset-app-data"]')?.focus({preventScroll:true});
     return true;
   }
   if (action === 'confirm-reset-app-data') {
@@ -114,7 +114,6 @@ export async function handleSystemAction({
     return true;
   }
   if (action === 'toggle-app-setting') {
-    const plusWasOpen = Boolean(root.querySelector('#unify-settings-dialog .unify-plus-box')?.open);
     const key = button.dataset.setting;
     // Even if another window changed the flag after this button was painted,
     // a button shown as off requests ON; it must never silently turn it off.
@@ -149,9 +148,7 @@ export async function handleSystemAction({
     syncSystemRuntime();
     render(true);
     const dlg = root.querySelector('#unify-settings-dialog');
-    const plusBox = dlg?.querySelector('.unify-plus-box');
-    if (plusBox && plusWasOpen) plusBox.open = true;
-    dlg?.showModal();
+    if (dlg && !dlg.open) dlg.showModal();
     return true;
   }
   if (action === 'open-unify-info') {

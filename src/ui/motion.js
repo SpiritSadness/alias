@@ -12,8 +12,6 @@ export function triggerHaptic(kind = 'tap') {
     if (rawSettings) {
       const parsed = JSON.parse(rawSettings);
       if (parsed && parsed.hapticsEnabled === false) return;
-    } else if (localStorage.getItem('alias-sound') === 'off') {
-      return;
     }
     const capHaptics = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.Haptics : null;
     if (capHaptics?.impact) {

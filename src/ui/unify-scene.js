@@ -780,7 +780,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
 
     if (wLake > 0.995) {
       drawLakesideWorld(ctx, vW, vH, dt, elapsed, reduceMotion, heatMood, 1);
-      for (const m of MOTES) {
+      if (!reduceMotion) for (const m of MOTES) {
         if (!reduceMotion) {
           m.y -= m.speed * 0.85 * dt;
           m.x += Math.sin(elapsed * 1.6 + m.phase) * 0.018 * dt;
@@ -1165,7 +1165,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
 
     const emberDir = 1 - smoothstep(0.15, 0.75, sNorm) * 2;
     const speedScale = Math.max(0.25, Math.abs(emberDir) * (1 + transitVel * 1.4));
-    for (const m of MOTES) {
+    if (!reduceMotion) for (const m of MOTES) {
       if (!reduceMotion) {
         m.y += m.speed * emberDir * speedScale * dt;
         m.x += Math.sin(elapsed * 1.6 + m.phase) * 0.018 * dt;

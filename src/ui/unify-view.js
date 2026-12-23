@@ -1,5 +1,7 @@
+import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=86';
+import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=86';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
-import { esc } from './dom.js?v=82';
+import { esc } from './dom.js?v=86';
 import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=82';
 
 const ICONS = {
@@ -22,7 +24,7 @@ const ICONS = {
 
 const soundSvg = enabled => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/>${enabled ? '<path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>' : '<path d="m16 9 5 6m0-6-5 6"/>'}</svg>`;
 
-function renderSoundMiniBtn(soundEnabled, cls = 'unify-mini-btn is-icon-only unify-sound-btn') {
+export function renderSoundMiniBtn(soundEnabled, cls = 'unify-mini-btn is-icon-only unify-sound-btn') {
   return `<button class="${cls}" type="button" data-action="toggle-sound" data-unify-sound="1" aria-label="${soundEnabled ? 'Выключить звуки' : 'Включить звуки'}" aria-pressed="${soundEnabled}" title="${soundEnabled ? 'Звук включён' : 'Звук выключен'}">${soundSvg(soundEnabled)}</button>`;
 }
 
@@ -173,7 +175,7 @@ export function renderUnifyInfoDialog(installHtml = '') {
       <p><strong>Игровой хаб для живой компании.</strong> Unify создаётся как самостоятельный сборник любимых игр для вечеринок и поездок — без рекламы, назойливых подписок и обязательной регистрации.</p>
       <p><strong>Одна компания на весь вечер.</strong> Соберите друзей один раз в «Компании» и свободно переключайтесь между играми по ходу вечера, не вбивая имена заново.</p>
       <p><strong>Честный офлайн и полный контроль.</strong> Все данные хранятся на вашем телефоне, экран не гаснет в разгар раунда, в ⚙ можно скрыть темы 18+, а своими колодами — делиться по коду.</p>
-      <p><strong>Как играть без интернета.</strong> В Alias используется встроенный словарь. В «Правде или действии» и «Я никогда не…» есть встроенные колоды, интернет нужен для загрузки дополнительных карточек. В браузере перед первой игрой без сети откройте Unify с интернетом и дождитесь загрузки файлов для офлайн-игры.</p>
+      <p><strong>Как играть без интернета.</strong> В Alias используется встроенный словарь. В «Данетках» все ситуации встроены: игре не нужен сервер. В «Правде или действии» и «Я никогда не…» есть встроенные колоды, интернет нужен для загрузки дополнительных карточек. В браузере перед первой игрой без сети откройте Unify с интернетом и дождитесь загрузки файлов для офлайн-игры.</p>
       <p class="unify-about-note">Впереди новые игры, свежие паки карт и онлайн-комнаты по коду. Подробные правила каждой игры — по кнопке «i» внутри неё.</p>
       <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></p>
     </div>
@@ -208,23 +210,50 @@ export function renderNeverInfoDialog() {
   </dialog>`;
 }
 
+// Navigation order and controls share this schema. key is the owning service's
+// setting; non-persistent commands do not introduce preference keys.
+export const SETTINGS_SECTIONS = Object.freeze([
+  { id:'game', title:'Игра', controls:[
+    { type:'toggle', key:'hideAdult', title:'Скрывать темы 18+', hint:'Для всей компании' },
+    { type:'detail', key:'guardExit', page:'exit', title:'Защита выхода' },
+    { type:'toggle', key:'offlineOnly', title:'Только офлайн', hint:'Карточки с устройства, даже когда есть сеть' }
+  ]},
+  { id:'audio', title:'Звук', controls:[
+    { type:'volume', key:'masterVolume', title:'Общая громкость' },
+    { type:'volume', key:'effectsVolume', title:'Игра и таймер' },
+    { type:'signal' },
+    { type:'volume', key:'buttonVolume', title:'Нажатия' },
+    { type:'toggle', key:'ambientEnabled', title:'Звуки фона' },
+    { type:'volume', key:'ambientVolume', title:'Громкость фона' }
+  ]},
+  { id:'device', title:'Устройство', controls:[
+    { type:'detail', key:'largeCards', page:'type', title:'Размер текста карточек' },
+    { type:'detail', key:'calmMotion', page:'motion', title:'Фоновые эффекты' },
+    { type:'toggle', key:'keepAwake', title:'Не гасить экран', hint:'Во время раунда, если поддерживается' },
+    { type:'toggle', key:'hapticsEnabled', title:'Вибрация', hint:'Отклик при игре, если поддерживается' }
+  ]},
+  { id:'more', title:'Ещё', controls:[{ type:'catalog' },{ type:'reset' }]}
+]);
+export const SETTINGS_TITLES = Object.freeze({home:'Настройки',...Object.fromEntries(Object.entries(FEATURE_PAGES).map(([id,f])=>[id,f.title])),...Object.fromEntries(SETTINGS_SECTIONS.map(s => [s.id,s.title]))});
+
 export function renderUnifySettingsDialog({ settings = {}, plusCatalog = [], resetDataConfirm = false } = {}) {
-  const rows = [
-    ['keepAwake', 'Не гасить экран', 'Экран не уснёт посреди раунда'],
-    ['hapticsEnabled', 'Вибрация', 'Отклик при свайпах и окончании таймера'],
-    ['ambientEnabled', 'Фоновый уют', 'Тихий шум ночи и камина при включённом звуке'],
-    ['hideAdult', 'Семейный режим (Без 18+)', 'Скрывает взрослые темы и карточки во всех играх'],
-    ['offlineOnly', 'Только офлайн', settings.offlineOnlyLocal
-      ? 'Выбор не сохранён. Только в этой вкладке запросы отключены; после повторного открытия проверьте настройку.'
-      : 'Без интернета — использовать локальную базу']
-  ];
+  const row = (key, title, hint = '') => {
+    const on = Boolean(settings[key]);
+    return `<button type="button" class="unify-setting-row ${on ? 'is-on' : ''}" data-action="toggle-app-setting" data-setting="${key}" aria-pressed="${on}">
+      <span class="unify-setting-copy"><strong>${title}</strong>${hint ? `<small>${hint}</small>` : ''}</span>
+      <span class="unify-setting-switch" aria-hidden="true">${on ? 'Вкл' : 'Выкл'}</span></button>`;
+  };
+  const volume = (key,title) => {
+    const value = settings[key] ?? DEFAULT_APP_SETTINGS[key];
+    return `<label class="unify-volume-row"><span><strong>${title}</strong><output data-volume-output="${key}">${value}%</output></span><input type="range" min="0" max="100" step="1" data-volume="${key}" value="${value}" aria-label="${title}"></label>`;
+  };
   const catalogHtml = plusCatalog.length
     ? `<details class="unify-plus-box">
-        <summary><span>Коллекция и планы Unify+</span><span class="unify-plan-badge">1.0 Бесплатно</span></summary>
+        <summary><span>Коллекция Unify+</span><span aria-hidden="true">⌄</span></summary>
         <div class="unify-plus-list">
-          ${plusCatalog.map(item => `<div class="unify-plus-row ${item.unlocked ? 'is-unlocked' : ''}">
+          ${plusCatalog.map(item => `<div class="unify-plus-row ${item.unlockedInV1 ? 'is-unlocked' : ''}">
             <span>${esc(item.title)}</span>
-            <em>${esc(item.unlocked ? 'Открыто' : item.badge)}</em>
+            <em>${esc(item.unlockedInV1 ? 'Доступно' : 'В планах')}</em>
           </div>`).join('')}
         </div>
         <p class="unify-about-note" style="margin-top:6px">Все игры, имена и колоды хранятся локально на устройстве без рекламы и слежки.</p>
@@ -239,25 +268,28 @@ export function renderUnifySettingsDialog({ settings = {}, plusCatalog = [], res
         </div>
       </div>`
     : `<button type="button" class="unify-danger-btn is-subtle" data-action="ask-reset-app-data">Сбросить все данные</button>`;
-  return `<dialog class="unify-dialog" id="unify-settings-dialog" aria-labelledby="unify-settings-title">
-    <h3 id="unify-settings-title" style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">Настройки Unify</h3>
-    <div class="unify-settings-list">
-      ${rows.map(([key, title, desc]) => {
-        const active = Boolean(settings[key]);
-        return `<button type="button" class="unify-setting-row ${active ? 'is-on' : ''}" data-action="toggle-app-setting" data-setting="${key}" aria-pressed="${active}">
-          <span class="unify-setting-copy"><strong>${title}</strong><small>${desc}</small></span>
-          <span class="unify-setting-switch" aria-hidden="true">${active ? 'ВКЛ' : 'ВЫКЛ'}</span>
-        </button>`;
-      }).join('')}
+  function control({type,key,title,hint,page}) {
+    if(type==='detail')return `<button type="button" class="unify-setting-row" data-action="settings-section" data-section="${page}"><strong>${title}</strong><span aria-hidden="true">›</span></button>`;
+    if(type==='signal')return '<button type="button" class="signal-preview" data-action="settings-signal"><span aria-hidden="true">▷</span> Проверить сигнал</button><span class="signal-status" role="status">Как в конце раунда.</span>';
+    if (type === 'toggle') return row(key,title,key === 'offlineOnly' && settings.offlineOnlyLocal
+      ? 'Выбор не сохранён. Только в этой вкладке запросы отключены; после повторного открытия проверьте настройку.' : hint);
+    if (type === 'volume') return volume(key,title);
+    if (type === 'catalog') return catalogHtml;
+    if (type === 'reset') return resetHtml;
+    throw new Error('Unknown settings control: ' + type);
+  }
+  const icons = {"game": "M5 4h10v2h2v3h2v8h-4v-2h-2v-2H7v2H5v2H1V9h2V6h2zM5 8v1H4v2h1v1h2v-1h1V9H7V8zM13 8v2h2V8zM11 10v2h2v-2z", "audio": "M2 8h4V6h2V4h3v12H8v-2H6v-2H2zM13 6h2v2h2v4h-2v2h-2v-3h2V9h-2z", "device": "M2 3h16v11H2zM4 5v7h12V5zM8 16h4v1h3v2H5v-2h3z", "more": "M2 3h6l2 2h8v2H2zM2 8h16v8H2z", "sliders": "M2 4h5V2h3v2h8v2h-8v2H7V6H2zM2 13h9v-2h3v2h4v2h-4v2h-3v-2H2z"};
+  const icon = key => `<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges"><path fill-rule="evenodd" d="${icons[key]}"/></svg>`;
+  return `<dialog class="unify-dialog settings-tiles-dialog" id="unify-settings-dialog" aria-labelledby="unify-settings-title" data-page="home">
+    <div class="settings-frame">
+      <header class="settings-heading"><span data-settings-home-mark class="settings-mark">${icon('sliders')}</span><button type="button" class="settings-back" data-action="settings-back" aria-label="Назад к разделам" hidden><svg aria-hidden="true" viewBox="0 0 16 16" width="22" height="22" fill="currentColor"><path d="M10 2h3v2h-2v2H9v2H7v1h2v2h2v2h2v2h-3v-2H8v-2H6V9H4V7h2V5h2V3h2z"/></svg></button><div class="settings-title-group"><small class="settings-trail" hidden></small><h2 tabindex="-1" id="unify-settings-title">Настройки</h2></div></header>
+      <div class="settings-scroll">
+        <section data-settings-panel="home" class="settings-home"><div class="settings-art" aria-hidden="true"><svg viewBox="0 0 124 72" shape-rendering="crispEdges" aria-hidden="true"><path fill="#a27855" opacity=".4" d="M12 59h102v1H12zM23 63h77v1H23z"/><path fill="#271c23" stroke="#99745c" stroke-width="2" d="M27 21l28-9 12 37-28 9z"/><path fill="#3f3334" stroke="#ab866a" stroke-width="2" d="M38 13l31-5 6 40-31 5z"/><path fill="#4a3931" stroke="#d3ac75" stroke-width="2" d="M48 13h31v40H48z"/><path fill="none" stroke="#8b6a48" d="M51 16h25v34H51z"/><path fill="#efcb86" d="M62 22h3v5h5v3h4v3h-4v3h-5v5h-3v-5h-5v-3h-4v-3h4v-3h5z"/><path fill="#211d23" stroke="#ab866a" stroke-width="2" d="M73 40l12-6 14 6-1 14-13 6-12-7z"/><path fill="#6a5246" d="M74 41l11 5 12-5-12-5z"/><path fill="#e1bb7e" d="M81 40h3v2h-3zM87 39h3v2h-3zM75 45h2v3h-2zM81 51h2v3h-2zM89 47h2v3h-2zM94 46h2v3h-2zM91 52h2v3h-2z"/><path fill="#b79162" d="M21 27h2v3h3v2h-3v3h-2v-3h-3v-2h3zM91 13h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg></div><div class="settings-tiles">${SETTINGS_SECTIONS.map(({id:key,title}) => `<button type="button" class="settings-tile" data-action="settings-section" data-section="${key}"><span class="settings-glyph">${icon(key)}</span><strong>${title}</strong><span class="settings-arrow" aria-hidden="true">›</span></button>`).join('')}</div></section>
+        ${SETTINGS_SECTIONS.map(({id,title,controls}) => `<section data-settings-panel="${id}" aria-label="${title}" hidden>${controls.map(control).join('')}</section>`).join('')}
+        ${featurePanels(settings,row)}
+      </div>
+      <footer class="settings-footer"><button type="button" class="settings-done" data-action="close-dialog">Готово</button></footer>
     </div>
-    <details class="unify-volume-panel" open>
-      <summary>Громкость</summary>
-      ${[['masterVolume', 'Общая', 80], ['buttonVolume', 'Кнопки', 25], ['effectsVolume', 'Сигналы игры и таймера', 60], ['ambientVolume', 'Фоновый уют', 65]].map(([key, title, fallback]) => `<label class="unify-volume-row"><span>${title} <output data-volume-output="${key}">${settings[key] ?? fallback}%</output></span><input type="range" min="0" max="100" step="1" data-volume="${key}" value="${settings[key] ?? fallback}" aria-label="${title}"></label>`).join('')}
-      <p class="unify-about-note">0% — без звука. Кнопка динамика выключает все звуки сразу.</p>
-    </details>
-    ${catalogHtml}
-    ${resetHtml}
-    <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Готово</button>
   </dialog>`;
 }
 
@@ -318,6 +350,10 @@ export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164
             </div>
             <span class="unify-launch-arrow" aria-hidden="true">${ICONS.next}</span>
           </button>
+          <button class="unify-launch-card is-danetki" type="button" data-action="open-danetki">
+            <span class="unify-launch-left"><span class="unify-game-emblem" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M3 1h6v1h2v2h1v5h-1v1l4 4-2 2-4-5H4v-1H2V8H1V4h1V2h1zm1 3v1H3v2h1v2h4V8h2V5H9V4z"/></svg></span>
+            <span class="unify-launch-info"><strong>Данетки</strong><span>Загадки для компании</span></span></span>
+            <span class="unify-launch-arrow" aria-hidden="true">${ICONS.next}</span></button>
         </div>
         <button class="unify-company-bar" type="button" data-action="open-company" title="Настроить общую компанию друзей для всех игр Unify">
           <span class="unify-company-left">
@@ -407,7 +443,7 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
                <span class="tod-prompt-badge">${promptTitle}</span><strong class="tod-current-player">${esc(activePlayer.label)}</strong>
                ${showTimerChip ? `<button type="button" class="tod-timer-chip ${tod.timerRunning ? 'is-running' : ''} ${tod.timerLeftSec <= 0 ? 'is-done' : ''}" id="tod-timer-chip" aria-label="${partyTimerAccessibleLabel(tod.timerLeftSec ?? PARTY_TIMER_SECONDS, tod.timerRunning)}" data-action="tod-toggle-action-timer" title="Нажмите, чтобы запустить или поставить на паузу обратный отсчёт">${timerChipLabel}</button>` : ''}
              </div>
-             <p class="tod-prompt-text">${esc(tod.promptText)}</p>
+             <p class="tod-prompt-text" data-reading-text><span class="reading-copy">${esc(tod.promptText)}</span></p>
              ${tod.promptKind === 'fant'
                ? `<button class="tod-done-btn" style="width:100%" type="button" data-action="tod-next-player"><span>Фант выполнен</span>${ICONS.next}</button>`
                : `<div class="tod-outcome-row">
@@ -521,7 +557,7 @@ export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled =
         <div class="tod-prompt-top">
           <span class="tod-prompt-badge">Я НИКОГДА НЕ…</span>
         </div>
-        <p class="tod-prompt-text">${esc(never.text)}</p>
+        <p class="tod-prompt-text" data-reading-text><span class="reading-copy">${esc(never.text)}</span></p>
         <div class="never-counter-bar">
           <span class="never-counter-label" id="hands-label">Делали так</span>
           <div class="never-stepper" role="group" aria-labelledby="hands-label">

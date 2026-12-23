@@ -28,7 +28,9 @@ export const UNIFY_GAMES = Object.freeze([
     entryView: 'never-setup',
     views: Object.freeze(['never-setup', 'never-play']),
     worldPos: Object.freeze({ x: 0, y: 1 })
-  })
+  }),
+  Object.freeze({id:'danetki', title:'Данетки', openAction:'open-danetki', entryView:'danetki',
+    views:Object.freeze(['danetki']), worldPos:Object.freeze({x:0,y:0})})
 ]);
 
 export function findGameByOpenAction(action) {

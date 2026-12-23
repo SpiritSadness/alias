@@ -4859,3 +4859,118 @@ dialog.install-dialog .field-note {
   }
   #company-dialog .unify-list-rows{max-block-size:clamp(6rem,40dvh,20rem);overscroll-behavior:contain;}
 }
+
+/* Unify settings / design B. One identifiable destination, one scrolling region,
+   and a persistent action outside that region. Hidden pages cannot take focus. */
+#unify-settings-dialog {
+  box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(32rem, calc(100vw - 1rem - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+  height:min(55rem,calc(100dvh - max(1.25rem,env(safe-area-inset-top,0px)) - max(1.25rem,env(safe-area-inset-bottom,0px))));
+  max-width:none; max-height:none; padding:0; overflow:hidden; border:2px solid #97714c;
+  top:max(1.25rem,env(safe-area-inset-top,0px)); bottom:max(1.25rem,env(safe-area-inset-bottom,0px)); left:env(safe-area-inset-left,0px); right:env(safe-area-inset-right,0px);
+  color:#fff1d8; background:linear-gradient(155deg,#30212acc,#251821f7 50%,#20151c); box-shadow:inset 0 0 0 3px #20161c,0 6px 0 #120e14;
+}
+#unify-settings-dialog [hidden]{display:none!important}
+.settings-frame{box-sizing:border-box;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.65rem;padding:clamp(.65rem,3vw,1.1rem);min-width:0}
+.settings-heading{display:flex;align-items:center;gap:.75rem;min-height:48px;padding:0 0 .45rem;border-bottom:1px solid #886a4d}
+.settings-heading h2{color:#ffebc5;font:700 1.55rem/1.1 var(--font-display);margin:0;overflow-wrap:anywhere}
+.settings-mark,.settings-back,.settings-glyph{display:grid;place-items:center;flex:none;color:#edbf7d;background:#3a2a27;border:1px solid #8a704b}
+.settings-mark{width:38px;height:38px}.settings-mark svg{width:27px;height:27px}
+.settings-back,.settings-done,.settings-tile{font-family:var(--font-display);cursor:pointer}
+.settings-back{width:48px;height:48px;font-size:2rem;line-height:1}.settings-scroll{min-width:0;overflow:auto;overscroll-behavior:contain;scroll-padding:.3rem}
+.settings-home{min-height:100%;display:flex;flex-direction:column;gap:.55rem}
+.settings-art{flex:1;display:grid;place-items:center;min-height:4rem;padding:.2rem 0}.settings-art svg{width:min(53%,11.5rem);max-height:8.5rem}
+.settings-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.settings-tile{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:space-between;align-items:center;gap:.6rem .25rem;padding:clamp(.55rem,2.7vw,.9rem);min-width:0;min-height:clamp(6rem,15dvh,8.5rem);text-align:left;color:#f8eaca;background:linear-gradient(140deg,#49332f,#302228);border:1px solid #8a6a4e;box-shadow:inset 0 1px #cab18b18,0 2px #160f14}
+.settings-tile strong{font:700 1.1rem/1.13 var(--font-display);overflow-wrap:anywhere}.settings-arrow{color:#d8b274;font-weight:bold}
+.settings-glyph{grid-column:span 2;width:2.55rem;height:2.5rem}.settings-glyph svg{width:70%;height:70%}
+[data-section=audio] .settings-glyph{color:#91c9c9;background:#263137;border-color:#58777c}
+[data-section=device] .settings-glyph{color:#adc99c;background:#27342c;border-color:#617b64}
+[data-section=more] .settings-glyph{color:#ceb4d0;background:#352b39;border-color:#806b84}
+.settings-footer,.settings-footer button{width:100%}.settings-done{min-height:48px;padding:.55rem .8rem;font-size:1.13rem;line-height:1.2;font-weight:700;color:#3e2418;background:linear-gradient(#f7da99,#edb769);border:1px solid #e8ba74;border-top:2px solid #ffe6ae;box-shadow:0 3px #80562e}
+#unify-settings-dialog .unify-setting-row{min-height:60px;padding:.65rem .3rem;gap:.6rem;border:0;border-bottom:1px solid #7d604e;background:transparent}
+#unify-settings-dialog .unify-setting-copy strong{font-size:1.05rem}
+#unify-settings-dialog .unify-setting-copy small{font-size:.875rem;line-height:1.3}
+#unify-settings-dialog .unify-setting-switch{min-width:3.25rem;padding:.28rem .3rem;font-size:.875rem}
+#unify-settings-dialog .unify-volume-row{margin:.25rem 0 .55rem;padding:.4rem .3rem .1rem;border-bottom:1px solid #705446;gap:.05rem;font-size:1rem}
+#unify-settings-dialog .unify-plus-box{margin:.5rem 0 1rem}
+#unify-settings-dialog .unify-plus-box summary,#unify-settings-dialog .unify-danger-btn,#unify-settings-dialog .tod-mode-pill{min-height:48px;box-sizing:border-box;font-size:1rem}
+#unify-settings-dialog :focus-visible{outline:2px solid #ffe3a2;outline-offset:-3px}
+#unify-settings-dialog .settings-heading h2:focus{outline:0}
+#unify-settings-dialog button,#unify-settings-dialog summary,#unify-settings-dialog p{overflow-wrap:anywhere}
+@media(max-height:420px){.settings-art{display:none}.settings-tile{min-height:4.5rem}.settings-tiles{margin:auto 0}.settings-glyph{width:1.8rem;height:1.8rem}}
+
+#unify-settings-dialog .unify-volume-row > span{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.45rem}
+#unify-settings-dialog .unify-volume-row strong{min-width:0;overflow-wrap:anywhere;font-weight:600}
+#unify-settings-dialog .unify-volume-row input{min-width:0}
+#unify-settings-dialog .unify-plus-row span{min-width:0;overflow-wrap:anywhere}
+/* Query the space available to menu text, not the physical device. A scaled
+   320px phone has less usable measure than a 393px phone at normal size. */
+.settings-frame{container-type:inline-size}
+@container(max-width:18rem){
+  .settings-home{justify-content:flex-start;gap:0}
+  .settings-art,.settings-mark{display:none}
+  .settings-heading{gap:.35rem}
+  .settings-heading h2{font-size:1.12rem}
+  .settings-tiles{grid-template-columns:1fr;gap:5px}
+  .settings-tile{grid-template-columns:24px minmax(0,1fr);align-content:center;gap:6px;min-height:51px;padding:4px 5px}
+  .settings-tile strong{font-size:1rem}
+  .settings-arrow{display:none}
+  .settings-glyph{grid-column:auto;width:24px;height:24px}
+  #unify-settings-dialog .unify-volume-row > span{grid-template-columns:1fr;gap:0;align-items:start}
+  #unify-settings-dialog .unify-volume-row output{text-align:start}
+}
+@media (orientation:landscape) and (max-height:420px) {
+  #unify-settings-dialog .settings-home{min-height:0}
+  #unify-settings-dialog .settings-tile{grid-template-columns:30px minmax(0,1fr) auto;align-content:center;gap:.45rem;min-height:48px;padding:.3rem .6rem}
+  #unify-settings-dialog .settings-glyph{grid-column:auto;width:26px;height:26px}
+}
+
+/* The collection and destructive confirmation remain legible at large font
+   settings; their status chips are labels, not extra pressable controls. */
+#unify-settings-dialog .settings-back{padding:0}
+#unify-settings-dialog .settings-back svg{display:block;width:22px;height:22px}
+#unify-settings-dialog .unify-plus-row{font-size:.875rem;line-height:1.35;gap:.45rem;padding-block:.3rem}
+#unify-settings-dialog .unify-plus-row em{font-size:.75rem;line-height:1.35}
+#unify-settings-dialog .unify-about-note,#unify-settings-dialog .unify-reset-confirm p{font-size:.875rem;line-height:1.4;overflow-wrap:anywhere}
+#unify-settings-dialog .unify-reset-confirm .tod-modal-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:.5rem}
+#unify-settings-dialog .unify-reset-confirm .tod-modal-actions button{height:auto;min-width:0;padding:.4rem;font-size:1rem}
+@container(max-width:18rem){
+ #unify-settings-dialog .unify-plus-row{flex-direction:column;align-items:flex-start;gap:.15rem}
+}
+
+/* Settings details retain the four-tile navigation. Samples show the result,
+   not additional controls, and keep native font scaling and scroll available. */
+.setting-explain,.system-motion-note,.signal-status,.unfinished-task p{font-size:.94rem;line-height:1.45;color:#e0cba9;margin:.45rem 0 .75rem}
+.setting-stamp,.sample-label{font-size:.83rem;font-weight:700;letter-spacing:.04em}
+.setting-stamp{display:block;color:#e7be79;margin:.75rem 0 .4rem}
+.setting-sample{position:relative;min-width:0;padding:.6rem .8rem;margin:.5rem 0;border:1px solid #78614e;background:#30242a;color:#ffebc5;overflow-wrap:anywhere}
+.setting-sample.is-picked{border-color:#e5b55f;background:#3a2a27}
+.setting-sample.is-picked:after{content:'✓';position:absolute;inset:.45rem .65rem auto auto;color:#ffcf80;font-weight:bold}
+.sample-label{display:block;padding-inline-end:1.45rem;color:#ddc39d}
+.sample-card-copy{font-size:1.05rem;line-height:1.35;margin:.4rem 0 .15rem;font-weight:650}
+.sample-card-copy.big{font-size:1.35rem}
+.setting-sample svg.scene{display:block;width:100%;margin-top:.45rem;max-height:6rem}
+.scene.calm .glow{display:none}
+@keyframes settingsGlow{to{opacity:.15}}
+@keyframes settingsFire{to{transform:translateY(-1px)}}
+@media (prefers-reduced-motion:no-preference){
+  :root:not([data-calm-motion=true]) .scene.normal .glow{animation:settingsGlow 1.5s ease-in-out infinite alternate}
+  :root:not([data-calm-motion=true]) .scene.normal .fire{animation:settingsFire .65s steps(2) infinite alternate}
+}
+.system-motion-note{display:none}
+@media(prefers-reduced-motion:reduce){.system-motion-note{display:block}.scene.normal .glow{display:none}}
+.exit-state span{display:inline-block;margin:.3rem .6rem 0 0;padding:.25rem .55rem;border:1px solid #9c8058;font-size:.88rem}
+.exit-state span:first-of-type{background:#d6ad70;color:#301f24}
+.exit-state p{margin:.25rem 0}
+.unfinished-task{max-width:min(28rem,90vw);padding:1rem}
+.unfinished-task h2{font-size:1.4rem;margin:0}
+.unfinished-task form{display:flex;flex-wrap:wrap;gap:.45rem}
+.unfinished-task button{min-height:48px;flex:1 1 7rem}
+.signal-status{display:block}.signal-status:empty{display:none}
+:root[data-large-cards=true] .reading-copy{font-size:1.24em;overflow-wrap:anywhere}
+.settings-title-group{min-width:0}
+.settings-trail{display:block;color:#dcc3a2;font-size:.82rem;font-weight:500;line-height:1.35}
+.signal-preview{display:block;width:100%;margin:.65rem 0 .25rem;padding:.45rem .7rem;min-height:48px;color:#422b1f;background:linear-gradient(#ffe4a8,#e8b66d);border:1px solid #d5a361;font:700 1rem/1.3 var(--font-display);cursor:pointer}
+.signal-preview:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.signal-preview:disabled{opacity:.72}
+#unify-settings-dialog:has(.settings-trail:not([hidden])){background:linear-gradient(155deg,#30212a,#251821 50%,#20151c)}

@@ -3,7 +3,7 @@ import { selectedCategories } from '../../game-rules.js?v=82';
 import { playStyle } from '../../play-modes.js?v=82';
 import { clampInt } from '../engine/game-state.js?v=82';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
-import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=82';
+import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=86';
 
 export const MAX_PLAYERS_PER_TEAM = 10;
 

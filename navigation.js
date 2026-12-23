@@ -4,7 +4,7 @@ export function createNavigation(initialView, onChange, closeOverlay, onRoot, in
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isGestureBlocked = typeof options?.isGestureBlocked === 'function' ? options.isGestureBlocked : () => false;
 
-  const VALID_SCREENS = ['unify', 'home', 'setup', 'game', 'stats', 'words', 'tod-setup', 'tod-play', 'never-setup', 'never-play'];
+  const VALID_SCREENS = ['unify', 'home', 'setup', 'game', 'stats', 'words', 'tod-setup', 'tod-play', 'never-setup', 'never-play','danetki'];
 
   const set = (screen, replace = false, step = currentStep) => {
     history[replace ? 'replaceState' : 'pushState'](
@@ -24,9 +24,18 @@ export function createNavigation(initialView, onChange, closeOverlay, onRoot, in
     set(initialView, true);
   }
 
+  let acceptedTarget = null;
   window.addEventListener('popstate', event => {
     if (closeOverlay()) {
       set(current, false, currentStep);
+      return;
+    }
+    const target = event.state?.screen;
+    const replay = acceptedTarget!==null && acceptedTarget===target;
+    acceptedTarget=null;
+    if(!replay && (target==='root' || VALID_SCREENS.includes(target)) &&
+       options.interceptBack?.(target,()=>{acceptedTarget=target;history.back();})) {
+      set(current,false,currentStep);
       return;
     }
     if (event.state?.screen === 'root') {

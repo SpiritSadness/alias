@@ -1,3 +1,7 @@
+import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
+import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=86';
+import { renderDanetkiView } from './src/ui/danetki-view.js?v=86';
+import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=86';
 import { readHistoryFile } from './history.js?v=82';
 import { createAliasFamilyGuard } from './src/services/family-policy.js?v=82';
 import { PACKS, WORDS } from './words.js?v=82';
@@ -11,14 +15,14 @@ import {
 } from './storage.js?v=82';
 import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=82';
 import {
-  togglePreference, unlockAudio, playSound, isSoundEnabled,
+  togglePreference, resetLivePreferences, unlockAudio, playSound, isSoundEnabled,
   setAmbientEnabled, setAudioVolumes, syncAudioVisibility
-} from './preferences.js?v=82';
+} from './preferences.js?v=86';
 import { teamColor, selectedCategories, isAliasWord } from './game-rules.js?v=82';
 import {
   pauseGame, readCheckpoint, restoreGame, gameIdentity
 } from './session.js?v=82';
-import { createNavigation } from './navigation.js?v=82';
+import { createNavigation } from './navigation.js?v=86';
 import { canReview, reviewWords } from './review.js?v=82';
 import { playStyle } from './play-modes.js?v=82';
 import {
@@ -32,44 +36,44 @@ import {
 } from './src/engine/turn-engine.js?v=82';
 import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=82';
 import { createWordPool } from './src/services/word-pool.js?v=82';
-import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=82';
+import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=86';
 import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content-provider.js?v=82';
-import { createEntitlementService } from './src/services/entitlements.js?v=82';
+import { createEntitlementService } from './src/services/entitlements.js?v=86';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
 import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=82';
-import { handleSystemAction } from './src/controllers/app-system-actions.js?v=82';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=82';
-import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=82';
+import { handleSystemAction } from './src/controllers/app-system-actions.js?v=83';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=86';
+import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=86';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
 import { createGameStore } from './src/services/game-store.js?v=82';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=82';
-import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=82';
-import { renderHomeView } from './src/ui/home-view.js?v=82';
-import { renderStatsView } from './src/ui/stats-view.js?v=82';
-import { renderWordsView } from './src/ui/words-view.js?v=82';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=82';
+} from './src/controllers/setup-actions.js?v=86';
+import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=86';
+import { renderHomeView } from './src/ui/home-view.js?v=86';
+import { renderStatsView } from './src/ui/stats-view.js?v=86';
+import { renderWordsView } from './src/ui/words-view.js?v=86';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=86';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
   COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
-} from './src/ui/game-view.js?v=82';
+} from './src/ui/game-view.js?v=86';
 import {
-  renderUnifyHubView, renderTodSetupView, renderTodPlayView,
+  SETTINGS_TITLES, renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=82';
+} from './src/ui/unify-view.js?v=86';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=82';
-import { openDefinitionDialog } from './src/ui/dialogs.js?v=82';
-import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=82';
+import { openDefinitionDialog } from './src/ui/dialogs.js?v=86';
+import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=86';
 import {
   triggerHaptic, animateScreenEnter,
   animateWordFlyOut, spawnScorePopup, bind3dTilt, animateScoreBars
-} from './src/ui/motion.js?v=82';
-import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=82';
+} from './src/ui/motion.js?v=83';
+import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=83';
 
 const ALIAS_WORD_COUNT = WORDS.filter(isAliasWord).length;
 const root = document.querySelector('#app');
@@ -102,11 +106,12 @@ const appSettings = createAppSettings({ storage: window.localStorage });
 const entitlements = createEntitlementService({ storage: window.localStorage });
 const wakeLock = createWakeLockManager();
 
+let danetki = createDanetki({cards:DANETKI_CARDS,storage:window.localStorage});
 let worldTransitioning = false;
 let updateLock = false;
 let resetDataConfirm = false;
 let deferredPassivePaint = false;
-const PARTY_ROSTER_VIEWS = new Set(['unify','tod-setup','tod-play','never-setup','never-play']);
+const PARTY_ROSTER_VIEWS = new Set(['unify','tod-setup','tod-play','never-setup','never-play','danetki']);
 
 const UNIFY_API_ENDPOINT = 'https://unify-content-api.andreyzabrodin1440p.workers.dev';
 
@@ -179,9 +184,11 @@ function targetWorldForView(nextView) {
 
 function syncSystemRuntime() {
   const s = appSettings.get();
+  document.documentElement.dataset.largeCards = String(s.largeCards);
+  document.documentElement.dataset.calmMotion = String(s.calmMotion);
   const curGame = store.getGame();
   const activeAlias = view === 'game' && ['countdown', 'playing', 'lastWord', 'suddenWord'].includes(curGame?.phase);
-  const activeParty = view === 'tod-play' || view === 'never-play';
+  const activeParty = view === 'tod-play' || view === 'never-play' || (view === 'danetki' && danetki.get().phase === 'playing');
   wakeLock.setEnabled(s.keepAwake);
   wakeLock.setActive(activeAlias || activeParty);
   setAudioVolumes(s);
@@ -189,6 +196,8 @@ function syncSystemRuntime() {
 }
 
 function transitionWorldTo(nextView, { durationMs = 1350, beforeArrive = null } = {}) {
+  if (nextView==='danetki' && view!=='danetki') danetki.open();
+  if (view==='danetki' && nextView!=='danetki') danetki.close();
   partyController.stopWheelSpin();
   partyController.stopTodActionTimer();
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -290,14 +299,71 @@ function showToast(message) {
   toastTimer = setTimeout(() => toastNode.classList.remove('show'), 3600);
 }
 
-function closeOverlay() {
+// Navigation state belongs to this dialog only; never save the last section
+// as a user preference. Capture it only across a repaint of the open modal.
+function setSettingsPage(dlg, page, returning = '') {
+  if (!dlg || !Object.hasOwn(SETTINGS_TITLES,page)) return;
+  dlg.dataset.page = page;
+  for (const pane of dlg.querySelectorAll('[data-settings-panel]')) pane.hidden = pane.dataset.settingsPanel !== page;
+  dlg.querySelector('.settings-back').hidden = page === 'home';
+  dlg.querySelector('.settings-mark').hidden = page !== 'home';
+  const title = dlg.querySelector('#unify-settings-title');
+  title.textContent = SETTINGS_TITLES[page];
+  const trail=dlg.querySelector('.settings-trail');
+  trail.hidden=!FEATURE_PAGES[page];
+  trail.textContent=FEATURE_PAGES[page]?'Настройки / '+SETTINGS_TITLES[FEATURE_PAGES[page].parent]:'';
+  dlg.querySelector('.settings-back').setAttribute('aria-label',FEATURE_PAGES[page]?'Назад к настройкам раздела':'Назад к разделам');
+  dlg.querySelector('.settings-scroll').scrollTop = 0;
+  (returning && dlg.querySelector(`[data-section="${returning}"]`) || title).focus({preventScroll:true});
+}
+window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
+  if(root.querySelector('#unify-settings-dialog[open]'))render(true);
+});
+function captureSettingsDialog() {
+  const d = root.querySelector('#unify-settings-dialog[open]');
+  if (!d) return null;
+  const n = document.activeElement;
+  const focus = d.contains(n) ? (n.dataset.setting ? `[data-setting="${n.dataset.setting}"]` :
+    n.dataset.volume ? `[data-volume="${n.dataset.volume}"]` : n.dataset.section ? `[data-section="${n.dataset.section}"]` :
+    n.dataset.action ? `[data-action="${n.dataset.action}"]` : n.matches('summary') ? 'summary' : '') : '';
+  return {page:d.dataset.page,top:d.querySelector('.settings-scroll').scrollTop,plus:d.querySelector('.unify-plus-box')?.open,focus};
+}
+function restoreSettingsDialog(snapshot) {
+  const d = root.querySelector('#unify-settings-dialog');
+  if (!d || d.open || !snapshot) return;
+  d.showModal();
+  setSettingsPage(d,snapshot.page);
+  if (snapshot.plus && d.querySelector('.unify-plus-box')) d.querySelector('.unify-plus-box').open = true;
+  const target = snapshot.focus && d.querySelector(snapshot.focus);
+  if (target && !target.closest('[hidden]')) target.focus({preventScroll:true});
+  d.querySelector('.settings-scroll').scrollTop = snapshot.top;
+}
+function closeOverlay({ entire = false } = {}) {
   const dialog = [...root.querySelectorAll('dialog[open]')].at(-1);
   if (!dialog) return false;
   const id = dialog.id;
-  if (id === 'unify-settings-dialog') resetDataConfirm = false;
+  if (id === 'dan-dialog') {
+    const prior=danetki.get().overlay;
+    danetki.close();dialog.close();render(true);
+    root.querySelector('[data-action="'+({rules:'dan-rules',skip:'dan-skip'}[prior]||'dan-host')+'"]')?.focus({preventScroll:true});
+    return true;
+  }
+  if (id === 'unify-settings-dialog') {
+    if (!entire && dialog.dataset.page !== 'home') {
+      const previous = dialog.dataset.page;
+      if (resetDataConfirm) {
+        resetDataConfirm = false;
+        render(true);
+      }
+      setSettingsPage(root.querySelector('#unify-settings-dialog'),FEATURE_PAGES[previous]?.parent || 'home',previous);
+      return true;
+    }
+    resetDataConfirm = false;
+  }
   dialog.close();
-  if (['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog'].includes(id) && ['unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play'].includes(view)) {
+  if (['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog'].includes(id) && ['unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play', 'danetki'].includes(view)) {
     render(true);
+    if (id === 'unify-settings-dialog') root.querySelector('[data-action="open-unify-settings"]')?.focus({preventScroll:true});
   }
   return true;
 }
@@ -420,6 +486,7 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
     }
   }
 
+  const settingsSnapshot = captureSettingsDialog();
   const prevSig = lastRenderSignature;
   const screenKey = getScreenScrollKey(view, game, staleWindow, draft.setupStep);
   const sameScreen = screenKey === lastScreenScrollKey;
@@ -450,6 +517,8 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
           installHtml: renderInstallHint(),
           transitioning: worldTransitioning
         })
+      : view === 'danetki'
+        ? renderDanetkiView({round:danetki.get(),companyPlayers,soundEnabled,transitioning:worldTransitioning})
       : view === 'tod-setup'
         ? renderTodSetupView({ tod, todStats, customCards, companyPlayers, soundEnabled, isOnline, hideAdult: settings.hideAdult, transitioning: worldTransitioning })
         : view === 'tod-play'
@@ -482,7 +551,7 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
                             transitioning: worldTransitioning
                           });
 
-  const isUnifyWorldView = ['unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play'].includes(view);
+  const isUnifyWorldView = ['unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play', 'danetki'].includes(view);
   deferredPassivePaint = false;
   root.innerHTML = isUnifyWorldView
     ? page
@@ -493,7 +562,7 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
   bindActiveInteractiveElements();
   restoreUiViewport(root, viewportSnapshot, { sameScreen, revealSelector });
 
-  if (signatureChanged && !['home', 'unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play'].includes(view)) {
+  if (signatureChanged && !['home', 'unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play', 'danetki'].includes(view)) {
     const switchedSetupTab = view === 'setup' && prevSig.startsWith('setup:');
     const stayedInWords = view === 'words' && prevSig.startsWith('words:');
     const target = view === 'setup'
@@ -516,6 +585,16 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
     const controls = [...root.querySelectorAll('[data-action]')];
     const replacement = controls.find(node => !node.disabled && Object.entries(focusData).every(([key, value]) => node.dataset[key] === value));
     (replacement || controls.find(node => !node.disabled && ['resume-timer', 'next-turn', 'last-word', 'stop-depleted'].includes(node.dataset.action)))?.focus({ preventScroll: true });
+  }
+  restoreSettingsDialog(settingsSnapshot);
+  const danShell=root.querySelector('.danetki-shell');
+  if(danShell)danShell.dataset.caseStamp=danetki.stamp();
+  const mysteryDialog = root.querySelector('#dan-dialog');
+  if (view==='danetki' && danetki.get().overlay && mysteryDialog && !mysteryDialog.open) {
+    mysteryDialog.showModal();
+    mysteryDialog.querySelector('[data-action="dan-close"]')?.focus({preventScroll:true});
+    // Native dialog.showModal() can scroll a long rules sheet down to its button.
+    mysteryDialog.scrollTop=0;
   }
   syncTimerAndUrgency();
   navigation?.sync(view, draft.setupStep);
@@ -692,7 +771,35 @@ const aliasActionState = {
   setSandboxMatches: next => { sandboxMatches = next; }
 };
 
-async function handleAction(action, button) {
+function guardUnfinished(target,leave) {
+  if(view!=='tod-play' || target==='tod-play' || !appSettings.get().guardExit) return false;
+  const {tod}=partyController.getRenderState();
+  if(!['truth','dare','fant'].includes(tod.promptKind)) return false;
+  return askBeforeLeave(root,leave,tod.timerRunning);
+}
+
+async function handleAction(action, button, confirmedLeave=false) {
+  if(!confirmedLeave && ['tod-back-setup','back-unify'].includes(action) &&
+    guardUnfinished(action,()=>handleAction(action,button,true))) return;
+  const settingsDialog = button?.closest?.('#unify-settings-dialog[open]');
+  if (settingsDialog && action === 'settings-section') {
+    setSettingsPage(settingsDialog,button.dataset.section);
+    return;
+  }
+  if (settingsDialog && action === 'settings-signal') {
+    const s=appSettings.get(),status=settingsDialog.querySelector('.signal-status');
+    if(!isSoundEnabled()) status.textContent='Звук выключен.';
+    else if(!s.masterVolume || !s.effectsVolume) status.textContent='Громкость на нуле.';
+    else {
+      status.textContent='';button.disabled=true;
+      try {status.textContent=await playSound('time')?'Сигнал таймера проигран.':'Звук сейчас недоступен.';}
+      catch {status.textContent='Звук сейчас недоступен.';}
+      finally {button.disabled=false;}
+    }
+    return;
+  }
+  if (settingsDialog && action === 'settings-back') { closeOverlay(); return; }
+  if (settingsDialog && action === 'close-dialog') { closeOverlay({entire:true}); return; }
   if (appSettings.syncFamilyFromStorage() && !(action === 'toggle-app-setting' && button.dataset.setting === 'hideAdult')) {
     // A click from the old UI must not advance, reveal, or administer its adult content.
     render(true); return;
@@ -706,10 +813,32 @@ async function handleAction(action, button) {
     root.querySelector('#family-held-note')?.focus();
     return;
   }
+  if(view==='danetki' && action.startsWith('dan-')) {
+    if(action==='dan-close'){closeOverlay();return;}
+    const shown=button.closest?.('.danetki-shell')?.dataset.caseStamp;
+    function apply() {
+      if(view!=='danetki')return;
+      const changed=danetki.sync();
+      if(changed || (shown && shown!==danetki.stamp())) {
+        render(true);showToast('Дело изменилось в другом окне. Проверьте ситуацию.');
+        return;
+      }
+      if(document.hidden && (action==='dan-host'||action==='dan-reveal'))return;
+      danetki.act(action);render(true);
+      if(danetki.get().conflict)showToast('Дело изменилось в другом окне. Проверьте ситуацию.');
+    }
+    // Serialize durably recorded outcomes and transitions on platforms that
+    // support Web Locks. Other WebViews still compare the stored snapshot.
+    if(navigator.locks?.request)await navigator.locks.request('unify-danetki-table-v1',apply);
+    else apply();
+    const nextFocus={'dan-start':'dan-host','dan-solved':'dan-next','dan-confirm-skip':'dan-next','dan-next':danetki.get().phase==='exhausted'?'dan-restart':'dan-host','dan-restart':'dan-host'}[action];
+    if(nextFocus)root.querySelector('[data-action="'+nextFocus+'"]')?.focus({preventScroll:true});
+    return;
+  }
   const gameEntry = findGameByOpenAction(action);
   if (gameEntry) {
     if (!worldTransitioning) {
-      if (partyController.promptCompanyBeforeGame(gameEntry.entryView)) return;
+      if (gameEntry.id!=='danetki' && partyController.promptCompanyBeforeGame(gameEntry.entryView)) return;
       if (gameEntry.id === 'alias') {
         const names = partyController.getRenderState().unifyPlayers;
         if (names.length && hasOnlyGenericAliasPlayers(draft)) {
@@ -746,6 +875,8 @@ async function handleAction(action, button) {
     syncSystemRuntime,
     transitionToHub: () => winterCanvas.setWorldPos(targetWorldForView('unify'), 0),
     resetLocalUiState: () => {
+      if (!sandboxMode) resetLivePreferences();
+      danetki.reset();
       matchHistory = [];
       sandboxMatches = sandboxMode ? [] : null;
       draft = createInitialDraft();
@@ -800,7 +931,7 @@ async function handleAction(action, button) {
 const RAPID_QUEUED_ACTIONS = new Set(['toggle-round-word', 'set-round-last-word']);
 
 root.addEventListener('click', event => {
-  if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog'].includes(event.target.id)) {
+  if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog','dan-dialog'].includes(event.target.id)) {
     if (event.target.id === 'install-dialog') {
       event.target.close();
     } else {
@@ -848,7 +979,7 @@ root.addEventListener('click', event => {
   } else if (action === 'skip') {
     sound = 'skip';
   }
-  if (!['start-turn', 'end-turn', 'last-word', 'celebrate-burst', 'celebrate-sign'].includes(action)) {
+  if (!['settings-signal', 'start-turn', 'end-turn', 'last-word', 'celebrate-burst', 'celebrate-sign'].includes(action)) {
     if (action === 'correct' || action === 'skip') playSound('swoosh');
     playSound(sound);
     triggerHaptic(action === 'correct' ? 'correct' : action === 'skip' ? 'skip' : 'tap');
@@ -861,6 +992,11 @@ root.addEventListener('click', event => {
 });
 
 root.addEventListener('cancel', event => {
+  if ((event.target.id === 'unify-settings-dialog' || event.target.id === 'dan-dialog')) {
+    event.preventDefault();
+    closeOverlay();
+    return;
+  }
   if (event.target?.id === 'company-dialog') {
     partyController.cancelCompanyOnboarding();
   }
@@ -977,7 +1113,15 @@ function requestBackgroundPause() {
   actionRunner.requestPause(now);
 }
 
+function concealDanetki() {
+  if(view==='danetki' && ['host-check','answer'].includes(danetki.get().overlay)) {
+    danetki.close();root.querySelector('#dan-dialog[open]')?.close();render(true);
+  }
+}
+window.addEventListener('blur',concealDanetki);
+window.addEventListener('pagehide',concealDanetki);
 document.addEventListener('visibilitychange', () => {
+  if(document.hidden)concealDanetki();
   wakeLock.handleVisibilityChange();
   syncAudioVisibility();
   if (document.hidden) {
@@ -1046,6 +1190,7 @@ function refreshSharedCompany() {
   if (input && cursor != null) input.setSelectionRange(cursor, cursor);
 }
 window.addEventListener('storage', event => {
+  if ((event.key===DANETKI_KEY || event.key===null) && danetki.sync() && view==='danetki') render(true);
   if (event.storageArea !== window.localStorage || !store.isReady()) return;
   if (event.key === COMPANY_PLAYERS_STORAGE_KEY || event.key === null) refreshSharedCompany();
   if (isOfflineStorageKey(event.key) || event.key === CONTENT_RESET_KEY) {
@@ -1109,6 +1254,8 @@ async function init() {
 
     // Always boot into Unify Hub unless an active Alias game session is paused in progress
     view = ui?.view === 'game' && nextGame && isGameResumable(nextGame) ? 'game' : 'unify';
+    // Reloading our own in-game URL can restore its table; an ordinary launch stays at the hub.
+    if(location.hash==='#danetki' && !store.isSandbox()){view='danetki';danetki.open();}
 
     winterCanvas.setWorldPos(targetWorldForView(view), 0);
 
@@ -1143,7 +1290,7 @@ async function init() {
       }
       const dest = targetWorldForView(targetView);
       const src = targetWorldForView(view);
-      if (dest.x !== src.x || dest.y !== src.y) {
+      if (dest.x !== src.x || dest.y !== src.y || targetView==='danetki' || view==='danetki') {
         transitionWorldTo(targetView);
       } else {
         partyController.stopWheelSpin();
@@ -1151,6 +1298,7 @@ async function init() {
         render(true);
       }
     }, closeOverlay, () => showToast('Вы на главном экране'), draft.setupStep, {
+      interceptBack: guardUnfinished,
       isGestureBlocked: () => view === 'game' && ['countdown', 'playing', 'lastWord', 'suddenWord'].includes(store.getGame()?.phase)
     });
 
@@ -1162,7 +1310,7 @@ async function init() {
         if (worldTransitioning) return;
         if (curView === 'tod-play') { handleAction('tod-back-setup', {}); return; }
         if (curView === 'never-play') { handleAction('never-back-setup', {}); return; }
-        if (['tod-setup', 'never-setup', 'home'].includes(curView)) {
+        if (['tod-setup', 'never-setup', 'home','danetki'].includes(curView)) {
           transitionWorldTo('unify', { durationMs: 1350 });
           return;
         }
@@ -1185,6 +1333,9 @@ async function init() {
           worldTransitioning = false;
           root.classList.remove('is-world-transitioning');
           store.setSandbox(true);
+          // The developer test lab must never read or write a real group's case.
+          danetki=createDanetki({cards:DANETKI_CARDS});
+          if(scenario.view==='danetki')danetki.open();
           store.setStale(false);
           view = scenario.view;
           partyController.applySandbox(scenario);

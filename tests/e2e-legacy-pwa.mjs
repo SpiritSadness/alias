@@ -68,6 +68,7 @@ try{
     else await cold.locator('[data-action=back]:visible').first().click();
   }
   await cold.locator('[data-action=open-unify-settings]:visible').first().click();
+  const gameTile=cold.locator('[data-section=game]');if(await gameTile.isVisible())await gameTile.click();
   assert.equal(await cold.locator('[data-setting=hideAdult]').getAttribute('aria-pressed'),'true');
   await cold.locator('#unify-settings-dialog [data-action=close-dialog]').click();
   await cold.waitForFunction(()=>document.querySelector('.install-hint p')?.textContent.includes('без интернета')||document.querySelector('#install-dialog .field-note')?.textContent.includes('уже сохранены'),null,{timeout:3500});

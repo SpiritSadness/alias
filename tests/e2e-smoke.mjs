@@ -139,7 +139,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page1.waitForSelector('.unify-launch-card');
 
     const cardCount = await page1.locator('.unify-launch-card').count();
-    assert.equal(cardCount, 3, 'Hub should render 3 launch cards');
+    assert.equal(cardCount, 4, 'Hub should render four launch cards');
 
     // Online default mode hides all deck counts and shows zero network clutter
     const hubTextOnline = await page1.locator('.unify-hub-panel').textContent();
@@ -152,7 +152,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     assert.ok(migrated.company && migrated.company.includes('Аня'), 'Legacy key should migrate to unify-company-v1');
     assert.equal(migrated.legacy, null, 'Legacy unify-tod-players-v1 should be removed after migration');
 
-    await onCheck('Хаб: три игры, скрытые онлайн-счётчики и миграция Компании');
+    await onCheck('Хаб: четыре игры, скрытые онлайн-счётчики и миграция Компании');
     // Open info dialog and verify privacy link
     await page1.click('[data-action="open-unify-info"]');
     await page1.waitForSelector('#unify-info-dialog[open]');
@@ -164,12 +164,15 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     // Enable Family Mode and verify 18+ disappears in ToD and Never (and online hides deck pills)
     await page1.click('[data-action="open-unify-settings"]');
     await page1.waitForSelector('#unify-settings-dialog[open]');
+    await page1.locator('[data-action=settings-section][data-section=audio]').click();
     const masterVolume = page1.locator('input[data-volume="masterVolume"]');
     await masterVolume.press('Home');
     await masterVolume.press('ArrowRight');
     assert.equal(await masterVolume.inputValue(), '1');
     assert.equal(await page1.locator('[data-volume-output="masterVolume"]').textContent(), '1%');
     assert.equal(await page1.evaluate(() => JSON.parse(localStorage.getItem('unify-app-settings-v1')).masterVolume), 1);
+    await page1.locator('[data-action=settings-back]').click();
+    await page1.locator('[data-action=settings-section][data-section=game]').click();
     await page1.click('[data-action="toggle-app-setting"][data-setting="hideAdult"]');
     await page1.click('#unify-settings-dialog [data-action="close-dialog"]');
 
@@ -217,6 +220,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     // Confirmed full reset wipes localStorage keys cleanly
     await page1.waitForSelector('[data-action="open-unify-settings"]');
     await page1.click('[data-action="open-unify-settings"]');
+    await page1.locator('[data-action=settings-section][data-section=game]').click();
     await page1.click('[data-action="toggle-app-setting"][data-setting="offlineOnly"]');
     await page1.click('#unify-settings-dialog [data-action="close-dialog"]');
     const hubTextOffline = await page1.locator('.unify-hub-panel').textContent();
@@ -224,6 +228,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     assert.match(hubTextOffline || '', /карт/i, 'Offline hub must reveal local card counts');
     await page1.click('[data-action="open-unify-settings"]');
     await onCheck('Только офлайн: локальные счётчики и тихая подпись');
+    await page1.locator('[data-action=settings-section][data-section=more]').click();
     await page1.click('[data-action="ask-reset-app-data"]');
     await page1.waitForSelector('[data-action="confirm-reset-app-data"]');
     await page1.click('[data-action="confirm-reset-app-data"]');
@@ -309,7 +314,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page2.click('[data-action="resume-timer"]');
     await page2.waitForSelector('[data-action="pause-timer"]');
     const victoryCorner = await page2.evaluate(async () => {
-      const { createWinterCanvas } = await import('./src/ui/ambient-canvas.js?v='+document.querySelector('meta[name=unify-build]').content);
+      const { createWinterCanvas } = await import(performance.getEntriesByType('resource').find(e=>new URL(e.name).pathname.endsWith('/src/ui/ambient-canvas.js')).name);
       const canvas = document.createElement('canvas');
       const winter = createWinterCanvas(canvas);
       try {

@@ -12,7 +12,7 @@ export const UNIFY_PLANS = Object.freeze({
 export const UNIFY_CATALOG = Object.freeze([
   {
     id: 'core-games',
-    title: 'Все 3 игры офлайн (Alias, Правда/Действие, Я никогда не)',
+    title: 'Все игры офлайн, включая Данетки',
     badge: 'v1.0',
     unlockedInV1: true,
     tier: UNIFY_PLANS.FREE

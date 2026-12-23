@@ -1,0 +1,82 @@
+/* Night office / dossier: one offline scene, no downloaded images. Content flows
+   instead of overlapping the illustration on short screens or enlarged type. */
+.dan-shell {
+  --dan-ink:#2b322d; --dan-paper:#f0e2bd; --dan-gold:#edc27a; --dan-cream:#ffedc8;
+  flex:1 0 auto;min-width:0;width:100%;min-height:100vh;min-height:100dvh;
+  display:flex;flex-direction:column;align-items:center;gap:0;box-sizing:border-box;
+  padding:max(.65rem,env(safe-area-inset-top,0px)) max(.75rem,env(safe-area-inset-right,0px)) max(1rem,env(safe-area-inset-bottom,0px)) max(.75rem,env(safe-area-inset-left,0px));
+  color:var(--dan-cream);background:repeating-linear-gradient(90deg,transparent 0 46px,#ffffff03 46px 48px),linear-gradient(#1b3032,#203a37 42%,#1b2c29 80%,#172222);position:relative;isolation:isolate;
+}
+.dan-shell *, .dan-dialog * {box-sizing:border-box}
+.dan-nav,.dan-dossier,.dan-studio {width:min(100%,36rem);min-width:0}
+.dan-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:.32rem;position:relative;z-index:1}
+.dan-navbtn,.dan-button{appearance:none;display:inline-flex;justify-content:center;align-items:center;gap:.44rem;min-width:0;min-height:48px;line-height:1.2;font-family:inherit;font-weight:700;cursor:pointer;border-radius:0;text-align:center;overflow-wrap:anywhere;white-space:normal}
+.dan-navbtn{padding:.35rem .55rem;border:2px solid #5e6951;border-bottom-color:#152624;background:linear-gradient(#354941,#263b35);color:var(--dan-cream);box-shadow:0 2px #14211e;font-size:1rem}
+.dan-glyph{width:1.1rem;height:1.1rem;flex:none;shape-rendering:crispEdges}
+.dan-nav .dan-icon-only{width:max(48px,2.7rem);padding:.35rem}.dan-nav .dan-icon-only svg{width:1.21rem;height:1.21rem}
+.dan-navbtn.unify-sound-btn svg{fill:none;stroke:currentColor;stroke-width:2}
+.dan-button:focus-visible,.dan-navbtn:focus-visible{outline:3px solid #ffd57d;outline-offset:2px}
+.dan-studio{display:grid;place-items:center;flex:1 0 auto;pointer-events:none;padding:.75rem 0 .65rem}
+.dan-painting{width:min(100%,calc(35dvh * 2.21));height:auto;max-height:35dvh;display:block;image-rendering:pixelated;filter:drop-shadow(0 5px 0 #111c1a)}
+.dan-rain{animation:dan-window-rain 2.7s steps(6,end) infinite}.dan-steam{animation:dan-coffee 3.8s steps(4,end) infinite}.dan-light{animation:dan-lamplight 5s steps(4,end) infinite}
+@keyframes dan-window-rain{0%{transform:translate(1px,-7px);opacity:0}20%,75%{opacity:.6}100%{transform:translate(-1px,7px);opacity:0}}
+@keyframes dan-coffee{0%,100%{transform:translate(0,1px);opacity:.28}55%{transform:translate(1px,-2px);opacity:.68}}
+@keyframes dan-lamplight{0%,100%{opacity:.84}55%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.dan-rain,.dan-steam,.dan-light{animation:none}}
+:root[data-calm-motion="true"] .dan-rain,:root[data-calm-motion="true"] .dan-steam,:root[data-calm-motion="true"] .dan-light{animation:none}
+.dan-dossier{margin:0 auto;padding:.85rem;background:#253b34;border:2px solid #7d805e;box-shadow:inset 0 0 0 2px #1a2b27,0 5px 0 #13221f}
+.dan-filetab{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;margin:0 0 .46rem;font-family:var(--font-display,inherit);font-size:.77rem;line-height:1.3;letter-spacing:.085em;text-transform:uppercase;font-weight:bold;color:#d9c99f}
+.dan-filetab span:first-child{color:#f4d28d}
+.dan-paper{color:var(--dan-ink);background:linear-gradient(115deg,#f6ebce,#e7d4a9);padding:clamp(.85rem,3.8vw,1.3rem);position:relative;box-shadow:0 3px #8f7e61,inset 3px 0 #c6aa76;overflow-wrap:anywhere}
+.dan-fold{position:absolute;top:0;right:0;width:12px;height:12px;background:linear-gradient(45deg,#c8ad77 0 50%,#253b34 51%)}
+.dan-paper h1,.dan-dialog h2{margin:0;line-height:1.14;font-size:clamp(1.38rem,5.4vw,1.8rem);font-family:var(--font-display,inherit);font-weight:700;letter-spacing:-.015em}
+.dan-story,.dan-private{margin:.65rem 0 0;font-size:1.13rem;line-height:1.42;white-space:pre-line}
+.dan-paper .dan-story{color:#383c31}
+.dan-playline{margin:.75rem 0 .46rem;font-size:.83rem;line-height:1.33;color:#d6d7bd}
+.dan-hints,.dan-rules{margin:.8rem 0 0;padding:0;list-style:none}
+.dan-hints li{display:grid;gap:.15rem;margin-top:.38rem;padding:.4rem 0 .12rem .5rem;border-left:3px solid #a47744;font-size:1rem;line-height:1.3}
+.dan-hints b{font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:#654928}
+.dan-tools,.dan-dialog-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));gap:.45rem}
+.dan-button{padding:.6rem .65rem;font-size:1rem}
+.dan-button.dan-quiet,.dan-button.dan-warm{background:#30483e;color:#ffe9be;border:2px solid #819174;box-shadow:0 2px #182923}
+.dan-button.dan-quiet .dan-glyph{color:#e7c982}
+.dan-button.dan-primary{width:100%;margin-top:.55rem;border:2px solid #704f32;border-top-color:#f8da94;background:linear-gradient(#f3d495,#dcac63);color:#322b20;box-shadow:0 3px #57412d}
+.dan-button.dan-warm{border-color:#b18664}
+.dan-button:disabled{opacity:.56;cursor:default}
+.dan-button.dan-link{display:flex;width:auto;margin:.2rem auto -.3rem;padding:.3rem .85rem;background:none;color:#cfceaf;border:0;text-decoration:underline;text-underline-offset:.2em;box-shadow:none;font-size:.9rem}
+.dan-ending{text-align:center}.dan-ending>.dan-glyph{width:2.1rem;height:2.1rem;margin-bottom:.3rem;color:#606e4c}
+.dan-ending p{margin:.45rem 0}
+.dan-ledger{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem 1rem;margin:.75rem 0 0;font-size:.96rem;color:#4f513f}
+.dan-storage{color:#ffdc98;font-size:.86rem;line-height:1.3;margin:.5rem 0 0}
+dialog.dan-dialog{--dan-cream:#ffedc8;--dan-gold:#edc27a;margin:auto;color:var(--dan-cream);background:#243931;border:2px solid #b79865;box-shadow:0 5px #13211b;
+ width:min(27rem,calc(100vw - max(1.7rem,env(safe-area-inset-left,0px)) - max(1.7rem,env(safe-area-inset-right,0px))));max-height:calc(100dvh - max(1rem,env(safe-area-inset-top)) - max(1rem,env(safe-area-inset-bottom)));overflow:auto;padding:0;overflow-wrap:anywhere}
+dialog.dan-dialog::backdrop{background:#081816db}
+.dan-dialog-card{padding:1.05rem}
+.dan-dialog-tag{margin:0 0 .45rem;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;color:#e6c283;font-weight:bold}
+.dan-dialog-card>p:not(.dan-dialog-tag){margin:.7rem 0;font-size:1.06rem;line-height:1.42}
+.dan-dialog .dan-dialog-actions{margin-top:1rem}
+.dan-dialog .dan-dialog-actions .dan-primary{margin-top:0}
+.dan-rules{counter-reset:dan-rule}.dan-rules li{counter-increment:dan-rule;padding-left:1.75rem;position:relative;margin:.48rem 0;line-height:1.36}
+.dan-rules li::before{content:counter(dan-rule);position:absolute;left:0;top:.05rem;display:grid;place-items:center;width:1.25rem;height:1.25rem;border:1px solid #8e825a;color:#e8c98c;font-size:.78rem}
+@media (max-width:22rem){.dan-navbtn{padding:.28rem .3rem}.dan-navbtn:not(.dan-icon-only) .dan-glyph{display:none}.dan-dossier{padding:.62rem}.dan-tools{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3rem),1fr))}}
+@media (max-height:40rem){.dan-painting{max-height:21dvh;width:min(100%,calc(21dvh * 2.21))}.dan-studio{padding:.45rem 0}}
+@media (max-height:26rem) and (orientation:landscape){.dan-painting{display:none}.dan-studio{flex:1 0 .6rem;padding:0}.dan-shell{padding-top:max(.35rem,env(safe-area-inset-top))}}
+/* At enlarged OS text, four labelled columns could squeeze “Компания” into a
+   single-letter column. Retain the same four accessible, full-size actions. */
+.dan-shell{container-type:inline-size;container-name:dan-stage}
+@container dan-stage (max-width:15rem){
+  .dan-nav{grid-template-columns:repeat(4,minmax(48px,1fr));gap:4px}
+  .dan-nav .dan-navbtn{width:auto;padding:6px;min-height:48px}
+  .dan-navbtn span{display:none}
+  .dan-navbtn:not(.dan-icon-only) .dan-glyph{display:block}
+  .dan-nav .dan-navbtn svg{width:24px;height:24px}
+  .dan-studio{padding:.32rem 0}.dan-painting{max-height:12dvh;width:min(100%,calc(12dvh * 2.21))}
+  .dan-dossier{padding:max(8px,.25rem)}.dan-paper{padding:.62rem}.dan-filetab{font-size:.72rem;letter-spacing:.025em}
+}
+/* Screen margins and number gutters must not double when the user enlarges text. */
+dialog.dan-dialog{width:min(27rem,calc(100vw - max(14px,env(safe-area-inset-left,0px)) - max(14px,env(safe-area-inset-right,0px))));max-width:calc(100vw - max(14px,env(safe-area-inset-left,0px)) - max(14px,env(safe-area-inset-right,0px)))}
+.dan-dialog-card{padding:clamp(12px,4vw,20px)}
+.dan-rules li{padding-left:min(1.75rem,36px)}.dan-rules li::before{width:min(1.25rem,28px);height:min(1.25rem,28px)}
+
+/* Brass magnifier on the teal office enamel, alongside the three existing crests. */
+.is-danetki .unify-game-emblem{color:#f3c995;background:linear-gradient(180deg,#386366,#213e43);box-shadow:inset 0 2px 0 #829b8b,inset 0 -2px 0 #142b30}
