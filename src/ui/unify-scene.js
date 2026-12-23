@@ -118,7 +118,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
 
   const never = {
     handsCount: 0,
-    victim: '',
+    victimId: '',
     vibe: 'company'
   };
 
@@ -360,8 +360,8 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       const p = players[pIdx];
       const isActive = pIdx === activeIdx;
       const shirt = p.sliceHi || p.color || '#f0b840';
-      const hair = hairColors[pIdx % hairColors.length];
-      const skin = skinTones[pIdx % skinTones.length];
+      const hair = hairColors[(p.slot ?? pIdx) % hairColors.length];
+      const skin = skinTones[(p.slot ?? pIdx) % skinTones.length];
       const facing = sx < treeX ? 1 : -1;
 
       if (spotlight) {
@@ -492,6 +492,9 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
   function drawDockPlayers(ctx, pierEnd, fireX, pierY, wLake, elapsed) {
     if (tod.screen !== 'never-play' || wLake < 0.7 || !tod.players.length) return;
     const players = tod.players.slice(0, 6);
+    // Keep the selected person visible even in a ten-person company.
+    const narrator = tod.players.find(p => p.id === never.victimId);
+    if (narrator && !players.includes(narrator)) players[players.length - 1] = narrator;
     const total = players.length;
     const startX = Math.max(36, Math.round(fireX * 0.25));
     const endX = Math.max(startX + 20, fireX - 24);
@@ -502,11 +505,11 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       const frac = total <= 1 ? 0.5 : idx / (total - 1);
       const cx = Math.round(startX + (endX - startX) * frac);
       const cy = pierY - (idx % 2 === 0 ? 1 : 3);
-      const isVictim = Boolean(never.victim && p.label === never.victim);
+      const isVictim = Boolean(never.victimId && p.id === never.victimId);
       const armRaised = idx < never.handsCount;
       const shirt = p.sliceHi || p.color || '#6bc49c';
-      const hair = hairColors[idx % hairColors.length];
-      const skin = skinTones[idx % skinTones.length];
+      const hair = hairColors[(p.slot ?? idx) % hairColors.length];
+      const skin = skinTones[(p.slot ?? idx) % skinTones.length];
       const hop = (roomAnim.playerJump > 0 || armRaised || isVictim)
         ? Math.round(Math.abs(Math.sin(elapsed * (isVictim ? 7.5 : 4.8) + idx)) * (isVictim ? 3 : 2))
         : 0;
@@ -1231,7 +1234,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       if (next.spinning !== undefined) tod.spinning = Boolean(next.spinning);
       if (next.promptKind !== undefined) tod.promptKind = next.promptKind;
       if (Number.isInteger(next.handsCount)) never.handsCount = Math.max(0, next.handsCount);
-      if (next.victim !== undefined) never.victim = String(next.victim || '');
+      if (next.victimId !== undefined) never.victimId = String(next.victimId || '');
       if (next.neverVibe !== undefined) never.vibe = next.neverVibe;
     },
     triggerAnim(name, amount = 1) {

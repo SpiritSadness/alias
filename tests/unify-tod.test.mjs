@@ -5,37 +5,37 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=81';
-import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=81';
-import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=81';
-import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=81';
-import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=81';
-import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=81';
-import { createInitialDraft } from '../src/engine/game-state.js?v=81';
+import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=82';
+import { createTodDeck, totalTodDeckSize } from '../src/services/tod-deck.js?v=82';
+import { buildCompanySeats, extractCompanyNames, formatCompanySummary } from '../src/services/company-roster.js?v=82';
+import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=82';
+import { createNeverDeck, totalNeverDeckSize } from '../src/services/never-deck.js?v=82';
+import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=82';
+import { createInitialDraft } from '../src/engine/game-state.js?v=82';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=81';
-import { createAppSettings } from '../src/services/app-settings.js?v=81';
-import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=81';
-import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=81';
-import { createWakeLockManager } from '../src/services/wake-lock.js?v=81';
-import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=81';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=81';
-import { createCardDeck } from '../src/services/card-deck.js?v=81';
-import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=81';
-import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=81';
-import { createWordPool } from '../src/services/word-pool.js?v=81';
-import { WORDS } from '../words.js?v=81';
-import { renderHomeView } from '../src/ui/home-view.js?v=81';
-import { renderSetupView } from '../src/ui/setup-view.js?v=81';
-import { renderWordsView } from '../src/ui/words-view.js?v=81';
+} from '../src/controllers/setup-actions.js?v=82';
+import { createAppSettings } from '../src/services/app-settings.js?v=82';
+import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=82';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=82';
+import { createWakeLockManager } from '../src/services/wake-lock.js?v=82';
+import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=82';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=82';
+import { createCardDeck } from '../src/services/card-deck.js?v=82';
+import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=82';
+import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=82';
+import { createWordPool } from '../src/services/word-pool.js?v=82';
+import { WORDS } from '../words.js?v=82';
+import { renderHomeView } from '../src/ui/home-view.js?v=82';
+import { renderSetupView } from '../src/ui/setup-view.js?v=82';
+import { renderWordsView } from '../src/ui/words-view.js?v=82';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=81';
+} from '../src/ui/unify-view.js?v=82';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -191,9 +191,9 @@ test('NEVER_PROMPTS & createNeverDeck deliver 150 unique cards across vibes plus
   assert.equal(restored.getStats().company.fresh, NEVER_PROMPTS.company.length);
 });
 
-test('Company roster utilities extract unique names, build neutral seats, and format hub summaries', () => {
+test('Company roster utilities preserve all seat labels, build neutral seats, and format hub summaries', () => {
   const unify = extractCompanyNames([{ name: ' Артём ' }, { name: '' }, { name: 'Лиза' }, { name: 'артём' }]);
-  assert.deepEqual(unify, ['Артём', 'Лиза']);
+  assert.deepEqual(unify, ['Артём', 'Игрок 2', 'Лиза', 'артём']);
 
   assert.deepEqual(formatCompanySummary([]), {
     title: '+ Добавить друзей',
@@ -211,14 +211,14 @@ test('Company roster utilities extract unique names, build neutral seats, and fo
   assert.deepEqual(targetDraft.teams[1].players, ['Вика', 'Игрок 4']);
 });
 
-test('buildCompanySeats builds neutral >=2 slots and assigns distinct palette colors', () => {
+test('buildCompanySeats preserves actual row count and assigns distinct palette colors', () => {
   const defaults = buildCompanySeats([]);
   assert.equal(defaults.length, 3);
   assert.deepEqual(defaults.map(p => p.label), ['Игрок 1', 'Игрок 2', 'Игрок 3']);
 
   const oneNamed = buildCompanySeats([{ name: 'Олег' }]);
-  assert.equal(oneNamed.length, 2);
-  assert.deepEqual(oneNamed.map(p => p.label), ['Олег', 'Игрок 2']);
+  assert.equal(oneNamed.length, 1);
+  assert.deepEqual(oneNamed.map(p => p.label), ['Олег']);
 
   const blankSecond = buildCompanySeats([{ name: '  Лена  ' }, { name: '   ' }]);
   assert.deepEqual(blankSecond.map(p => p.label), ['Лена', 'Игрок 2']);
@@ -257,9 +257,9 @@ test('createUnifySceneEngine handles 2D Lakeside world transition and Never Have
 
   engine.setTodState({
     screen: 'never-play',
-    players: [{ label: 'Макс', color: '#e86858', sliceHi: '#b8393c' }, { label: 'Вика', color: '#58b8e8', sliceHi: '#346da3' }],
+    players: [{ id:'seat-1', label: 'Макс', color: '#e86858', sliceHi: '#b8393c' }, { id:'seat-2', label: 'Вика', color: '#58b8e8', sliceHi: '#346da3' }],
     handsCount: 1,
-    victim: 'Макс',
+    victimId: 'seat-1',
     neverVibe: 'spicy'
   });
   engine.advanceTimers(0.05, false);
@@ -457,7 +457,8 @@ test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Da
         timerEnabled: true, timerLeftSec: 300, timerRunning: false, players: []
       }
     });
-    assert.match(cardHtml, /▶ Таймер 5:00/);
+    assert.match(cardHtml, /▶ 5:00/);
+    assert.match(cardHtml, /aria-label="Запустить таймер, осталось 5:00"/);
   }
 
   const preSpinHtml = renderTodPlayView({
@@ -626,7 +627,7 @@ test('Shared card-deck engine, game registry, and legacy company key migration w
   map.set('unify-tod-players-v1', JSON.stringify([{ name: 'Аня' }, { name: 'Макс' }]));
   const ctrl = createPartyGamesController({ storage: memStorage });
   assert.equal(COMPANY_PLAYERS_STORAGE_KEY, 'unify-company-v1');
-  assert.deepEqual(ctrl.getRenderState().companyPlayers, [{ name: 'Аня' }, { name: 'Макс' }]);
+  assert.deepEqual(ctrl.getRenderState().companyPlayers, [{ id:'seat-1', slot:0, name:'Аня' }, { id:'seat-2', slot:1, name:'Макс' }]);
   assert.equal(map.has('unify-company-v1'), true);
   assert.equal(map.has('unify-tod-players-v1'), false);
   ctrl.resetAll();
@@ -732,18 +733,18 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
 
 test('One narrator action and a separate empty-then-named polite output; no stand-alone caption or dot', () => {
  const players=[{name:'Ника'},{name:'Лев'}];
- const make=(victim,companyPlayers=players)=>renderNeverPlayView({never:{vibe:'company',text:'…ел мороженое',handsCount:2,victim},companyPlayers});
- const initial=make(''),picked=make('Ника'),unsafe=make('<Ника>');
+ const make=(victimId,companyPlayers=players)=>renderNeverPlayView({never:{vibe:'company',text:'…ел мороженое',handsCount:2,victimId},companyPlayers});
+ const initial=make(''),picked=make('seat-1'),unsafe=make('seat-1',[{name:'<Ника>'},{name:'Лев'}]);
  const row=s=>s.split('<div class="never-narrator">')[1].split('</div>')[0];
  const btn=row(picked).split('</button>')[0];
  assert.match(btn,/aria-label="Кто пояснит\? Выбрать или сменить рассказчика"/);
  assert.match(btn,/<span>Кто пояснит\?<\/span>$/);assert.doesNotMatch(btn,/Ника|·/);
  assert.equal(row(picked).split('<button').length-1,1);
- assert.match(row(picked),/--narrator-color:#e86858/);assert.match(row(make('Лев')),/--narrator-color:#58b8e8/);
+ assert.match(row(picked),/--narrator-color:#e86858/);assert.match(row(make('seat-2')),/--narrator-color:#58b8e8/);
  assert.match(row(initial),/<output[^>]+aria-live="polite"[^>]*><\/output>/);
  assert.match(row(picked),/<output[^>]+role="status"[^>]+aria-atomic="true"[^>]*><span class="sr-only">Рассказчик: <\/span><span data-narrator-name>Ника<\/span><\/output>/);
  assert.doesNotMatch(row(picked),/·|Рассказывает|class="never-victim-note"/);
  assert.match(picked,/id="never-info-dialog"/);assert.match(picked,/data-action="open-company"/);
  assert.match(unsafe,/data-narrator-name>&lt;Ника&gt;/);assert.doesNotMatch(unsafe,/<Ника>/);
- assert.match(make('Игрок 1',[]),/data-narrator-name>Игрок 1/);
+ assert.match(make('seat-1',[]),/data-narrator-name>Игрок 1/);
 });

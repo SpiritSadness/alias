@@ -1,6 +1,6 @@
-import { matchesWordSettings, selectedCategories, teamColor, tieContenders } from '../../game-rules.js?v=81';
-import { playStyle, entrants, makePairSchedule } from '../../play-modes.js?v=81';
-import { normalizePartyMode, pickTurnChallenge, shouldAssignChallenge } from './party-challenges.js?v=81';
+import { matchesWordSettings, selectedCategories, teamColor, tieContenders } from '../../game-rules.js?v=82';
+import { playStyle, entrants, makePairSchedule } from '../../play-modes.js?v=82';
+import { normalizePartyMode, pickTurnChallenge, shouldAssignChallenge } from './party-challenges.js?v=82';
 
 export const FINISHED_PHASES = new Set(['finished', 'roundFinished', 'drawFinished', 'stopped']);
 

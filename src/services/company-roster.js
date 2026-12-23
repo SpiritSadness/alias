@@ -16,43 +16,48 @@ export const COMPANY_PLAYER_PALETTE = [
   { color: '#789cf2', slice: '#2b407a', sliceHi: '#3c59ab' }
 ];
 
-/** Extract unique non-empty player names (up to 10) from Unify's shared company list. */
-export function extractCompanyNames(players = []) {
-  const seen = new Set();
-  const names = [];
-  for (const p of Array.isArray(players) ? players : []) {
-    const clean = String(p?.name || '').trim().slice(0, 18);
-    if (!clean) continue;
-    const key = clean.toLocaleLowerCase('ru');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    names.push(clean);
-    if (names.length >= 10) break;
-  }
-  return names;
-}
+// IDs are identities; names are optional display text; slots keep avatars and
+// fallback numbers stable when a different person leaves the company.
+const LIMIT = COMPANY_PLAYER_PALETTE.length;
 
-/** Return normalized seats (>=2 slots; neutral defaults Игрок 1..3 if unnamed) with palette colors. */
-export function buildCompanySeats(companyPlayers = []) {
-  const real = (Array.isArray(companyPlayers) ? companyPlayers : []).map((p, idx) => ({
-    id: p?.id || `p-${idx + 1}`,
-    name: String(p?.name || ''),
-    label: String(p?.name || '').trim() || `Игрок ${idx + 1}`,
-    ...(COMPANY_PLAYER_PALETTE[idx % COMPANY_PLAYER_PALETTE.length])
+export function normalizeCompany(players = []) {
+  const rows = (Array.isArray(players) ? players : []).slice(0, LIMIT);
+  const knownIds = new Set(rows.map(p => p?.id).filter(id => typeof id === 'string' && id.length));
+  const knownSlots = new Set(rows.map(p => p?.slot).filter(n => Number.isInteger(n) && n >= 0 && n < LIMIT));
+  const ids = new Set();
+  const slots = new Set();
+  return rows.map((p, index) => {
+    let slot = p?.slot;
+    if (!knownSlots.has(slot) || slots.has(slot)) {
+      slot = 0;
+      while (knownSlots.has(slot) || slots.has(slot)) slot++;
+    }
+    slots.add(slot);
+    let id = p?.id;
+    if (!knownIds.has(id) || ids.has(id)) {
+      // Deterministic for legacy name-only storage, including a read-only mount.
+      id = `seat-${slot + 1}`;
+      while (knownIds.has(id) || ids.has(id)) id += '-' + (index + 1);
+    }
+    ids.add(id);
+    return { id, slot, name: String(typeof p === 'string' ? p : p?.name ?? '').slice(0, 18) };
+  });
+}
+export function defaultCompany() {
+  return normalizeCompany([{}, {}, {}]);
+}
+export function addCompanySeat(rows) {
+  if (rows.length >= LIMIT) return rows;
+  return normalizeCompany([...rows, { id: crypto.randomUUID(), name: '' }]);
+}
+export function buildCompanySeats(players = []) {
+  return (players.length ? normalizeCompany(players) : defaultCompany()).map(p => ({
+    ...p, label: p.name.trim() || `Игрок ${p.slot + 1}`, ...COMPANY_PLAYER_PALETTE[p.slot]
   }));
-  if (real.length >= 2) return real;
-  const target = real.length === 1 ? 2 : 3;
-  const list = [...real];
-  while (list.length < target) {
-    const idx = list.length;
-    list.push({
-      id: `slot-${idx + 1}`,
-      name: `Игрок ${idx + 1}`,
-      label: `Игрок ${idx + 1}`,
-      ...(COMPANY_PLAYER_PALETTE[idx % COMPANY_PLAYER_PALETTE.length])
-    });
-  }
-  return list;
+}
+// A shared list is never filtered or deduplicated by name.
+export function extractCompanyNames(players = []) {
+  return players.length ? buildCompanySeats(players).map(p => p.label) : [];
 }
 
 export function pluralPlayersRu(count) {
@@ -66,7 +71,7 @@ export function pluralPlayersRu(count) {
 
 export function formatCompanySummary(companyPlayers = []) {
   const list = Array.isArray(companyPlayers) ? companyPlayers : [];
-  const names = list.map(p => String(p?.name || '').trim()).filter(Boolean);
+  const names = extractCompanyNames(list);
   if (names.length) {
     const preview = names.slice(0, 3).join(', ');
     const tail = names.length > 3 ? ` +${names.length - 3}` : '';

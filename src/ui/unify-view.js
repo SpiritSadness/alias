@@ -1,6 +1,6 @@
-import { PARTY_TIMER_SECONDS, partyTimerLabel } from '../services/party-timer.js?v=81';
-import { esc } from './dom.js?v=81';
-import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=81';
+import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
+import { esc } from './dom.js?v=82';
+import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=82';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -66,7 +66,7 @@ export function unifyCrestSvg() {
 }
 
 export function buildTodWheelSvg({ players, chosenIdx = 0, spinning = false, wheelAngle = 0 }) {
-  const n = Math.max(2, players.length);
+  const n = Math.max(1, players.length);
   const step = 360 / n;
   const fontSize = n <= 4 ? 13 : n <= 6 ? 10.5 : 9.5;
   const labelRadius = n <= 4 ? 52 : 56;
@@ -85,7 +85,12 @@ export function buildTodWheelSvg({ players, chosenIdx = 0, spinning = false, whe
     const textRot = worldDeg > 90 && worldDeg < 270 ? centerDeg + 180 : centerDeg;
     const tx = 100 + Math.sin((centerDeg * Math.PI) / 180) * labelRadius;
     const ty = 100 - Math.cos((centerDeg * Math.PI) / 180) * labelRadius;
-    return `<path d="M100 100 L${x1.toFixed(1)} ${y1.toFixed(1)} A86 86 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${isSel ? p.sliceHi : p.slice}" stroke="#2b120b" stroke-width="2.6"/>
+    // A legacy company can contain a single actual person. An SVG arc
+    // whose endpoints coincide cannot describe their full turn.
+    const shape = n === 1
+      ? `<circle cx="100" cy="100" r="86" fill="${isSel ? p.sliceHi : p.slice}" stroke="#2b120b" stroke-width="2.6"/>`
+      : `<path d="M100 100 L${x1.toFixed(1)} ${y1.toFixed(1)} A86 86 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${isSel ? p.sliceHi : p.slice}" stroke="#2b120b" stroke-width="2.6"/>`;
+    return `${shape}
       <text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" fill="#fff5de" font-family="Play, Rubik, sans-serif" font-size="${fontSize}" font-weight="700" text-anchor="middle" transform="rotate(${textRot.toFixed(1)}, ${tx.toFixed(1)}, ${ty.toFixed(1)})">${esc(labelText)}</text>`;
   }).join('');
 
@@ -102,11 +107,11 @@ export function renderCompanyModal(customPlayers = [], { onboarding = false } = 
   const rows = customPlayers.length
     ? customPlayers.map((p, idx) => `<div class="unify-edit-row">
         <span class="unify-player-dot" style="background:${palette[idx]?.color || '#f0b840'}"></span>
-        <input class="unify-input" type="text" data-company-idx="${idx}" maxlength="18" value="${esc(p.name)}" placeholder="Игрок ${idx + 1}" aria-label="Имя участника ${idx + 1}">
-        <button class="unify-del-btn" type="button" data-action="company-remove-player" data-idx="${idx}" aria-label="Удалить">×</button>
+        <input class="unify-input" type="text" data-company-idx="${idx}" data-company-id="${esc(palette[idx].id)}" maxlength="18" value="${esc(p.name)}" placeholder="Игрок ${palette[idx].slot + 1}" aria-label="Имя участника ${idx + 1}">
+        <button class="unify-del-btn" type="button" data-action="company-remove-player" data-idx="${idx}" data-company-id="${esc(palette[idx].id)}" aria-label="Удалить">×</button>
       </div>`).join('')
     : '<p class="unify-list-empty">Имена пустые — в играх будут «Игрок 1–3».</p>';
-  const filledCount = customPlayers.filter(p => String(p?.name || '').trim()).length;
+  const filledCount = customPlayers.length;
   const heading = onboarding
     ? 'Кто сегодня играет?'
     : `Кто сегодня играет?${filledCount ? ` (${filledCount})` : ''}`;
@@ -118,7 +123,7 @@ export function renderCompanyModal(customPlayers = [], { onboarding = false } = 
        <button class="tod-mode-pill is-selected" type="button" data-action="company-done">Готово</button>`;
   return `<dialog class="unify-dialog" id="company-dialog" aria-labelledby="company-title">
     <h3 id="company-title" style="margin:0 0 4px;font-family:var(--font-display)">${heading}</h3>
-    <p class="unify-company-lead">Впишите имена один раз — появятся во всех играх.</p>
+    <p class="unify-company-lead">Имена необязательны. Состав общий для всех игр.</p>
     <div class="unify-list-rows">${rows}</div>
     <div class="tod-modal-actions">${actionsHtml}</div>
   </dialog>`;
@@ -400,7 +405,7 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
         ? `<article class="tod-prompt-card is-${tod.promptKind}">
              <div class="tod-prompt-top">
                <span class="tod-prompt-badge">${promptTitle}</span><strong class="tod-current-player">${esc(activePlayer.label)}</strong>
-               ${showTimerChip ? `<button type="button" class="tod-timer-chip ${tod.timerRunning ? 'is-running' : ''} ${tod.timerLeftSec <= 0 ? 'is-done' : ''}" id="tod-timer-chip" data-action="tod-toggle-action-timer" title="Нажмите, чтобы запустить или поставить на паузу обратный отсчёт">${timerChipLabel}</button>` : ''}
+               ${showTimerChip ? `<button type="button" class="tod-timer-chip ${tod.timerRunning ? 'is-running' : ''} ${tod.timerLeftSec <= 0 ? 'is-done' : ''}" id="tod-timer-chip" aria-label="${partyTimerAccessibleLabel(tod.timerLeftSec ?? PARTY_TIMER_SECONDS, tod.timerRunning)}" data-action="tod-toggle-action-timer" title="Нажмите, чтобы запустить или поставить на паузу обратный отсчёт">${timerChipLabel}</button>` : ''}
              </div>
              <p class="tod-prompt-text">${esc(tod.promptText)}</p>
              ${tod.promptKind === 'fant'
@@ -506,8 +511,9 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
 export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled = true, transitioning = false } = {}) {
   const trCls = transitioning ? ' is-transitioning' : '';
   const seats = buildCompanySeats(companyPlayers);
-  const hasPlayers = seats.length >= 2;
-  const narratorColor = seats.find(seat => seat.label === never.victim)?.color || '#dab473';
+  const hasPlayers = seats.length > 0;
+  const narrator = seats.find(seat => seat.id === never.victimId);
+  const narratorColor = narrator?.color || '#dab473';
   return `<div class="unify-shell is-party-play is-never-mood is-never-vibe-${esc(never.vibe)}${trCls}">
     ${renderPartyHeader({ game: 'never', playing: true, companyPlayers, soundEnabled })}
     <section class="tod-table-stage unify-stage-content">
@@ -525,7 +531,7 @@ export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled =
           </div>
         </div>
         <div class="never-narrator">
-          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" aria-label="Кто пояснит? Выбрать или сменить рассказчика">${ICONS.dice}<span>Кто пояснит?</span></button><output id="never-narrator-result" class="never-narrator-result" style="--narrator-color:${narratorColor}" role="status" aria-live="polite" aria-atomic="true">${never.victim ? `<span class="sr-only">Рассказчик: </span><span data-narrator-name>${esc(never.victim)}</span>` : ''}</output>` : ''}
+          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" aria-label="Кто пояснит? Выбрать или сменить рассказчика">${ICONS.dice}<span>Кто пояснит?</span></button><output id="never-narrator-result" class="never-narrator-result" style="--narrator-color:${narratorColor}" role="status" aria-live="polite" aria-atomic="true">${narrator ? `<span class="sr-only">Рассказчик: </span><span data-narrator-name>${esc(narrator.label)}</span>` : ''}</output>` : ''}
         </div>
         <button class="tod-ember-cta" type="button" data-action="never-next"><span>Следующая карта</span>${ICONS.next}</button>
       </article>

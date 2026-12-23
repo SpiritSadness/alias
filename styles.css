@@ -4779,7 +4779,13 @@ dialog.install-dialog .field-note {
 @media (orientation:portrait) and (max-width:600px) {
   .home-stage{padding-bottom:calc(clamp(36px,9dvh,88px) + env(safe-area-inset-bottom));}
   .home-sky-spacer{flex:1 1 1.25rem;min-height:12px;}
-  .is-party-play.unify-shell{padding-bottom:calc(clamp(32px,9.5dvh,92px) + env(safe-area-inset-bottom));}
+  /* The same panel baseline for choosing a game mode and actually playing it.
+     Only spare space expands: long prompts and accessibility text stay in normal flow. */
+  .unify-shell:is(.is-party-play,:has(> .tod-setup-panel)){
+    padding-bottom:calc(clamp(32px,9.5dvh,92px) + env(safe-area-inset-bottom));
+  }
+  .unify-shell:has(> .tod-setup-panel) > .unify-sky-window{flex:1 1 1rem;min-height:8px;}
+  .unify-shell:has(> .tod-setup-panel) > .tod-setup-panel{flex:0 0 auto;}
   .is-party-play .party-header{order:0;}
   .is-party-play .party-scene-space{order:1;flex:1 1 1rem;min-height:8px;}
   .is-party-play .tod-table-stage{order:2;margin-block-start:0;}
@@ -4822,4 +4828,34 @@ dialog.install-dialog .field-note {
   /* The compact landscape shell used a literal 10px footer. Keep it when
      there is no inset, and reserve the real system area when there is one. */
   .is-party-play.unify-shell{padding-bottom:calc(10px + env(safe-area-inset-bottom));}
+}
+
+/* Each item has a separate role. The edge of the name is the separator;
+   the timer keeps the same width even as its text changes every second. */
+.tod-prompt-top:has(> .tod-current-player){
+  justify-content:flex-start;column-gap:clamp(8px,2.4vw,14px);row-gap:6px;
+}
+.tod-prompt-top > .tod-current-player{
+  flex:1 1 5ch;min-inline-size:min(100%,5ch);padding-inline-start:10px;
+  border-inline-start:2px solid rgba(237,206,171,.52);text-align:start;
+  line-height:1.28;overflow-wrap:anywhere;
+}
+.tod-prompt-top > .tod-timer-chip{
+  box-sizing:border-box;flex:0 0 auto;inline-size:max(64px,5em);max-inline-size:100%;
+  min-block-size:48px;min-inline-size:48px;margin-inline-start:auto;padding:3px 4px;
+  line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;
+  border-color:#9c7945;background:rgba(42,27,19,.62);
+}
+.tod-prompt-top > .tod-timer-chip.is-running{background:#513b24;border-color:#e4b575;box-shadow:none;}
+.tod-prompt-top > .tod-timer-chip.is-done{background:#592e35;border-color:#ff9294;}
+
+/* Anchor the roster footer to the available viewport, not to the moving centre
+   of a growing list. A small/zoomed viewport can still scroll every field and control. */
+@media(max-width:600px){
+  #company-dialog[open]{
+    inset-block:auto max(8px,env(safe-area-inset-bottom));margin:0 auto;
+    max-block-size:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+  #company-dialog .unify-list-rows{max-block-size:clamp(6rem,40dvh,20rem);overscroll-behavior:contain;}
 }

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "test:e2e": "node tests/e2e-smoke.mjs && npm run test:family && npm run test:content && npm run test:data && npm run test:mobile && npm run test:pwa && npm run test:layout",
+    "test:e2e": "node tests/e2e-smoke.mjs && npm run test:family && npm run test:content && npm run test:data && npm run test:mobile && npm run test:pwa && npm run test:layout && npm run test:roster",
+    "test:roster": "node tests/e2e-company-roster.mjs",
     "build": "node scripts/build-dist.mjs",
     "cap:sync": "npm run build && npx cap sync android",
     "test:lab": "node scripts/test-lab.mjs",
@@ -14,7 +15,7 @@
     "test:content": "node tests/e2e-content-lifecycle.mjs",
     "test:data": "node tests/e2e-data-durability.mjs",
     "test:pwa": "node tests/e2e-pwa-update.mjs && node tests/e2e-pwa-cold-recovery.mjs",
-    "test:layout": "node tests/e2e-layout.mjs && node tests/e2e-nav-text.mjs && node tests/e2e-nav-label.mjs && node tests/e2e-thumb-space.mjs && node tests/e2e-tod-setup-inset.mjs",
+    "test:layout": "node tests/e2e-layout.mjs && node tests/e2e-nav-text.mjs && node tests/e2e-nav-label.mjs && node tests/e2e-thumb-space.mjs && node tests/e2e-tod-setup-inset.mjs && node tests/e2e-party-rail.mjs",
     "test:pwa:legacy": "node tests/e2e-legacy-pwa.mjs"
   },
   "dependencies": {

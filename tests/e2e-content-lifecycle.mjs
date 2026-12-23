@@ -23,8 +23,16 @@ try {
       const u=new URL(typeof input==='string'?input:input.url,location.href);
       if(u.hostname!=='unify-content-api.andreyzabrodin1440p.workers.dev')return realFetch(input,init);
       const action=u.pathname.split('/').pop();
-      return new Promise((resolve,reject)=>jobs.push({action,signal:init.signal,
-        respond:body=>resolve(new Response(JSON.stringify(body),{status:200})),reject}));
+      return new Promise((resolve,reject)=>{
+        const job={action,signal:init.signal,respond:body=>resolve(new Response(JSON.stringify(body),{status:200})),reject};
+        jobs.push(job);
+        // Only the two designated actors in the stale-mirror scenario must
+        // start healthy. Their boot ACK belongs to this mock, not to the
+        // speed of launching another browser tab. Later pings remain manual.
+        if(action==='ping' && window.mockHealthyBoot && jobs.filter(j=>j.action==='ping').length===1) {
+          job.acknowledgedAtBoot=true;job.respond({ok:true});
+        }
+      });
     };
     for (const [target,event] of [[window,'storage'],[window,'focus'],[document,'visibilitychange']]) {
       target.addEventListener(event,e=>{if(window.holdNotifications)e.stopImmediatePropagation();},true);
@@ -55,7 +63,9 @@ try {
     };
   });
   const click=(p,action,s='')=>p.locator('[data-action="'+action+'"]'+s+':visible').first().click();
-  const open=async()=>{const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));
+  const open=async({healthyBoot=false}={})=>{const p=await ctx.newPage();
+    if(healthyBoot)await p.addInitScript(()=>{window.mockHealthyBoot=true});
+    p.on('pageerror',e=>errors.push(String(e)));
     p.setDefaultTimeout(7500);await p.goto(url);await p.locator('.unify-launch-card').first().waitFor();return p;};
   const actionCount=(p,action)=>p.evaluate(a=>window.syntheticRequests.filter(j=>j.action===a).length,action);
   const stillPending=async(p,a,i)=>assert.equal(await p.evaluate(([a,i])=>window.syntheticRequests.filter(j=>j.action===a)[i].signal.aborted,[a,i]),false,'test request must not have already timed out');
@@ -192,8 +202,14 @@ try {
     await p.close();
   }
   // Same real product controls as the reported race, delaying only the write boundary.
-  const owner=await open(),writer=await open();
-  for(const t of [owner,writer]){await waitN(t,'ping',1);await complete(t,'ping',0,{ok:true});}
+  const owner=await open({healthyBoot:true}),writer=await open({healthyBoot:true});
+  for(const t of [owner,writer]){
+    await waitN(t,'ping',1);
+    const boot=await t.evaluate(()=>{const j=window.syntheticRequests.find(r=>r.action==='ping');
+      return {acked:j.acknowledgedAtBoot===true,aborted:j.signal.aborted};});
+    assert.deepEqual(boot,{acked:true,aborted:false},'fixture must establish a healthy first ping, not a late ACK');
+    assert.equal(await hub(t),false,'healthy boot is required before exercising the policy race');
+  }
   await writer.evaluate(()=>{window.holdNotifications=true;window.holdGeneralWrite=true;});
   await click(writer,'open-unify-settings');
   const volume=writer.locator('[data-volume=masterVolume]');await volume.press('Home');await volume.press('ArrowRight');

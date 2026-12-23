@@ -189,7 +189,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     assert.ok(await page1.locator('header .party-company').isVisible(),'Company remains accessible in the header');
     await page1.click('[data-action="tod-pick"][data-kind="truth"]');
     await page1.waitForSelector('#tod-timer-chip');
-    assert.equal((await page1.locator('#tod-timer-chip').textContent())?.trim(), '▶ Таймер 5:00', 'Truth card must show manual unstarted timer');
+    assert.equal((await page1.locator('#tod-timer-chip').textContent())?.trim(), '▶ 5:00', 'Truth card must show manual unstarted timer');
     await page1.click('#tod-timer-chip');
     const startedCls = await page1.locator('#tod-timer-chip').getAttribute('class');
     assert.match((await page1.locator('#tod-timer-chip').textContent()) || '', /^⏸ [45]:/);

@@ -1,8 +1,9 @@
-import { selectedCategories } from '../../game-rules.js?v=81';
-import { playStyle } from '../../play-modes.js?v=81';
-import { clampInt } from '../engine/game-state.js?v=81';
-import { normalizePartyMode } from '../engine/party-challenges.js?v=81';
-import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=81';
+import { buildCompanySeats } from '../services/company-roster.js?v=82';
+import { selectedCategories } from '../../game-rules.js?v=82';
+import { playStyle } from '../../play-modes.js?v=82';
+import { clampInt } from '../engine/game-state.js?v=82';
+import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
+import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=82';
 
 export const MAX_PLAYERS_PER_TEAM = 10;
 
@@ -36,35 +37,51 @@ export function hasOnlyGenericAliasPlayers(draft) {
 
 /** Sync shared Unify company names straight into Alias pairs and team slots. */
 export function applyCompanyToAliasDraft(draft, unifyPlayers = [], { shuffle = false, random = Math.random } = {}) {
-  const raw = Array.isArray(unifyPlayers)
-    ? unifyPlayers.map(p => String(typeof p === 'string' ? p : p?.name || '').trim()).filter(Boolean)
-    : [];
-  if (!draft || raw.length < 2) return false;
-  const list = (shuffle ? shuffleList(raw, random) : raw).slice(0, 12);
-
-  draft.participants = list.map((name, i) => ({
-    id: draft.participants?.[i]?.id || crypto.randomUUID(),
-    name
-  }));
-  while (draft.participants.length < 3) {
-    draft.participants.push({
-      id: draft.participants[draft.participants.length]?.id || crypto.randomUUID(),
-      name: `Игрок ${draft.participants.length + 1}`
-    });
+  if (!draft || !Array.isArray(unifyPlayers) || !unifyPlayers.length) return false;
+  const seats = buildCompanySeats(unifyPlayers);
+  // Alias's historical scoring model uses *display strings* as keys. Keep its
+  // uniqueness guarantee without ever changing the names in the shared roster.
+  const key = value => value.trim().toLocaleLowerCase('ru');
+  const reserved = new Set(seats.map(p => key(p.label)));
+  const counts = new Map();
+  for (const p of seats) counts.set(key(p.label), (counts.get(key(p.label)) || 0) + 1);
+  const known = new Set();
+  const unique = seats.map(p => {
+    let name = p.label;
+    if (counts.get(key(name)) > 1) {
+      let n = p.slot + 1;
+      do {
+        const suffix = ` №${n}`;
+        name = p.label.slice(0, 18 - suffix.length).trimEnd() + suffix;
+        n += 10;
+      } while (reserved.has(key(name)) || known.has(key(name)));
+    }
+    known.add(key(name));
+    return { id: p.id, name };
+  });
+  const list = shuffle ? shuffleList(unique, random) : unique;
+  function padding(from, taken) {
+    let n = from;
+    while (taken.has(key(`Игрок ${n}`))) n++;
+    const name = `Игрок ${n}`;
+    taken.add(key(name));
+    return name;
   }
 
-  if (playStyle(draft) === 'versus') {
-    draft.teams[0].players = list.slice(0, 1);
-    draft.teams[1].players = list.slice(1, 2);
-  } else if (draft.teams.length >= 2) {
-    const targetTeams = Math.max(2, draft.teams.length);
+  draft.participants = list.map(p => ({ ...p }));
+  const pairNames = new Set(known);
+  while (draft.participants.length < 3) {
+    draft.participants.push({ id: crypto.randomUUID(), name: padding(draft.participants.length + 1, pairNames) });
+  }
+  if (draft.teams.length >= 2) {
+    // Duel is two *sides* of one or more people, not a two-person cap.
+    const duel = playStyle(draft) === 'versus';
+    const targetTeams = duel ? 2 : draft.teams.length;
     for (let t = 0; t < targetTeams; t++) draft.teams[t].players = [];
-    list.forEach((name, i) => {
-      draft.teams[i % targetTeams].players.push(name);
-    });
+    list.forEach((p, i) => { draft.teams[i % targetTeams].players.push(p.name); });
     for (let t = 0; t < targetTeams; t++) {
-      while (draft.teams[t].players.length < 2) {
-        draft.teams[t].players.push(`Игрок ${t * 2 + draft.teams[t].players.length + 1}`);
+      while (draft.teams[t].players.length < (duel ? 1 : 2)) {
+        draft.teams[t].players.push(padding(t * 2 + draft.teams[t].players.length + 1, known));
       }
     }
   }
@@ -75,19 +92,12 @@ export function applyCompanyToAliasDraft(draft, unifyPlayers = [], { shuffle = f
 export function shuffleAliasTeams(draft, { random = Math.random } = {}) {
   if (!draft || !Array.isArray(draft.teams) || draft.teams.length < 2) return false;
   const style = playStyle(draft);
-  const pool = draft.teams.flatMap(t => (t?.players || []).map(p => String(p || '').trim()).filter(Boolean));
+  const teams = style === 'versus' ? draft.teams.slice(0, 2) : draft.teams;
+  const pool = teams.flatMap(t => (t?.players || []).map(p => String(p || '').trim()).filter(Boolean));
   if (pool.length < 2) return false;
   const mixed = shuffleList(pool, random);
-  if (style === 'versus') {
-    draft.teams[0].players = mixed.slice(0, 1);
-    draft.teams[1].players = mixed.slice(1, 2);
-    return true;
-  }
-  const targetTeams = draft.teams.length;
-  for (let t = 0; t < targetTeams; t++) draft.teams[t].players = [];
-  mixed.forEach((name, i) => {
-    draft.teams[i % targetTeams].players.push(name);
-  });
+  for (const team of teams) team.players = [];
+  mixed.forEach((name, i) => { teams[i % teams.length].players.push(name); });
   return true;
 }
 
@@ -150,7 +160,22 @@ export function handleSetupAction({ action, button, draft, root, wordPool, rende
     return true;
   }
   if (action === 'set-play-style') {
-    draft.playStyle = ['pairs', 'versus'].includes(button.dataset.value) ? button.dataset.value : 'teams';
+    const nextStyle = ['pairs', 'versus'].includes(button.dataset.value) ? button.dataset.value : 'teams';
+    if (nextStyle !== playStyle(draft) && unifyPlayers.length) {
+      // Only remap auto-filled teams; never replace an independently edited
+      // Alias setup or a live match when switching a tab.
+      const oldMembers = JSON.stringify(draft.teams.map(t => t.players));
+      const oldPairs = JSON.stringify(draft.participants.map(p => p.name));
+      const projected = ['teams', 'versus'].some(style => {
+        const probe = structuredClone(draft);
+        probe.playStyle = style;
+        applyCompanyToAliasDraft(probe, unifyPlayers);
+        return JSON.stringify(probe.teams.map(t => t.players)) === oldMembers &&
+          JSON.stringify(probe.participants.map(p => p.name)) === oldPairs;
+      });
+      draft.playStyle = nextStyle;
+      if (projected) applyCompanyToAliasDraft(draft, unifyPlayers);
+    } else draft.playStyle = nextStyle;
     render(true);
     return true;
   }

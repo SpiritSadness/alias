@@ -31,7 +31,7 @@ test('party timer is available without opt-in, pauses, expires once, and resets 
   let now = 100000;
   Date.now = () => now;
   const played = [];
-  const chip = { textContent: '', classList: { toggle() {}, remove() {} } };
+  const chip = { textContent: '', setAttribute(k,v) { this[k]=v; }, classList: { toggle() {}, remove() {} } };
   const root = { querySelector: () => chip };
   const c = createPartyGamesController({ getView: () => 'tod-play', playSound: kind => played.push(kind) });
   const act = action => c.handleAction({ action, root, button: { dataset: { kind: 'truth' } } });
@@ -43,6 +43,7 @@ test('party timer is available without opt-in, pauses, expires once, and resets 
     now += 65000;
     c.tickTimer(root);
     assert.equal(chip.textContent, '⏸ 3:55');
+    assert.equal(chip['aria-label'], 'Приостановить таймер, осталось 3:55');
     await act('tod-toggle-action-timer');
     now += 60000;
     assert.equal(c.tod.timerLeftSec, 235);
@@ -50,6 +51,8 @@ test('party timer is available without opt-in, pauses, expires once, and resets 
     now += 236000;
     c.tickTimer(root); c.tickTimer(root);
     assert.equal(c.tod.timerLeftSec, 0);
+    assert.equal(chip.textContent, '↻ 0:00');
+    assert.equal(chip['aria-label'], 'Время вышло. Запустить таймер заново');
     assert.equal(c.tod.timerRunning, false);
     assert.equal(played.filter(k => k === 'time').length, 1);
     await act('tod-swap');

@@ -2,6 +2,8 @@
 
 This file is the authoritative context for coding agents (Codex, etc.) continuing development of **Unify** (`app.unify.party`, repo `SpiritSadness/alias`).
 
+**Start here:** [development and acceptance map](docs/engineering.md) · [verified Android release history](CHANGELOG.md). Historical cache labels, counts and proposed steps below describe their named snapshots; they are not current release status or authorization to deploy, upload, publish or enable services.
+
 ## 1. Project Snapshot (as of 2026-12-21, cache `unify-static-v62`)
 
 **Unify** is an offline-first, Russian-language party-game collection built as a zero-bundler ES-module PWA wrapped in Capacitor Android (`@capacitor/android` 9.2), paired with a live Cloudflare Workers + D1 backend for anonymized online card fetching and scheduled/admin AI card generation.

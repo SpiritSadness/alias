@@ -112,3 +112,26 @@ test('legacy cache loads before first reset but a stale untagged value is never 
   storage.setItem(CACHE,raw);const fresh=fixture(storage).provider;
   assert.deepEqual(fresh.getCachedCards('never'),[]);fresh.dispose();
 });
+
+test('a late boot ping ACK after a real timeout is not healthy; manual ON/OFF cannot skip the two-probe recovery',async()=>{
+  let manual=false;
+  const jobs=[];
+  const provider=createContentProvider({isOfflineOnly:()=>manual,navigatorRef:{onLine:true},timeoutMs:20,recheckMs:0,
+    remoteFetcher:({action,signal})=>new Promise(resolve=>jobs.push({action,signal,resolve}))});
+  try {
+    await provider.checkConnectivity(); // This particular request intentionally gets no ACK before timeout.
+    assert.equal(jobs[0].signal.aborted,true);
+    jobs[0].resolve({ok:true});
+    manual=true;provider.syncSetting({probe:false});
+    manual=false;provider.syncSetting({probe:false});
+    assert.equal(provider.getStatus().offlineReason,'network');
+    assert.equal(await provider.prefetch(bucket),0);
+    for(let i=1;i<=2;i++){
+      const call=provider.checkConnectivity();
+      assert.equal(jobs[i].action,'ping');jobs[i].resolve({ok:true});await call;
+      assert.equal(provider.isOnline(),i===2);
+    }
+    const cards=provider.prefetch(bucket);
+    assert.equal(jobs[3].action,'cards');jobs[3].resolve(card('after-two-probes'));assert.equal(await cards,1);
+  }finally{provider.dispose();}
+});
