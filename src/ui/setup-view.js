@@ -4,7 +4,7 @@ import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=82';
 import { SETUP_STEPS } from '../engine/game-state.js?v=82';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
 import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=87';
-import { renderCompanyModal } from './unify-view.js?v=88';
+import { renderCompanyModal } from './unify-view.js?v=89';
 
 export function categoryLabel(draft) {
   const selected = selectedCategories(draft);
@@ -185,17 +185,18 @@ export function renderSetupView({ draft, wordPool, unifyPlayers = [], companyPla
       <section class="sd-panel wizard-panel">
         ${PIXEL_SNOW_CAP}
         <div class="holly-tr">${HOLLY_SVG}</div>
+        <div class="wizard-scroll">
+          <h2 class="setup-section-title">${SETUP_STEPS[step]}<small aria-hidden="true">${step + 1} / ${SETUP_STEPS.length}</small></h2>
+          <div class="wizard-content">${content}</div>
+          <div id="setup-error" tabindex="-1"></div>
+        </div>
         <nav class="stardew-tabs" aria-label="Разделы настройки">
           ${SETUP_STEPS.map((name, idx) => `<button type="button" class="tab-item ${idx === step ? 'on' : ''}" data-action="setup-step" data-step="${idx}" ${idx === step ? 'aria-current="page"' : ''}>${name}</button>`).join('')}
         </nav>
-        <div class="wizard-content">${content}</div>
-        <div id="setup-error" tabindex="-1"></div>
+        <div class="setup-foot">
+          <div class="setup-foot-row"><button class="sd-btn green button-grow" type="button" data-action="start-game">Начать игру</button>${step < 2 ? '<button class="sd-btn parchment setup-step-secondary" type="button" data-action="setup-next"><span>Далее</span><span class="setup-step-arrow" aria-hidden="true">›</span></button>' : '<button class="sd-btn parchment setup-step-secondary" type="button" data-action="setup-back-step"><span class="setup-step-arrow" aria-hidden="true">‹</span><span>Назад</span></button>'}</div>
+        </div>
       </section>
-    </div>
-    <div class="setup-foot">
-      ${step < 2
-        ? `<div class="setup-foot-row"><button class="sd-btn green button-grow" type="button" data-action="start-game">Начать игру</button><button class="sd-btn parchment" type="button" data-action="setup-next">Далее →</button></div>`
-        : `<button class="sd-btn green button-full" type="button" data-action="start-game">Начать игру</button>`}
     </div>
   </main>${setupDialogs(draft, { hideAdult })}${renderCompanyModal(companyPlayers, { onboarding: false })}`;
 }

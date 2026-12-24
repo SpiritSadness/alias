@@ -18,7 +18,7 @@ import {
   getSeen, exportSeen, importSeen, deleteMatchHistoryEntry, clearMatchHistory
 } from '../../storage.js?v=82';
 import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=87';
-import { handleSetupAction } from './setup-actions.js?v=88';
+import { handleSetupAction } from './setup-actions.js?v=89';
 
 /**
  * Alias game lifecycle, setup wizard, dictionary, history, and stats actions.
@@ -80,6 +80,7 @@ export async function handleAliasAction({
     return true;
   }
   if (action === 'setup-next') { goSetupStep((state.getDraft().setupStep || 0) + 1); return true; }
+  if (action === 'setup-back-step') { goSetupStep((state.getDraft().setupStep || 0) - 1); return true; }
   if (action === 'setup-step') { goSetupStep(Number(button.dataset.step)); return true; }
   if (action === 'setup-prev') { await showHome(); return true; }
   if (action === 'repeat-settings' && state.getDraft().previousSettings) {

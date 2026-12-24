@@ -10,20 +10,75 @@ try{
  const hit=a=>p.locator('[data-action="'+a+'"]:visible').first().click();
  await p.goto(url);await p.locator('.unify-launch-card').first().waitFor();
  const layer=p.locator('#hub-backdrop'),getScene=()=>layer.getAttribute('data-scene');
- const ready=async()=>{await p.waitForFunction(()=>{const i=document.querySelector('#hub-backdrop img');return !i.hidden && i.complete && i.naturalWidth>0})};
+ // A real user sees a foreground window. Default Playwright RAF polling can
+ // be suspended in a background tab even when the image already decoded.
+ // Inspect resolved DOM from Node on a bounded wall clock, and fail loudly if
+ // a complete kit did not deliver the exact visible painting.
+ const watch=page=>{
+  const issues=[],navigations=[],priorIssues=[];
+  page.on('response',r=>{
+   if(r.request().isNavigationRequest()&&r.url()===url){
+    if(navigations.length)priorIssues.push(...issues);
+    issues.length=0;
+    navigations.push({status:r.status(),worker:r.fromServiceWorker()});
+   }
+  });
+  page.on('pageerror',e=>issues.push('pageerror: '+e.message));
+  page.on('requestfailed',r=>{if(r.url().startsWith(url))issues.push(r.url()+' '+r.failure()?.errorText)});
+  return {issues,navigations,priorIssues};
+ };
+ const snapshot=page=>page.evaluate(()=>{
+  const layer=document.querySelector('#hub-backdrop'),i=layer?.querySelector('img');
+  return {phase:document.documentElement.dataset.startup,art:layer?.dataset.artReady,scene:layer?.dataset.scene,
+   layerHidden:layer?.hidden,imageHidden:i?.hidden,complete:i?.complete,width:i?.naturalWidth,
+   size:[i?.clientWidth,i?.clientHeight],imageSource:i?.getAttribute('src'),
+   visibility:document.visibilityState,controller:navigator.serviceWorker?.controller?.scriptURL,
+   url:location.href};
+ });
+ const waitDecoded=async(page,expected,issues=[])=>{
+  await page.bringToFront();
+  const end=Date.now()+15000;
+  let state;
+  while(Date.now()<end){
+   try { state=await snapshot(page); }
+   catch(error) {
+    // A real application recovery may replace the document while we inspect
+    // it; the test does not navigate or retry, it observes that same window.
+    if(!/Execution context was destroyed|Cannot find context|navigation/i.test(String(error)))throw error;
+    await new Promise(r=>setTimeout(r,60));continue;
+   }
+   if(state.phase==='error'||state.art==='fallback')break;
+   if(state.phase==='ready'&&state.art==='decoded'&&state.scene===expected&&
+      state.complete&&state.width>0&&!state.layerHidden&&!state.imageHidden&&
+      state.size.every(v=>v>0))return state;
+   await new Promise(r=>setTimeout(r,60));
+  }
+  throw Error('Offline painting not decoded: '+JSON.stringify({expected,state,issues}));
+ };
+ const ready=()=>waitDecoded(p,'cabin');
  await ready();assert.equal(await getScene(),'cabin');
  await p.evaluate(async()=>{await navigator.serviceWorker.ready;localStorage.setItem('unify-company-v1','[{"name":"А"},{"name":"Б"}]');localStorage.setItem('unify-company-prompted-v1','1')});
- await p.reload();await p.waitForFunction(()=>navigator.serviceWorker.controller);
+ const reload=await p.reload();assert.equal(reload?.status(),200);
+ await p.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{polling:100});
+ await ready();
  const art=await p.evaluate(async()=>{const cache=await caches.open('unify-static-v'+document.querySelector('[name=unify-build]').content);return (await cache.keys()).map(x=>x.url).filter(x=>x.includes('/assets/hub/')&&x.endsWith('.webp'))});
  assert.equal(art.length,5,'All five paintings are in the same complete offline kit');await c.setOffline(true);
  for(const scene of HUB_SCENES){
   await p.evaluate(scene=>localStorage.setItem('unify-hub-scene-v1',JSON.stringify({scene,opens:0,day:null})),scene);
-  const x=await c.newPage();x.on('pageerror',e=>errors.push(e.message));
-  await x.goto(url);await x.waitForFunction(()=>{const i=document.querySelector('#hub-backdrop img');return i?.complete&&i.naturalWidth>0});
-  assert.equal(await x.locator('#hub-backdrop').getAttribute('data-scene'),scene);
-  const bounds=await x.locator('#hub-backdrop img').evaluate(i=>[i.naturalWidth,i.naturalHeight,i.clientWidth,i.clientHeight]);assert.equal(bounds[2],393);assert.equal(bounds[3],873);
+  const x=await c.newPage(),{issues,navigations,priorIssues}=watch(x);x.on('pageerror',e=>errors.push(e.message));
+  await x.bringToFront();
+  const nav=await x.goto(url,{waitUntil:'domcontentloaded'});
+  assert.equal(nav?.status(),200,'Offline navigation must return a complete app document');
+  assert.equal(nav?.fromServiceWorker(),true,'Cold offline document must be served by its worker');
+  const decoded=await waitDecoded(x,scene,issues);
+  assert.ok(decoded.controller,'Offline document must have a worker controller');
+  assert.deepEqual(decoded.size,[393,873]);assert.deepEqual(issues,[],'No failed local requests in the final offline document '+scene);
+  assert.ok(navigations.length>=1&&navigations.length<=2,'At most one verified automatic startup recovery');
+  assert.ok(navigations.every(n=>n.status===200&&n.worker),'Every cold navigation served one complete worker document');
+  if(navigations.length===2)console.log('Recovered one verified transient import failure before '+scene+' became visible',priorIssues);
   await x.close();
  }
+ await p.bringToFront();
  for(const game of ['alias','tod','never','danetki']){
   await hit('open-'+game);await layer.waitFor({state:'hidden'});await hit('back-unify');await layer.waitFor({state:'visible'});await ready();assert.equal(await getScene(),'cabin');
  }

@@ -1,7 +1,7 @@
-import { finishStartup } from './startup.js?v=88';
+import { finishStartup } from './startup.js?v=89';
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
 import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=86';
-import { renderDanetkiView } from './src/ui/danetki-view.js?v=88';
+import { renderDanetkiView } from './src/ui/danetki-view.js?v=89';
 import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=86';
 import { readHistoryFile } from './history.js?v=82';
 import { createAliasFamilyGuard } from './src/services/family-policy.js?v=82';
@@ -44,7 +44,7 @@ import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
 import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=87';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=83';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=88';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=89';
 import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=86';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
@@ -52,12 +52,12 @@ import { createGameStore } from './src/services/game-store.js?v=82';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=88';
+} from './src/controllers/setup-actions.js?v=89';
 import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=87';
 import { renderHomeView } from './src/ui/home-view.js?v=87';
 import { renderStatsView } from './src/ui/stats-view.js?v=87';
 import { renderWordsView } from './src/ui/words-view.js?v=87';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=88';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=89';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
@@ -66,10 +66,10 @@ import {
 import {
   SETTINGS_TITLES, renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=88';
-import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=82';
+} from './src/ui/unify-view.js?v=89';
+import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=89';
 import { openDefinitionDialog } from './src/ui/dialogs.js?v=87';
-import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=88';
+import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=89';
 import {
   triggerHaptic, animateScreenEnter,
   animateWordFlyOut, spawnScorePopup, bind3dTilt, animateScoreBars
@@ -77,7 +77,7 @@ import {
 import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=83';
 
 import { chooseHubScene } from './src/services/hub-scenery.js?v=87';
-import { createHubBackdrop } from './src/ui/hub-backdrop.js?v=88';
+import { createHubBackdrop } from './src/ui/hub-backdrop.js?v=89';
 
 const ALIAS_WORD_COUNT = WORDS.filter(isAliasWord).length;
 const root = document.querySelector('#app');
@@ -514,6 +514,41 @@ const actionRunner = createActionRunner({
 function bindActiveInteractiveElements() {
   clearInteractiveBindings();
   const game = store.getGame();
+
+  if (view === 'setup') {
+    // The IME may resize only the visual viewport on Android/WebView. Never
+    // leave the setup action rail underneath it; reveal the currently edited row.
+    const vv = window.visualViewport;
+    let revealFrame = 0;
+    const revealEditedField = () => {
+      const field = document.activeElement;
+      const scroller = field?.closest('.wizard-scroll');
+      if (scroller) {
+        const a = field.getBoundingClientRect(), b = scroller.getBoundingClientRect();
+        if (a.bottom > b.bottom - 4) scroller.scrollTop += a.bottom - b.bottom + 4;
+        else if (a.top < b.top + 4) scroller.scrollTop -= b.top - a.top + 4;
+      }
+    };
+    const updateSetupViewport = () => {
+      const height = vv && Math.abs((vv.scale || 1) - 1) < .02 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
+      root.style.setProperty('height', `${Math.floor(height)}px`);
+      root.classList.toggle('setup-very-short', height < 300);
+      cancelAnimationFrame(revealFrame);
+      // Resize notifications can precede the WebView's final layout. Read the
+      // focused row and its scroller in the next frame, after flex sizing.
+      revealFrame = requestAnimationFrame(() => { revealEditedField(); revealFrame = requestAnimationFrame(revealEditedField); });
+    };
+    updateSetupViewport();
+    window.addEventListener('resize', updateSetupViewport);
+    vv?.addEventListener('resize', updateSetupViewport);
+    cleanupInteractive.push(() => {
+      cancelAnimationFrame(revealFrame);
+      window.removeEventListener('resize', updateSetupViewport);
+      vv?.removeEventListener('resize', updateSetupViewport);
+      root.style.removeProperty('height');
+      root.classList.remove('setup-very-short');
+    });
+  }
 
   if (view === 'game' && game?.phase === 'playing' && !game.timer?.paused && !game.special) {
     const wordCard = root.querySelector('#word-card');

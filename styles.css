@@ -5141,3 +5141,55 @@ dialog.install-dialog .field-note {
 html.roster-open #hub-backdrop{height:var(--roster-frame);bottom:auto}
 html.roster-open #hub-backdrop :is(img,canvas){object-position:50% var(--roster-art-focus)}
 .unify-game-cards .unify-game-emblem svg{width:24px;height:24px;}
+
+/* Alias setup: one parchment card with its own scrolling content and a fixed,
+   thumb-reachable section/action rail. Short pages reveal the scenery above;
+   long pages never displace the tabs or the safe bottom touch area. */
+.app-shell:has(>.setup-wizard) {
+  min-height: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.setup-wizard { flex: 1 1 0; min-height: 0; justify-content: flex-end; gap: 0;
+  padding: clamp(8px,2dvh,16px) clamp(10px,4vw,16px) calc(clamp(22px,4dvh,36px) + env(safe-area-inset-bottom,0px)); }
+.setup-wizard>.board-wrap { flex: 0 1 auto; min-height: 0; max-height:100%; display:flex; flex-direction:column; }
+.setup-wizard .wizard-panel { display:flex; flex-direction:column; min-height:0; max-height:100%; overflow:hidden; padding: 18px 16px 16px; }
+.setup-wizard .wizard-scroll { flex:0 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:thin; }
+.setup-section-title { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 8px; color:var(--ink); font:700 1.125rem/1.2 var(--font-display); overflow-wrap:anywhere; }
+.setup-section-title small { font-size:.75rem; white-space:nowrap; color:var(--ink-muted); }
+.setup-wizard .stardew-tabs { flex:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; border:none; margin:10px 0 0; padding:0; }
+.setup-wizard .tab-item { min-width:0; min-height:48px; margin:0; padding:5px 3px; border:2px solid #6e3917; border-radius:0; font:700 .8rem/1.15 var(--font-display); overflow-wrap:anywhere; background:#e7cc97; color:#673414; box-shadow:inset 0 2px #f4e3b8,0 3px #50260e; }
+.setup-wizard .tab-item.on { background:#8c5528; color:#fff1cf; border-color:#61310f; box-shadow:inset 0 2px #b98149,0 3px #50260e; }
+.setup-wizard .setup-foot { flex:none; margin:12px 0 2px; }
+.setup-wizard .setup-foot-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(min(40%,6.4rem),.5fr); gap:8px; }
+.setup-wizard .setup-foot-row>.sd-btn { min-width:0; min-height:48px; padding:7px 5px; font-size:1rem; text-align:center; overflow-wrap:anywhere; }
+.setup-wizard .setup-step-secondary { gap:3px; }
+.setup-wizard .setup-step-secondary>span { min-width:0; }
+.setup-wizard .setup-step-arrow { flex:none; }
+@media (max-width:360px) { .setup-wizard .setup-step-arrow { display:none; } }
+.setup-wizard :is(.tab-item,.sd-btn):focus-visible { outline:3px solid #4b220c; outline-offset:2px; }
+@media (max-height:420px) and (orientation:landscape) {
+  .setup-wizard { padding-block-start:5px; padding-block-end:calc(16px + env(safe-area-inset-bottom,0px)); }
+  .setup-wizard .wizard-panel { padding:12px 13px 10px; }
+  .setup-wizard .setup-foot { margin:8px 0 1px; }
+  .setup-wizard .stardew-tabs { margin:5px 0 0; }
+}
+/* An exceptionally short IME viewport cannot fit header, 2 rows of 48px
+   targets and a readable input. Use a single naturally scrolling card rather
+   than clipping the controls. Both rails remain inside the same frame. */
+.app-shell.setup-very-short:has(>.setup-wizard) .setup-wizard { overflow-y:auto; justify-content:flex-start; }
+.app-shell.setup-very-short:has(>.setup-wizard) .board-wrap { flex:none; max-height:none; }
+.app-shell.setup-very-short:has(>.setup-wizard) .wizard-panel { max-height:none; overflow:visible; }
+.app-shell.setup-very-short:has(>.setup-wizard) .wizard-scroll { overflow:visible; }
+
+/* Wrap a long topic on its own line before the picker cue, rather than letting
+   enlarged Russian text overlap or escape the parchment card. */
+.setup-wizard .category-select { flex-wrap:wrap; gap:4px 10px; text-align:start; }
+.setup-wizard .category-select>* { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.setup-wizard #category-button-label { flex:1 1 8rem; }
+.setup-wizard .category-select .cat-chev { flex:0 1 auto; margin-inline-start:auto; text-align:end; }
+/* At large system text, keep the short navigation word intact on narrow phones. */
+@media (max-width:360px) {
+  .setup-wizard .setup-foot-row>.setup-step-secondary { font-size:min(1rem,7.5vw); }
+  .setup-wizard .setup-step-secondary>span { white-space:nowrap; font-size:min(1em,7.5vw) !important; }
+}
