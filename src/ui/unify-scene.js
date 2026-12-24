@@ -138,6 +138,15 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
   };
 
   const hitboxes = [];
+  let jumpedPlayer = null;
+  // Hit regions follow the painted entity, not its surrounding glow or scenery.
+  function hit(id, x, y, w, h, ax = x + w / 2, ay = y, parts = null) {
+    hitboxes.push({ id, x, y, w, h, ax, ay, parts });
+  }
+  function contains(hb, x, y) {
+    const inside = r => r.w > 0 && r.h > 0 && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    return hb.parts ? hb.parts.some(inside) : inside(hb);
+  }
 
   function px(ctx, x, y, w, h, color) {
     ctx.fillStyle = color;
@@ -201,11 +210,13 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     const midG = mixMultiStop([[0, '#1f5440'], [0.5, '#25613d'], [1, '#2b5038']], heatMood);
     const hiG = mixMultiStop([[0, '#347d62'], [0.5, '#3b8753'], [1, '#44744f']], heatMood);
     const tiers = [[-20, 82, 22], [-40, 68, 20], [-58, 54, 18], [-74, 40, 16], [-89, 24, 14]];
+    const treeParts = [];
     for (const [oy, tw, th] of tiers) {
       const x = Math.round(cx - (tw / 2) * s);
       const y = Math.round(baseY + (oy - th) * s);
       const w = Math.round(tw * s);
       const h = Math.round(th * s);
+      treeParts.push({ x, y, w, h });
       px(ctx, x, y + 2, w, h - 2, deepG);
       px(ctx, x + 3, y + 1, Math.max(2, w - 6), Math.max(2, h - 3), midG);
       px(ctx, x + 5, y, Math.max(2, w - 10), Math.max(2, Math.round(h * 0.42)), hiG);
@@ -247,6 +258,8 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     px(ctx, cx - 5, starY - 2, 10, 4, '#ffe978');
     px(ctx, cx - 2, starY - 2, 4, 4, '#fffbe0');
 
+    treeParts.push({ x: cx-5, y: starY-5, w: 10, h: 10 }, { x: cx-10*s, y: baseY-12*s, w:20*s,h:11*s });
+    hit('tree', 0, 0, 0, 0, cx, starY, treeParts);
     const gifts = [
       { ox: -28, oy: -4, w: 14, h: 11, box: '#c4313c', ribbon: '#ffe278', phase: 0 },
       { ox: 15, oy: -3, w: 15, h: 12, box: '#2e7d63', ribbon: '#fff1c9', phase: 1.4 },
@@ -258,13 +271,13 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       const gy = Math.round(baseY + g.oy * s - hop);
       const gw = Math.max(6, Math.round(g.w * s));
       const gh = Math.max(5, Math.round(g.h * s));
+      hit('gifts', gx, gy, gw, gh);
       px(ctx, gx, gy, gw, gh, g.box);
       px(ctx, gx + Math.floor(gw / 2) - 1, gy, 2, gh, g.ribbon);
       px(ctx, gx, gy + Math.floor(gh / 2) - 1, gw, 2, g.ribbon);
     }
 
-    hitboxes.push({ id: 'tree', x: tx - 38 * s, y: baseY - 114 * s, w: 76 * s, h: 98 * s });
-    hitboxes.push({ id: 'gifts', x: tx - 38 * s, y: baseY - 16 * s, w: 76 * s, h: 28 * s });
+
   }
 
   function drawRoomCat(ctx, cx, cy, heatMood, elapsed) {
@@ -300,7 +313,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       px(ctx, cx - 2, hy, 2, 2, '#ff4d79');
       px(ctx, cx - 4, hy + 1, 3, 2, '#ff4d79');
     }
-    hitboxes.push({ id: 'cat', x: cx - 12, y: cy - 13, w: 24, h: 20 });
+    hit('cat', cx - 8, headY-2, 18, cy+4-(headY-2), cx-4, headY-2);
   }
 
   // The card participates in document layout; follow its reserved scene space
@@ -387,7 +400,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       } else if (isActive && roomAnim.celebrate > 0) {
         bobY = -Math.round(Math.abs(Math.sin(elapsed * 14)) * roomAnim.celebrate * 8);
         armUp = 1;
-      } else if (isActive && roomAnim.playerJump > 0) {
+      } else if ((jumpedPlayer === null ? isActive : jumpedPlayer === pIdx) && roomAnim.playerJump > 0) {
         bobY = -Math.round(Math.abs(Math.sin(elapsed * 13)) * roomAnim.playerJump * 6);
         armUp = 1;
       } else if (tod.spinning || roomAnim.celebrate > 0) {
@@ -450,7 +463,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
         px(ctx, cx - 1, ay + 3, 2, 1, '#ffe37c');
       }
 
-      hitboxes.push({ id: `player-${pIdx}`, x: cx - 8, y: cy - 21, w: 16, h: 24 });
+      hit(`player-${pIdx}`, cx-6, cy-20, 12, 21, cx, cy-20);
     }
   }
 
@@ -510,7 +523,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       const shirt = p.sliceHi || p.color || '#6bc49c';
       const hair = hairColors[(p.slot ?? idx) % hairColors.length];
       const skin = skinTones[(p.slot ?? idx) % skinTones.length];
-      const hop = (roomAnim.playerJump > 0 || armRaised || isVictim)
+      const hop = ((roomAnim.playerJump > 0 && (jumpedPlayer === null || jumpedPlayer === idx)) || armRaised || isVictim)
         ? Math.round(Math.abs(Math.sin(elapsed * (isVictim ? 7.5 : 4.8) + idx)) * (isVictim ? 3 : 2))
         : 0;
       const by = cy - hop;
@@ -555,7 +568,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
         px(ctx, cx - 2, ay + 2, 4, 1, '#ffe37c');
         px(ctx, cx - 1, ay + 3, 2, 1, '#ffe37c');
       }
-      hitboxes.push({ id: `player-${idx}`, x: cx - 7, y: cy - 20, w: 14, h: 22 });
+      hit(`player-${idx}`, cx-5, by-18, 10, 18, cx, by-18);
     });
   }
 
@@ -622,7 +635,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     px(ctx, moonX - 3, moonY - 5, 6, 10, '#fff9df');
     px(ctx, moonX - 5, moonY - 3, 10, 6, '#fff9df');
     px(ctx, moonX - 2, moonY - 3, 4, 4, '#ffffff');
-    hitboxes.push({ id: 'sky', x: 0, y: 0, w: vW, h: horizonY - 8 });
+    hit('sky', moonX-5, moonY-5, 10, 10, moonX, moonY-5);
 
     // 2. Distant Spruce Ridge & Warm Across-Lake Cabin Pinpoints
     const ridgeCol = mixMultiStop([[0, '#102433'], [0.5, '#1c1833'], [1, '#260b22']], heatMood);
@@ -682,7 +695,17 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       px(ctx, fx - 4, fy + 1, 2, 2, '#54b8c9');
       px(ctx, fx + 2, fy + 1, 1, 1, '#142430');
     }
-    hitboxes.push({ id: 'water', x: 0, y: horizonY, w: vW, h: Math.max(24, pierY - horizonY - 4) });
+    // Tap the visible fish ripple, not arbitrary sky/water.
+    const fishY = Math.round(horizonY + (pierY-horizonY)*0.48);
+    if (pierY-horizonY > 24) {
+      const splashX = Math.round(vW*.54);
+      // A deliberately visible ripple marks the fish's home.
+      px(ctx,splashX-5,fishY,10,1,'rgba(186,242,255,0.65)');
+      px(ctx,splashX-3,fishY+2,6,1,'rgba(186,242,255,0.42)');
+      const waterParts = [{x:splashX-5,y:fishY-1,w:10,h:4}];
+      if (roomAnim.fishJump>0) { const prog=1-roomAnim.fishJump; waterParts.push({x:Math.round(vW*.54+prog*18)-4,y:fishY-Math.round(Math.sin(prog*Math.PI)*22),w:8,h:4}); }
+      hit('water',0,0,0,0,splashX,fishY,waterParts);
+    }
 
     // 4. Foreground Wooden Pier Deck, Pilings & Cozy String Lights
     const pierEnd = Math.round(vW * 0.84);
@@ -731,7 +754,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     px(ctx, radioX - 4, radioY + 2, 5, 4, '#2b150c');
     px(ctx, radioX + 2, radioY + 2, 2, 2, '#ffe078');
     px(ctx, radioX + 3, radioY - 5, 1, 5, '#c4d2e0');
-    hitboxes.push({ id: 'radio', x: radioX - 9, y: pierY - 14, w: 18, h: 16 });
+    hit('radio', radioX-6, radioY, 12, 8, radioX, radioY-3, [{x:radioX-6,y:radioY,w:12,h:8},{x:radioX+3,y:radioY-5,w:1,h:5}]);
 
     // 5. Stone-Ringed Pier Campfire + Radial Firelight
     const fireX = Math.round(vW * 0.67);
@@ -759,7 +782,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     px(ctx, fireX - 6, fireY - Math.round(18 * fScale - flkA), 12, Math.round(16 * fScale), fOuter);
     px(ctx, fireX - 4, fireY - Math.round(13 * fScale - flkB), 8, Math.round(11 * fScale), fInner);
     px(ctx, fireX - 2, fireY - Math.round(8 * fScale - flkA * 0.5), 4, Math.round(6 * fScale), '#fff59c');
-    hitboxes.push({ id: 'campfire', x: fireX - 15, y: fireY - 24, w: 30, h: 28 });
+    hit('campfire', fireX-10, fireY-2,20,6,fireX,fireY-10,[{x:fireX-6,y:fireY-Math.round(18*fScale-flkA),w:12,h:Math.round(16*fScale)},{x:fireX-10,y:fireY-4,w:20,h:8}]);
 
     // 6. Friends Sitting on Pier Logs (raising hands & lighting up for narrator!)
     drawDockPlayers(ctx, pierEnd, fireX, pierY, wLake, elapsed);
@@ -1035,7 +1058,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
           px(ctx, wx + Math.round(ww * 0.52), groundY + 4, Math.round(ww * 0.4), 9, beamCol);
         }
         ctx.restore();
-        hitboxes.push({ id: 'window', x: wx - 4, y: wy - 4, w: ww + 8, h: wh + 8 });
+        hit('window', wx, wy, ww, wh, wx+ww/2, wy+wh/2);
 
         ctx.save();
         ctx.globalAlpha = winFade;
@@ -1062,7 +1085,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
           px(ctx, cx + 3, cy - 13 - peek * 0.4, 2, 2, '#ffd659');
         }
         ctx.restore();
-        hitboxes.push({ id: 'clock', x: cx - 10, y: cy - 12, w: 20, h: 28 });
+        hit('clock', cx-8, cy-10, 16, 25, cx, cy-10);
       }
 
       if (hearthIn > 0.02) {
@@ -1111,9 +1134,9 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
         px(ctx, openX + 10, baseY - Math.round(16 * fireScale - flickerB), Math.max(6, openW - 20), Math.round(16 * fireScale), midFlameCol);
         px(ctx, openX + 14, baseY - Math.round(10 * fireScale - flickerA * 0.5), Math.max(4, openW - 28), Math.round(10 * fireScale), '#fff08a');
 
+        hit('hearth', openX, openY, openW, baseY-openY, openX+openW/2, baseY-12);
         drawRoomCat(ctx, fx - 12, groundY + 4, heatMood, elapsed);
         ctx.restore();
-        hitboxes.push({ id: 'hearth', x: fx, y: fy + 16, w: fw, h: fh });
       }
 
       // Full-width ceiling pine garland swags & glowing bulbs across the top of the room
@@ -1202,6 +1225,8 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     },
     transitionTo(targetInput, durationMs = 0, onArrive = null) {
       const next = normalizeTarget(targetInput);
+      hitboxes.length=0;
+      jumpedPlayer=null;
       const dist = Math.hypot(world.pos - next.x, world.y - next.y);
       if (!durationMs || dist < 0.01) {
         world.pos = next.x;
@@ -1238,6 +1263,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       if (next.neverVibe !== undefined) never.vibe = next.neverVibe;
     },
     triggerAnim(name, amount = 1) {
+      if (name === 'playerJump') jumpedPlayer = null;
       if (name in roomAnim) roomAnim[name] = Math.max(roomAnim[name], amount);
     },
     advanceTimers,
@@ -1246,52 +1272,52 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       if (world.active || (world.pos < 0.5 && world.y < 0.5)) return null;
       for (let i = hitboxes.length - 1; i >= 0; i--) {
         const hb = hitboxes[i];
-        if (vx >= hb.x && vx <= hb.x + hb.w && vy >= hb.y && vy <= hb.y + hb.h) {
-          const nx = (hb.x + hb.w * 0.5) / vW;
-          const ny = (hb.y + hb.h * 0.5) / vH;
+        if (contains(hb, vx, vy)) {
+          const ax = hb.ax, ay = hb.ay;
           if (hb.id === 'water') {
             roomAnim.fishJump = 1;
-            spawnParticles?.(vx, vy, 'frost', 16);
-            spawnBubble?.(vx, vy - 6, 'note');
+            spawnParticles?.(ax, ay, 'frost', 16);
+            spawnBubble?.(ax, ay, 'note');
           } else if (hb.id === 'campfire') {
             roomAnim.fireBoost = 1;
-            spawnParticles?.(nx * vW, ny * vH, 'gold', 22);
+            spawnParticles?.(ax, ay, 'gold', 22);
           } else if (hb.id === 'sky') {
             roomAnim.lakeMeteor = 1;
-            spawnParticles?.(vx, vy, 'gold', 12);
-            spawnBubble?.(vx, vy + 10, 'star');
+            spawnParticles?.(ax, ay, 'gold', 12);
+            spawnBubble?.(ax, ay, 'star');
           } else if (hb.id === 'radio') {
             roomAnim.radioBounce = 1;
-            spawnParticles?.(nx * vW, ny * vH, 'gold', 12);
-            spawnBubble?.(nx * vW, ny * vH - 8, 'note');
+            spawnParticles?.(ax, ay, 'gold', 12);
+            spawnBubble?.(ax, ay, 'note');
           } else if (hb.id === 'tree') {
             roomAnim.treeShake = 1;
-            spawnParticles?.(nx * vW, (ny - 0.04) * vH, 'gold', 20);
-            spawnBubble?.(nx * vW, ny * vH, 'star');
+            spawnParticles?.(ax, ay, 'gold', 20);
+            spawnBubble?.(ax, ay, 'star');
           } else if (hb.id === 'gifts') {
             roomAnim.giftsBounce = 1;
-            spawnParticles?.(nx * vW, ny * vH, 'frost', 18);
-            spawnBubble?.(nx * vW, (ny - 0.04) * vH, 'star');
+            spawnParticles?.(ax, ay, 'frost', 18);
+            spawnBubble?.(ax, ay, 'star');
             onToast?.(GIFT_QUIPS[giftQuipIdx % GIFT_QUIPS.length]);
             giftQuipIdx++;
           } else if (hb.id === 'cat') {
             roomAnim.catMood = 1;
-            spawnParticles?.(nx * vW, (ny - 0.03) * vH, 'coral', 12);
-            spawnBubble?.(nx * vW, (ny - 0.06) * vH, 'heart');
+            spawnParticles?.(ax, ay, 'coral', 12);
+            spawnBubble?.(ax, ay, 'heart');
           } else if (hb.id === 'clock') {
             roomAnim.cuckooPop = 1;
-            spawnParticles?.(nx * vW, ny * vH, 'gold', 10);
-            spawnBubble?.(nx * vW, (ny - 0.06) * vH, 'note');
+            spawnParticles?.(ax, ay, 'gold', 10);
+            spawnBubble?.(ax, ay, 'note');
           } else if (hb.id === 'window') {
             roomAnim.windowMeteor = 1;
-            spawnParticles?.(nx * vW, ny * vH, 'frost', 14);
+            spawnParticles?.(ax, ay, 'frost', 14);
           } else if (hb.id === 'hearth') {
             roomAnim.fireBoost = 1;
-            spawnParticles?.(nx * vW, ny * vH, mood.heatMood > 0.75 ? 'coral' : 'gold', 20);
+            spawnParticles?.(ax, ay, mood.heatMood > 0.75 ? 'coral' : 'gold', 20);
           } else if (hb.id.startsWith('player-')) {
             roomAnim.playerJump = 1;
-            spawnParticles?.(nx * vW, (ny - 0.03) * vH, 'gold', 12);
-            spawnBubble?.(nx * vW, (ny - 0.08) * vH, 'heart');
+            jumpedPlayer = Number(hb.id.slice(7));
+            spawnParticles?.(ax, ay, 'gold', 12);
+            spawnBubble?.(ax, ay, 'heart');
           }
           return hb.id;
         }

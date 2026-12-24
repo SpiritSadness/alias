@@ -2,9 +2,9 @@
   "appId": "app.unify.party",
   "appName": "Игролампа",
   "webDir": "dist",
-  "backgroundColor": "#182447",
+  "backgroundColor": "#1b4142",
   "android": {
-    "backgroundColor": "#182447",
+    "backgroundColor": "#1b4142",
     "allowMixedContent": false
   }
 }

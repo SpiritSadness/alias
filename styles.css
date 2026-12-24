@@ -2806,30 +2806,86 @@ dialog::backdrop {
   --unify-panel-border: #d95a72;
 }
 
-/* A single compositor-friendly veil covers the viewport, including the
-   foreground effects canvas. Only a settled scene appears on either side. */
-body::after {
-  content: '';
+/* Directional film strip: one complete, opaque interlude. The pixel night
+   trail travels between worlds; real scene geometries never interleave. */
+.scene-journey {
   position: fixed;
   inset: 0;
   z-index: 99;
   pointer-events: none;
-  background: #102b2d;
-  opacity: 0;
+  overflow: hidden;
+  isolation: isolate;
+  --journey-enter-x: -100%;
+  --journey-enter-y: 0%;
+  --journey-exit-x: 100%;
+  --journey-exit-y: 0%;
+  --journey-halo: #53738b;
+  color: #f5ce79;
+  background: linear-gradient(180deg,#131e36,#26354b 60%,#142b35);
+  transform: translate3d(var(--journey-enter-x),var(--journey-enter-y),0);
 }
-body.scene-switching::after {
-  transition: opacity 140ms ease-in-out;
+.scene-journey[data-direction=left]{--journey-enter-x:100%;--journey-exit-x:-100%;}
+.scene-journey[data-direction=up]{--journey-enter-x:0%;--journey-enter-y:100%;--journey-exit-x:0%;--journey-exit-y:-100%;}
+.scene-journey[data-direction=down]{--journey-enter-x:0%;--journey-enter-y:-100%;--journey-exit-x:0%;--journey-exit-y:100%;}
+.scene-journey[data-world=tod]{--journey-halo:#96644f;color:#ffd078;}
+.scene-journey[data-world=never]{--journey-halo:#487a69;color:#b8e3b0;}
+.scene-journey[data-world=danetki]{--journey-halo:#497c7d;color:#e5ca86;}
+.scene-journey[data-world=hub]{--journey-halo:#9b714f;color:#ffe0a6;}
+.journey-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(#e9cc94 0 0) 17% 18% / 3px 3px no-repeat,
+    linear-gradient(#e9cc94 0 0) 78% 12% / 5px 5px no-repeat,
+    linear-gradient(#b9ae98 0 0) 42% 26% / 3px 3px no-repeat,
+    linear-gradient(#ddc698 0 0) 86% 44% / 3px 3px no-repeat,
+    linear-gradient(#a9bdc8 0 0) 13% 48% / 4px 4px no-repeat,
+    linear-gradient(#e9cc94 0 0) 65% 38% / 3px 3px no-repeat,
+    radial-gradient(ellipse at 50% 42%,var(--journey-halo),transparent 54%),
+    repeating-linear-gradient(0deg,#00000008 0 2px,transparent 2px 6px);
 }
-body.scene-covered::after { opacity: 1; }
-.app-shell.is-world-transitioning { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) {
-  body.scene-switching::after { transition: none; opacity: 0; }
+.journey-land { position:absolute;z-index:2;inset:auto 0 0;width:100%;height:100%; }
+.scene-journey.is-entering{animation:journeyAcrossIn var(--journey-leg) cubic-bezier(.44,.07,.29,1) both;}
+.scene-journey.is-covered{transform:translate3d(0,0,0);}
+.scene-journey.is-leaving{animation:journeyAcrossOut var(--journey-leg) cubic-bezier(.65,0,.37,.93) both;}
+@keyframes journeyAcrossIn { from { transform:translate3d(var(--journey-enter-x),var(--journey-enter-y),0); } to { transform:translate3d(0,0,0); } }
+@keyframes journeyAcrossOut { from { transform:translate3d(0,0,0); } to { transform:translate3d(var(--journey-exit-x),var(--journey-exit-y),0); } }
+/* Match the live scene's travel to the intervening landscape, edge to
+   edge. Each real scene is a complete panel; never morph its objects. */
+body.scene-switching {
+  --journey-live-enter-x:-100vw;--journey-live-enter-y:0px;
+  --journey-live-exit-x:100vw;--journey-live-exit-y:0px;
+  overflow:hidden;
 }
-:root[data-calm-motion=true] body.scene-switching::after {
-  transition: none;
-  opacity: 0;
-}
+body.scene-switching[data-scene-direction=left]{--journey-live-enter-x:100vw;--journey-live-exit-x:-100vw;}
+body.scene-switching[data-scene-direction=up]{--journey-live-enter-x:0px;--journey-live-enter-y:100dvh;--journey-live-exit-x:0px;--journey-live-exit-y:-100dvh;}
+body.scene-switching[data-scene-direction=down]{--journey-live-enter-x:0px;--journey-live-enter-y:-100dvh;--journey-live-exit-x:0px;--journey-live-exit-y:100dvh;}
+body.scene-departing :is(#hub-backdrop,.winter-canvas,.fx-canvas){animation:journeyDepart var(--journey-leg) cubic-bezier(.44,.07,.29,1) both;}
+body.scene-covered :is(#hub-backdrop,.winter-canvas,.fx-canvas,.app-shell){transform:translate3d(var(--journey-live-enter-x),var(--journey-live-enter-y),0);}
+body.scene-arriving :is(#hub-backdrop,.winter-canvas,.fx-canvas){animation:journeyArrive var(--journey-leg) cubic-bezier(.65,0,.37,.93) both;}
+@keyframes journeyDepart {from{transform:translate3d(0,0,0)}to{transform:translate3d(var(--journey-live-exit-x),var(--journey-live-exit-y),0)}}
+@keyframes journeyArrive {from{transform:translate3d(var(--journey-live-enter-x),var(--journey-live-enter-y),0)}to{transform:translate3d(0,0,0)}}
+/* Navigation is not a carousel: fade it into the departing world and bring
+   the next UI back at its final position as the camera settles. */
+body.scene-departing .app-shell{animation:journeyUIDepart var(--journey-leg) ease both;}
+body.scene-covered .app-shell{transform:none;opacity:0;}
+body.scene-arriving .app-shell{animation:journeyUIArrive var(--journey-leg) ease both;}
+/* Danetki's office is DOM artwork inside the shell, not the canvas.
+   Move the complete office panel, fading only its navigation and dossier. */
+body.scene-departing .app-shell:has(.dan-shell){animation:journeyDepart var(--journey-leg) cubic-bezier(.44,.07,.29,1) both;}
+body.scene-covered .app-shell:has(.dan-shell){opacity:1;transform:translate3d(var(--journey-live-enter-x),var(--journey-live-enter-y),0);}
+body.scene-arriving .app-shell:has(.dan-shell){animation:journeyArrive var(--journey-leg) cubic-bezier(.65,0,.37,.93) both;}
+body.scene-departing .dan-shell :is(.dan-nav,.dan-dossier){animation:journeyUIDepart var(--journey-leg) ease both;}
+body.scene-covered .dan-shell :is(.dan-nav,.dan-dossier){opacity:0;}
+body.scene-arriving .dan-shell :is(.dan-nav,.dan-dossier){animation:journeyUIArrive var(--journey-leg) ease both;}
+@keyframes journeyUIDepart{0%{opacity:1}22%,100%{opacity:0}}
+@keyframes journeyUIArrive{0%,72%{opacity:0}100%{opacity:1}}
 
+.app-shell.is-world-transitioning { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .scene-journey {display:none!important;animation:none!important;} body.scene-switching :is(#hub-backdrop,.winter-canvas,.fx-canvas,.app-shell,.dan-nav,.dan-dossier){transform:none!important;animation:none!important;opacity:1!important;} }
+:root[data-calm-motion=true] .scene-journey {display:none!important;animation:none!important;}
+:root[data-calm-motion=true] body.scene-switching :is(#hub-backdrop,.winter-canvas,.fx-canvas,.app-shell){transform:none!important;animation:none!important;}
 .unify-stage-content {
   display: flex;
   flex-direction: column;
@@ -5077,11 +5133,11 @@ dialog.install-dialog .field-note {
 /* Paint only the hub; keep the actual menu, hit targets, crest and overlays
    in HTML. The illustration stays fixed during list, dialog and IME updates. */
 #hub-backdrop{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:linear-gradient(#282237,#4a3940 56%,#28202d)}
-#hub-backdrop[hidden],#hub-backdrop img[hidden]{display:none}
-#hub-backdrop img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%;image-rendering:pixelated}
-@media(orientation:landscape){#hub-backdrop img{object-position:50% 27%}}
+#hub-backdrop[hidden],#hub-backdrop :is(img,canvas)[hidden]{display:none}
+#hub-backdrop :is(img,canvas){display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%;image-rendering:pixelated}
+@media(orientation:landscape){#hub-backdrop :is(img,canvas){object-position:50% 27%}}
 
 /* A keyboard only reduces the editable area, not the scene camera. */
 html.roster-open #hub-backdrop{height:var(--roster-frame);bottom:auto}
-html.roster-open #hub-backdrop img{object-position:50% var(--roster-art-focus)}
+html.roster-open #hub-backdrop :is(img,canvas){object-position:50% var(--roster-art-focus)}
 .unify-game-cards .unify-game-emblem svg{width:24px;height:24px;}

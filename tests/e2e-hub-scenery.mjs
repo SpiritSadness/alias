@@ -36,7 +36,8 @@ try{
  assert.equal(await layer.locator('img').evaluate(i=>getComputedStyle(i).objectPosition),'50% 27%');
  const unavailable=await b.newContext({viewport:{width:320,height:568},serviceWorkers:'block',reducedMotion:'reduce'});
  await unavailable.route('**/assets/hub/*.webp',r=>r.abort());
- const m=await unavailable.newPage();await m.goto(url);await m.locator('#hub-backdrop img[hidden]').waitFor({state:'attached'});
+ const m=await unavailable.newPage();await m.goto(url);await m.waitForFunction(()=>document.documentElement.dataset.startup==='ready' && document.querySelector('#hub-backdrop').dataset.artReady==='fallback');
+ await m.locator('#hub-backdrop img[hidden]').waitFor({state:'attached'});
  assert.ok(await m.locator('.unify-launch-card').first().isVisible());await m.locator('[data-action=open-danetki]').click();await m.locator('.danetki-shell').waitFor();
  assert.deepEqual(errors,[]);await unavailable.close();await c.close();console.log('PASS five decoded offline hub paintings; stable across games, settings, landscape; missing artwork never blocks the menu');
 }finally{await b?.close();server.closeAllConnections();server.close();}

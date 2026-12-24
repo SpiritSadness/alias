@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "test:e2e": "node tests/e2e-smoke.mjs && npm run test:family && npm run test:content && npm run test:data && npm run test:mobile && npm run test:pwa && npm run test:layout && npm run test:roster && npm run test:settings && npm run test:danetki && npm run test:guides && npm run test:scene && npm run test:viewport && npm run test:scenery",
+    "test:e2e": "node tests/e2e-smoke.mjs && npm run test:family && npm run test:content && npm run test:data && npm run test:mobile && npm run test:pwa && npm run test:layout && npm run test:roster && npm run test:settings && npm run test:danetki && npm run test:guides && npm run test:scene && npm run test:viewport && npm run test:scenery && npm run test:startup && npm run test:hub-ambient && npm run test:easter-landscape",
     "test:roster": "node tests/e2e-company-roster.mjs",
     "build": "node scripts/build-dist.mjs",
     "cap:sync": "npm run build && npx cap sync android",
@@ -20,6 +20,9 @@
     "test:settings": "node tests/e2e-settings-tiles.mjs && node tests/e2e-settings-features.mjs",
     "test:danetki": "node tests/e2e-danetki.mjs && node tests/e2e-danetki-settings.mjs",
     "test:scene": "node tests/e2e-scene-transition.mjs",
+    "test:easter-landscape": "node tests/e2e-easter-landscape.mjs",
+    "test:hub-ambient": "node tests/e2e-hub-ambient.mjs",
+    "test:startup": "node tests/e2e-startup.mjs",
     "test:scenery": "node tests/e2e-hub-scenery.mjs",
     "test:viewport": "node tests/e2e-v87-viewport.mjs",
     "test:guides": "node tests/e2e-guides.mjs"

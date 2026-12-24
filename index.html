@@ -1,12 +1,26 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-startup="pending">
 <head>
   <meta charset="utf-8">
-  <meta name="unify-build" content="87">
+  <meta name="unify-build" content="88">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#182447">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://unify-content-api.andreyzabrodin1440p.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
+  <style>
+    /* Critical launch paint: identical to the native splash, before CSS or JS. */
+    html:is([data-startup="pending"],[data-startup="error"]),html:is([data-startup="pending"],[data-startup="error"]) body{background:#1b4142!important}
+    #startup-curtain{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#1b4142;color:#fff4d0;pointer-events:auto}
+    #startup-curtain svg{display:block;width:min(288px,80vw,80vh);height:auto}
+    #startup-curtain .startup-recovery{visibility:hidden;animation:startup-recover 0s 12s forwards;position:absolute;bottom:max(24px,env(safe-area-inset-bottom));text-align:center;font:16px system-ui;margin:16px}
+    @keyframes startup-recover{to{visibility:visible}}
+    #startup-curtain a{color:inherit}
+    html[data-startup="pending"] :is(#app,#winter-canvas,#fx-canvas,#hub-backdrop,.edge-pulse,#update-notice,#toast){visibility:hidden!important}
+    html[data-startup="error"] :is(#winter-canvas,#fx-canvas,#hub-backdrop,.edge-pulse){visibility:hidden!important}
+    html:is([data-startup="ready"],[data-startup="error"]) #startup-curtain{opacity:0;pointer-events:none;visibility:hidden;transition:opacity 160ms ease-out,visibility 0s 160ms}
+    @media(prefers-reduced-motion:reduce){html[data-startup="ready"] #startup-curtain{transition:none}}
+    html[data-calm-motion="true"][data-startup="ready"] #startup-curtain{transition:none}
+  </style>
   <script src="./appearance.js?v=82"></script>
   <meta name="description" content="Один телефон — игры офлайн. Alias, Правда или действие, Я никогда не… и Данетки.">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,18 +30,19 @@
   <link rel="manifest" href="./manifest.webmanifest?v=87">
   <link rel="icon" href="./icon.svg?v=87" type="image/svg+xml">
   <link rel="stylesheet" href="./assets/fonts.css?v=82">
-  <link rel="stylesheet" href="./styles.css?v=87">
+  <link rel="stylesheet" href="./styles.css?v=88">
   <link rel="stylesheet" href="./styles-danetki.css?v=87">
   <title>Игролампа: Игры для компании</title>
 </head>
 <body>
+  <div id="startup-curtain"><svg width="288" height="288" viewBox="0 0 108 108" aria-hidden="true"><g transform="translate(16.939999999999998 18.574999999999996) translate(0 0) rotate(0) scale(1.09 1.09) translate(-0 -0)"><g transform="translate(15 14) translate(0 0) rotate(0) scale(1 1) translate(-0 -0)"><g transform="translate(0 0) translate(13 21) rotate(-13) scale(1 1) translate(-13 -21)"><g transform="translate(0 0) translate(0 0) rotate(0) scale(1 1) translate(-0 -0)"><g transform="translate(0 0) translate(0 0) rotate(0) scale(1 1) translate(-0 -0)"><path fill="#0b111c" fill-opacity="1.0000" fill-rule="nonzero" d="M4 0H22V2H26V38H23V42H4V40H0V4H4Z"/><path fill="#a85749" fill-opacity="1.0000" fill-rule="nonzero" d="M4 2H22V4H24V38H21V40H4V38H2V4H4Z"/><path fill="#ffffff" fill-opacity="0.2706" fill-rule="nonzero" d="M4,4h18v2h-18z"/><path fill="#ffffff" fill-opacity="0.1333" fill-rule="nonzero" d="M4,6h2v28h-2z"/></g></g><path fill="#ffe5a0" fill-opacity="1.0000" fill-rule="nonzero" d="M5,6h3v3h-3z"/><path fill="#ffe5a0" fill-opacity="1.0000" fill-rule="nonzero" d="M18,32h3v3h-3z"/></g></g><g transform="translate(28 9) translate(0 0) rotate(0) scale(1 1) translate(-0 -0)"><g transform="translate(0 0) translate(13 21) rotate(12) scale(1 1) translate(-13 -21)"><g transform="translate(0 0) translate(0 0) rotate(0) scale(1 1) translate(-0 -0)"><g transform="translate(0 0) translate(0 0) rotate(0) scale(1 1) translate(-0 -0)"><path fill="#0b111c" fill-opacity="1.0000" fill-rule="nonzero" d="M4 0H22V2H26V38H23V42H4V40H0V4H4Z"/><path fill="#edc16a" fill-opacity="1.0000" fill-rule="nonzero" d="M4 2H22V4H24V38H21V40H4V38H2V4H4Z"/><path fill="#ffffff" fill-opacity="0.2706" fill-rule="nonzero" d="M4,4h18v2h-18z"/><path fill="#ffffff" fill-opacity="0.1333" fill-rule="nonzero" d="M4,6h2v28h-2z"/></g></g><path fill="#593c31" fill-opacity="1.0000" fill-rule="nonzero" d="M9 10H17V13H19V18H21V30H19V33H7V30H5V18H7V13H9Z"/><path fill="#fff0b6" fill-opacity="1.0000" fill-rule="nonzero" d="M10,11h6v2h-6z"/><path fill="#ffd77c" fill-opacity="1.0000" fill-rule="nonzero" d="M8,18h10v11h-10z"/><path fill="#fff3c8" fill-opacity="1.0000" fill-rule="nonzero" d="M12 19H14V22H16V28H10V24H12Z"/><path fill="#f3bb5f" fill-opacity="1.0000" fill-rule="nonzero" d="M8,31h10v1h-10z"/><path fill="#593c31" fill-opacity="1.0000" fill-rule="nonzero" d="M4,6h3v3h-3z"/><path fill="#593c31" fill-opacity="1.0000" fill-rule="nonzero" d="M19,34h2v2h-2z"/></g></g></g></svg><p class="startup-recovery">Не удалось открыть игру. <a href="./">Попробовать снова</a></p></div>
   <canvas id="winter-canvas" class="winter-canvas" aria-hidden="true"></canvas>
   <div id="hub-backdrop" aria-hidden="true" hidden><img alt="" decoding="async" draggable="false"></div>
   <div class="edge-pulse" aria-hidden="true"></div>
   <aside id="update-notice" class="update-notice" hidden aria-label="Обновление игры"><span role="status"></span><button type="button" data-update-apply>Обновить</button><button type="button" data-update-later>Позже</button></aside>
-  <div id="app" class="app-shell"></div>
+  <div id="app" class="app-shell" inert></div>
   <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./entry.js?v=87"></script>
+  <script type="module" src="./entry.js?v=88"></script>
 </body>
 </html>

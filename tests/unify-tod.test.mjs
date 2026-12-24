@@ -265,7 +265,11 @@ test('createUnifySceneEngine handles 2D Lakeside world transition and Never Have
   engine.advanceTimers(0.05, false);
   engine.drawWorld(ctx, 240, 420, 0.016, 1.5, false, false);
 
-  const hitWater = engine.interactAtVirtual(120, 140, 240, 420);
+  // The old expansive water hitbox gave an effect in empty space. Require a tap
+  // on the visible ripple rendered at (130,150), with the former blank point inert.
+  assert.equal(engine.interactAtVirtual(120, 140, 240, 420), null);
+  assert.equal(events.length, 0);
+  const hitWater = engine.interactAtVirtual(130, 150, 240, 420);
   assert.equal(hitWater, 'water');
   assert.ok(events.some(([t, v]) => t === 'particles' && v === 'frost'));
   assert.ok(events.some(([t, v]) => t === 'bubble' && v === 'note'));

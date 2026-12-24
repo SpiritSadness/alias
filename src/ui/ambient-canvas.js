@@ -1,4 +1,4 @@
-import { createUnifySceneEngine } from './unify-scene.js?v=86';
+import { createUnifySceneEngine } from './unify-scene.js?v=88';
 
 /**
  * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:
@@ -10,6 +10,7 @@ import { createUnifySceneEngine } from './unify-scene.js?v=86';
 export function createWinterCanvas(canvas, fxCanvas = null) {
   const noop = {
     setScene() {},
+    settleStartupScene() {},
     setStaticBackdrop() {},
     setWorldPos() {},
     getWorldPos() { return { x: 0, y: 0 }; },
@@ -55,8 +56,8 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   let catJumpVel = 0;
   let catJumpY = 0;
 
-  // Scripted 2D camera spring state (pan gently down into village on launch)
-  const cam = { x: 0, y: 42, zoom: 1.0, tx: 0, ty: 0, tzoom: 1.0 };
+  // Scripted 2D camera spring state
+  const cam = { x: 0, y: 0, zoom: 1.0, tx: 0, ty: 0, tzoom: 1.0 };
 
   const CLOUD_PRESETS = [
     { x: 18, y: 112, w: 54, speed: 3.2 },
@@ -116,7 +117,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     target.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
+  let hitFrame = null;
   function resize() {
+    hitFrame = null;
+    bubbles.length = 0;
+    particles.length = 0;
     screenW = Math.max(1, window.innerWidth);
     const pinnedHeight = Number.parseFloat(window.document?.documentElement?.style.getPropertyValue('--roster-frame'));
     screenH = Math.max(1, pinnedHeight || window.innerHeight);
@@ -245,8 +250,9 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       }
     }
 
-    const celestialX = Math.round(vW * 0.80 + cam.x * 0.08);
-    const celestialY = Math.round(vH * (scene === 'home' ? 0.27 : 0.13) + cam.y * 0.08);
+    const homeNight = scene === 'home' && !light;
+    const celestialX = Math.round(vW * (homeNight ? 0.86 : 0.80) + cam.x * 0.08);
+    const celestialY = Math.round(vH * (homeNight ? 0.30 : scene === 'home' ? 0.27 : 0.13) + cam.y * 0.08);
 
     if (light) {
       // Bright winter pixel sun in morning sky
@@ -260,6 +266,8 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       for (const s of STARS) {
         const sx = (s.x / 256) * vW;
         const sy = (s.y / 520) * vH + cam.y * 0.12;
+        // Leave the plaque and the ribbon a quieter pocket of sky.
+        if (homeNight && sy > vH * 0.105 && sy < vH * 0.25 && s.phase % 2 < 1) continue;
         const pulse = Math.sin(elapsed * 2.1 + s.phase);
         if (pulse < -0.55) continue;
         pxRect(sx, sy, s.bright ? 2 : 1, s.bright ? 2 : 1, s.bright ? '#fff6bd' : '#e6f2ff');
@@ -279,18 +287,21 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       pxRect(celestialX + 1, celestialY - 7, 6, 9, skyBands[1]);
 
       // Waving pixel aurora curtain
-      const ribbonStart = Math.round(vW * 0.12 + cam.x * 0.14);
-      const cols = 24;
-      const colW = Math.max(3, Math.round((vW * 0.76) / cols));
-      const baseY = Math.round(vH * 0.15 + cam.y * 0.16);
+      const ribbonStart = Math.round(vW * (homeNight ? 0.08 : 0.12) + cam.x * 0.14);
+      const cols = homeNight ? Math.max(24, Math.round(vW * .64 / 3)) : 24;
+      const colW = homeNight ? 3 : Math.max(3, Math.round((vW * 0.76) / cols));
+      // On Alias home, show the aurora BELOW the wooden plaque, not behind it.
+      const baseY = Math.round(vH * (homeNight ? 0.265 : 0.15) + cam.y * 0.16);
       for (let i = 0; i < cols; i++) {
         const wave = Math.sin(elapsed * 0.85 + i * 0.42);
         const cx = ribbonStart + i * colW;
-        const cy = baseY + Math.round(wave * 6);
+        const cy = baseY + Math.round(wave * (homeNight ? 8 : 6));
         const ch = 8 + Math.round((Math.cos(elapsed * 1.1 + i * 0.55) + 1) * 4);
-        const alpha = 0.08 + ((Math.sin(elapsed * 1.4 + i * 0.35) + 1) * 0.055);
-        pxRect(cx, cy, colW - 1, ch, `rgba(116, 236, 206, ${alpha.toFixed(2)})`);
-        pxRect(cx, cy + 2, colW - 1, Math.max(3, ch - 4), `rgba(156, 248, 224, ${(alpha * 0.85).toFixed(2)})`);
+        const fade = homeNight ? Math.sin(Math.PI * (i + 1) / (cols + 1)) : 1;
+        const alpha = (homeNight ? 0.12 + fade * .24 : 0.08 + ((Math.sin(elapsed * 1.4 + i * 0.35) + 1) * 0.055)) * fade;
+        const width = homeNight ? colW : colW - 1;
+        pxRect(cx, cy, width, ch, `rgba(116, 236, 206, ${alpha.toFixed(2)})`);
+        pxRect(cx, cy + 2, width, Math.max(3, ch - 4), `rgba(156, 248, 224, ${(alpha * 0.85).toFixed(2)})`);
       }
 
       // Occasional pixel shooting star across the night sky
@@ -326,14 +337,16 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     const cMain = light ? '#f8fbff' : '#cfe3f6';
     const cTop = light ? '#ffffff' : '#eef6fd';
     const cShade = light ? '#bed5f0' : '#9ab8dc';
-    for (const cl of CLOUD_PRESETS) {
+    for (const [index, cl] of CLOUD_PRESETS.entries()) {
       if (!reduceMotion()) cl.x += cl.speed * dt;
       if (cl.x > vW + 24) cl.x = -cl.w - 14;
       const cx = cl.x + cam.x * 0.22;
-      const cy = (cl.y / 520) * vH + cam.y * 0.22;
-      pxRect(cx, cy + 4, cl.w, 7, cShade);
-      pxRect(cx + 3, cy + 2, cl.w - 6, 8, cMain);
-      pxRect(cx + 8, cy - 1, cl.w - 16, 5, cTop);
+      const quietHome = scene === 'home' && !light;
+      if (quietHome && index % 2) continue;
+      const cy = (quietHome ? 0.325 + index * 0.012 : cl.y / 520) * vH + cam.y * 0.22;
+      pxRect(cx, cy + 4, cl.w, 7, quietHome ? '#7183a5' : cShade);
+      pxRect(cx + 3, cy + 2, cl.w - 6, 8, quietHome ? '#94aec8' : cMain);
+      pxRect(cx + 8, cy - 1, cl.w - 16, 5, quietHome ? '#b5cbe0' : cTop);
     }
 
     const birdCol = light ? '#344c7a' : '#202d50';
@@ -506,13 +519,18 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     drawPine(vW * 0.95 + cam.x, groundY + 18, 0.9, false, light);
 
     const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
+    function pineZone(x,y,sc) {
+      const parts = [{x:x-2*sc,y:y-4*sc,w:5*sc,h:7*sc}, {x:x-4.5*sc,y:y-46*sc,w:9*sc,h:11*sc}];
+      for(let t=0;t<5;t++){const half=(10-t*2)*sc; parts.push({x:x-half,y:y-(10+t*6.5)*sc,w:half*2,h:6.5*sc});}
+      return {parts, ax:x, ay:y-41*sc};
+    }
     if (isVictory) {
       drawPine(vW * 0.5 + cam.x, groundY + 26, 1.9, true, light);
       hitZones.cabin = { x: 0, y: 0, w: 0, h: 0 };
       hitZones.snowman = { x: 0, y: 0, w: 0, h: 0 };
       hitZones.cat = { x: 0, y: 0, w: 0, h: 0 };
       hitZones.owl = { x: 0, y: 0, w: 0, h: 0 };
-      hitZones.tree = { x: vW * 0.5 - 26, y: groundY - 64, w: 52, h: 96 };
+      hitZones.tree = pineZone(vW*0.5+cam.x,groundY+26,1.9);
       return;
     }
 
@@ -584,7 +602,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       const col = ((Math.floor(bx / 8) + eaveShift) % 2 === 0) ? '#ff595e' : '#ffe16b';
       pxRect(bx, hy + 1, 2, 2, col);
     }
-    hitZones.cabin = { x: hx - 6, y: hy - 32, w: hw + 12, h: hh + 34 };
+    hitZones.cabin = { parts:[{x:hx,y:hy,w:hw,h:hh},{x:hx-5,y:hy-15,w:hw+10,h:17},{x:hx+5,y:hy-23,w:hw-10,h:6},{x:chimX,y:chimY-2,w:12,h:20}], ax:hx+hw/2, ay:hy-23 };
 
     // Ginger pixel cat curled up by cabin doorway
     const cx = hx + 55;
@@ -599,7 +617,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     }
     const tailWag = Math.sin(elapsed * 3.4) > 0 ? -1 : 1;
     pxRect(cx + 7, cy - 3 + tailWag, 3, 2, '#d16a24');
-    hitZones.cat = { x: cx - 5, y: cy - 16, w: 18, h: 20 };
+    hitZones.cat = { x:cx, y:cy-12,w:10,h:12,ax:cx+3,ay:cy-12 };
 
     // Symmetrical warm lanterns framing the village courtyard
     drawLantern(Math.round(pX - 24), groundY + 11, light);
@@ -615,7 +633,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     pxRect(tx - 24, ty + 1, 10, 2, '#ffe16b');
     pxRect(tx + 16, ty, 9, 7, '#2e7d44');
     pxRect(tx + 19, ty, 2, 7, '#ff6464');
-    hitZones.tree = { x: tx - 26, y: ty - 86, w: 52, h: 92 };
+    hitZones.tree = pineZone(tx,ty,1.9);
 
     // Snowy owl perched on right fence post
     const ox = Math.round(vW * 0.62 + cam.x + 1);
@@ -633,7 +651,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       pxRect(ox - 4, oy - 7, 2, 4, '#dbe7f5');
       pxRect(ox + 4, oy - 7, 2, 4, '#dbe7f5');
     }
-    hitZones.owl = { x: ox - 8, y: oy - 18, w: 20, h: 22 };
+    hitZones.owl = {x:ox-4,y:oy-12,w:10,h:11,ax:ox+1,ay:oy-12};
 
     // Pixel Snowman with interactive bounce top hat!
     const smX = Math.round(pX - 5);
@@ -651,7 +669,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     const hatY = smY - 24 + breathe + snowmanHopY;
     pxRect(smX - 4, hatY, 11, 2, '#2d3142');
     pxRect(smX - 2, hatY - 5, 7, 5, '#2d3142');
-    hitZones.snowman = { x: smX - 10, y: smY - 32, w: 22, h: 36 };
+    hitZones.snowman = {parts:[{x:smX-5,y:smY-12,w:12,h:12},{x:smX-3,y:smY-21+breathe,w:9,h:9},{x:smX-4,y:hatY,w:11,h:2},{x:smX-2,y:hatY-5,w:7,h:5}],ax:smX+1,ay:hatY-5};
 
     // Floating golden fireflies near the Winter Star tree
     if (!light) {
@@ -716,6 +734,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
       if (!unify.isAliasSettled()) {
         unify.drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion(), light);
+        hitFrame = { alias: false, zoom: 1 };
         drawBubbles(dt);
       } else {
         ctx.save();
@@ -732,6 +751,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
         const groundY = Math.round(vH * groundRatio + cam.y * 0.7);
         drawMountains(groundY, light);
         drawSceneObjects(dt, groundY, light);
+        hitFrame = { alias: true, zoom: cam.zoom };
 
         // Two-depth pixel snow drift (accelerates smoothly during countdown or urgent final 10s)
         const stormBoost = scene === 'countdown' ? 3.2 : isUrgent ? 2.4 : 1.0;
@@ -823,16 +843,24 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   resize();
   start();
 
-  const inside = (z, x, y) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
+  const inside = (z, x, y) => z.parts ? z.parts.some(p=>inside(p,x,y)) : z.w>0 && z.h>0 && x>=z.x && x<z.x+z.w && y>=z.y && y<z.y+z.h;
+  const clearHitFrame = () => { hitFrame=null; bubbles.length=0; particles.length=0; };
 
   return {
     setStaticBackdrop(next) {
       if (staticBackdrop === next) return;
       staticBackdrop = next;
+      clearHitFrame();
       if (!document.hidden) start();
+    },
+    settleStartupScene() {
+      clearHitFrame();
+      updateCameraTargets();
+      cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tzoom;
     },
     setScene(nextScene) {
       const next = nextScene || 'home';
+      if (next !== scene) clearHitFrame();
       if (next !== scene && !['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(next)) { fireworks.length = 0; particles.length = 0; celebrationEnd = 0; }
       if (next !== scene && ['finished', 'roundFinished', 'roundResult'].includes(next)) {
         celebrationEnd = performance.now() + 2600;
@@ -842,6 +870,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       scene = next;
     },
     setWorldPos(targetPos, durationMs = 0, onArrive = null) {
+      clearHitFrame();
       unify.transitionTo(targetPos, durationMs, onArrive);
     },
     getWorldPos() {
@@ -882,46 +911,33 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       spawnPixelParticles(vW * 0.5, vH * 0.35, 'win', Math.min(40, count));
     },
     interactAt(clientX, clientY, onToast = null) {
+      if (!hitFrame || staticBackdrop || document.hidden) return null;
       const rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
-      const vx = ((clientX - rect.left) / rect.width) * vW;
-      const vy = ((clientY - rect.top) / rect.height) * vH;
-      if (!unify.isAliasSettled()) {
+      if (!rect.width || !rect.height || clientX<rect.left || clientX>=rect.right || clientY<rect.top || clientY>=rect.bottom) return null;
+      let vx = ((clientX - rect.left) / rect.width) * vW;
+      let vy = ((clientY - rect.top) / rect.height) * vH;
+      if (!hitFrame.alias) {
+        if (unify.isAliasSettled()) return null;
         return unify.interactAtVirtual(vx, vy, vW, vH, onToast);
       }
-      if (inside(hitZones.cat, vx, vy)) {
-        catJumpVel = -54;
-        catJumpY = -1;
-        spawnPixelParticles(hitZones.cat.x + 8, hitZones.cat.y + 8, 'coral', 12);
-        spawnBubble(hitZones.cat.x + 8, hitZones.cat.y - 4, 'heart');
-        return 'cat';
-      }
-      if (inside(hitZones.owl, vx, vy)) {
-        owlFlutter = 1.2;
-        spawnPixelParticles(hitZones.owl.x + 8, hitZones.owl.y + 8, 'frost', 14);
-        spawnBubble(hitZones.owl.x + 8, hitZones.owl.y - 6, 'note');
-        return 'owl';
-      }
-      if (inside(hitZones.tree, vx, vy)) {
-        treeFlashTimer = 1.6;
-        spawnPixelParticles(hitZones.tree.x + hitZones.tree.w * 0.5, hitZones.tree.y + 18, 'gold', 24);
-        spawnBubble(hitZones.tree.x + hitZones.tree.w * 0.5, hitZones.tree.y + 8, 'star');
-        return 'tree';
-      }
-      if (inside(hitZones.snowman, vx, vy)) {
-        snowmanHopVel = -56;
-        snowmanHopY = -1;
-        spawnPixelParticles(hitZones.snowman.x + 10, hitZones.snowman.y + 8, 'frost', 18);
-        spawnBubble(hitZones.snowman.x + 10, hitZones.snowman.y - 4, 'heart');
-        return 'snowman';
-      }
-      if (inside(hitZones.cabin, vx, vy)) {
-        roofBounce = 1.5;
-        spawnPixelParticles(hitZones.cabin.x + hitZones.cabin.w * 0.72, hitZones.cabin.y + 8, 'gold', 14);
-        spawnBubble(hitZones.cabin.x + hitZones.cabin.w * 0.45, hitZones.cabin.y, 'note');
-        return 'cabin';
-      }
-      return null;
+      if (!unify.isAliasSettled()) return null;
+      const z=hitFrame.zoom, mx=vW/2, my=vH/2;
+      vx=mx+(vx-mx)/z; vy=my+(vy-my)/z;
+      // The foreground particle canvas is not camera-transformed; project its
+      // origin back to the same visible point. Bubble canvas already has zoom.
+      const activate = (id, tone, n, kind, animate) => {
+        const h=hitZones[id]; if(!inside(h,vx,vy)) return null;
+        animate();
+        spawnPixelParticles(mx+(h.ax-mx)*z,my+(h.ay-my)*z,tone,n);
+        spawnBubble(h.ax,h.ay,kind);
+        return id;
+      };
+      return activate('snowman','frost',18,'heart',()=>{snowmanHopVel=-56;snowmanHopY=-1;})
+        || activate('owl','frost',14,'note',()=>{owlFlutter=1.2;})
+        || activate('cat','coral',12,'heart',()=>{catJumpVel=-54;catJumpY=-1;})
+        || activate('tree','gold',24,'star',()=>{treeFlashTimer=1.6;})
+        || activate('cabin','gold',14,'note',()=>{roofBounce=1.5;})
+        || null;
     },
     destroy() {
       stop();

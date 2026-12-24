@@ -8,10 +8,10 @@ const browser=await chromium.launch({executablePath:findChromeExecutable(),chrom
 const dest=process.env.SCENE_EVIDENCE;
 if(dest) await mkdir(dest,{recursive:true});
 const routes=[
-  ['open-alias','[data-action=new-game]'],
-  ['open-tod','[data-action=tod-start-table]'],
-  ['open-never','[data-action=never-start]'],
-  ['open-danetki','.danetki-shell']
+  ['open-alias','[data-action=new-game]','alias','left','right'],
+  ['open-tod','[data-action=tod-start-table]','tod','right','left'],
+  ['open-never','[data-action=never-start]','never','down','up'],
+  ['open-danetki','.danetki-shell','danetki','up','down']
 ];
 try {
  for(const [w,h,mode] of [[393,873,'normal'],[320,568,'normal'],[393,873,'calm'],[393,873,'reduce']]){
@@ -27,13 +27,13 @@ try {
   const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));p.setDefaultTimeout(7500);
   await p.goto(url);await p.locator('[data-action=open-alias]').waitFor();
   await p.evaluate(()=>document.fonts.ready);
-  for(const [action,target] of routes){
-    for(const [currentAction,nextSelector] of [[action,target],['back-unify','[data-action=open-alias]']]){
+  for(const [action,target,world,direction,reverse] of routes){
+    for(const [currentAction,nextSelector,nextWorld,nextDirection] of [[action,target,world,direction],['back-unify','[data-action=open-alias]','hub',reverse]]){
       await p.evaluate(()=>{
         window.sceneTrace=[];
         const body=document.body,root=document.querySelector('#app');
         window.sceneObserver?.disconnect();
-        window.sceneObserver = new MutationObserver(()=>sceneTrace.push({covered:body.classList.contains('scene-covered'),switching:body.classList.contains('scene-switching'),inert:root.inert,opacity:Number(getComputedStyle(body,'::after').opacity),time:performance.now()}));
+        window.sceneObserver = new MutationObserver(()=>{const j=document.querySelector('.scene-journey'); sceneTrace.push({covered:body.classList.contains('scene-covered'),switching:body.classList.contains('scene-switching'),inert:root.inert,world:j?.dataset.world,direction:j?.dataset.direction,transform:j?getComputedStyle(j).transform:null,entry:root.querySelector('[data-action=open-alias]')!==null,time:performance.now()});});
         sceneObserver.observe(body,{attributes:true,attributeFilter:['class']});
         sceneObserver.observe(root,{attributes:true,childList:true});
       });
@@ -41,15 +41,14 @@ try {
       await hit.click();
       if(dest&&mode==='normal'&&w===393){
         const samples=[];
-        // Capture visible frame sequence (not a synthetic renderer).
-        await p.waitForTimeout(45);
-        for(let i=0;i<3;i++){
-          const desc=await p.evaluate(()=>({opacity:Number(getComputedStyle(document.body,'::after').opacity),inert:document.querySelector('#app').inert}));
+        // Real compositor frames, including a full-coverage swap.
+        for(const [i,delay] of [130,250,265,280,280].entries()){
+          await p.waitForTimeout(delay);
+          const desc=await p.evaluate(()=>{const j=document.querySelector('.scene-journey');return {transform:j?getComputedStyle(j).transform:null,phase:j?.className,inert:document.querySelector('#app').inert};});
           samples.push(desc);
           await p.screenshot({path:dest+'/'+action+'-'+currentAction+'-'+i+'.png'});
-          await p.waitForTimeout(30);
         }
-        console.log(currentAction+' frame opacity '+JSON.stringify(samples));
+        console.log(currentAction+' frame sequence '+JSON.stringify(samples));
       }
       await p.locator(nextSelector).waitFor();
       await p.waitForFunction(()=>!document.querySelector('#app').inert&&!document.body.classList.contains('scene-switching'));
@@ -58,10 +57,38 @@ try {
         assert.ok(trace.some(x=>x.inert&&x.covered&&x.switching),JSON.stringify(trace));
         assert.ok(trace.some(x=>x.inert&&!x.covered&&x.switching),JSON.stringify(trace));
         assert.ok(trace.at(-1)&&!trace.at(-1).inert&&!trace.at(-1).switching,JSON.stringify(trace));
-        const first=trace.find(x=>x.covered);
-        assert.ok(trace.at(-1).time-first.time<1200,'Scene curtain remains active too long');
+        const first=trace.find(x=>x.switching);
+        const covered=trace.find(x=>x.covered);
+        assert.equal(covered.transform,'matrix(1, 0, 0, 1, 0, 0)');
+        assert.equal(covered.world,nextWorld);
+        assert.equal(covered.direction,nextDirection);
+        assert.equal(covered.entry,nextWorld==='hub');
+        assert.ok(trace.at(-1).time-first.time>=1200&&trace.at(-1).time-first.time<1900,'Journey duration outside 1200–1900ms');
+        assert.equal(await p.locator('.scene-journey').count(),0);
       }else assert.ok(!trace.some(x=>x.switching||x.inert),'Motion reduction should skip the scene curtain');
     }
+  }
+  if(mode==='normal'){
+    // Danetki's real backdrop is inline DOM artwork, not the ambient canvas.
+    // It must slide with the world while only navigation/dossier fade away.
+    await p.locator('[data-action=open-danetki]').click();
+    await p.waitForFunction(()=>{
+      const body=document.body,root=document.querySelector('#app'),nav=root.querySelector('.dan-nav');
+      return body.classList.contains('scene-arriving')&&nav&&
+        Number(getComputedStyle(nav).opacity)<.02&&
+        Number(getComputedStyle(root).opacity)===1&&
+        getComputedStyle(root).transform!=='none';
+    });
+    await p.waitForFunction(()=>!document.querySelector('.scene-journey'));
+    await p.locator('[data-action=back-unify]:visible').click();
+    await p.waitForFunction(()=>{
+      const body=document.body,root=document.querySelector('#app'),nav=root.querySelector('.dan-nav');
+      return body.classList.contains('scene-departing')&&nav&&
+        Number(getComputedStyle(nav).opacity)<.02&&
+        Number(getComputedStyle(root).opacity)===1&&
+        getComputedStyle(root).transform!=='none';
+    });
+    await p.waitForFunction(()=>!document.querySelector('.scene-journey'));
   }
   if(mode==='normal'){
     // Simulate an interruption after the tap but before the destination paints.

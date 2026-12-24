@@ -1,3 +1,4 @@
+import { finishStartup } from './startup.js?v=88';
 // An embedded copy never opens storage, starts a game or registers a worker.
 if (window.self !== window.top) {
   const panel = document.createElement('main');
@@ -12,9 +13,11 @@ if (window.self !== window.top) {
   link.rel = 'noopener noreferrer';
   panel.append(title,link);
   document.querySelector('#app').replaceChildren(panel);
+  void finishStartup();
 } else {
-  import('./app.js?v=87').catch(error => {
+  import('./app.js?v=88').catch(error => {
     console.error(error);
     document.querySelector('#app').textContent = 'Не удалось загрузить игру. Обновите страницу.';
+    void finishStartup({failed:true});
   });
 }
