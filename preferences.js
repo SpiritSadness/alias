@@ -202,7 +202,19 @@ const melodies = {
   ]
 };
 
-export function playSound(kind = 'tap') {
+// Decorative object hits are gameplay feedback, not interface button taps.
+// Reuse the app's established cues and keep their volume independent of UI.
+const SCENE_CUE = Object.freeze({
+  cat:'tick', snowman:'tick', cabin:'turn', owl:'bell', tree:'bell',
+  gifts:'win', clock:'bell', window:'bell', hearth:'swoosh',
+  sky:'bell', water:'bell', radio:'turn', campfire:'swoosh'
+});
+export function playSceneSound(hit) {
+  if (!hit || !soundEnabled || volumes.masterVolume === 0 || volumes.effectsVolume === 0) return false;
+  const cue = hit.startsWith('player-') ? 'tick' : (SCENE_CUE[hit] || 'tick');
+  return playSound(cue, 'effects');
+}
+export function playSound(kind = 'tap', channel = ['tap','swoosh'].includes(kind) ? 'button' : 'effects') {
   if (!soundEnabled || typeof document === 'undefined' || document.hidden) return;
   unlockAudio();
   if (!audioContext) return;
@@ -221,7 +233,7 @@ export function playSound(kind = 'tap') {
       gain.gain.setValueAtTime(0, now + note.d);
       gain.gain.linearRampToValueAtTime(note.gain ?? 0.24, now + note.d + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0012, now + note.d + note.dur);
-      oscillator.connect(gain).connect(['tap', 'swoosh'].includes(kind) ? buttonGain : effectsGain);
+      oscillator.connect(gain).connect(channel === 'button' ? buttonGain : effectsGain);
       oscillator.start(now + note.d);
       oscillator.stop(now + note.d + note.dur + 0.02);
       oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };

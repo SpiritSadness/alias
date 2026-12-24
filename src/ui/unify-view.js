@@ -2,7 +2,7 @@ import { renderGameGuide } from './game-guides.js?v=87';
 import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=86';
 import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=86';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
-import { esc } from './dom.js?v=87';
+import { esc } from './dom.js?v=90';
 import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=82';
 
 const ICONS = {
@@ -283,16 +283,20 @@ const HUB_GAME_ICONS = Object.freeze({
 export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164, neverCardsTotal = 150, companyPlayers = [], onboarding = false, soundEnabled = true, isOnline = false, settings = {}, plusCatalog = [], resetDataConfirm = false, installHtml = '', transitioning = false } = {}) {
   const trCls = transitioning ? ' is-transitioning' : '';
   const company = formatCompanySummary(companyPlayers);
-  const aliasSub = isOnline ? 'Команды, пары' : `Команды, пары · ${pluralWordsRu(aliasWordsCount)}`;
-  const todSub = isOnline ? 'От 2 игроков' : `От 2 игроков · ${pluralCardsRu(todCardsTotal)}`;
-  const neverSub = isOnline ? 'Для компании' : `Для компании · ${pluralCardsRu(neverCardsTotal)}`;
+  // Preserve the measured line box when asynchronous health checks switch
+  // between the online catalogue and local counts. Reserved text is invisible,
+  // excluded from accessibility, and never presented as an online card count.
+  const caption = (label, count) => {
+    const offline = `${label} · ${count}`;
+    return `<span class="unify-launch-caption"><span>${isOnline ? label : offline}</span>${isOnline ? `<span class="unify-caption-reserve" aria-hidden="true">${offline}</span>` : ''}</span>`;
+  };
   return `<div class="unify-shell${trCls}">
     <button class="unify-hero" type="button" data-action="celebrate-unify" aria-label="Игролампа">
       <img class="unify-crest" src="./icon.svg?v=87" width="44" height="44" alt="" aria-hidden="true">
       <span class="unify-wordmark">Игролампа</span>
     </button>
     <div class="unify-sky-window is-hub-sky" aria-hidden="true"></div>
-    <section class="unify-hub-dock unify-stage-content">
+    <section class="unify-hub-dock">
       <div class="unify-hub-panel">
         <span class="sign-nail n-tl" aria-hidden="true"></span>
         <span class="sign-nail n-tr" aria-hidden="true"></span>
@@ -312,7 +316,7 @@ export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164
               <span class="unify-game-emblem">${HUB_GAME_ICONS.alias}</span>
               <div class="unify-launch-info">
                 <strong>Alias</strong>
-                <span>${aliasSub}</span>
+                ${caption('Команды, пары', pluralWordsRu(aliasWordsCount))}
               </div>
             </div>
             <span class="unify-launch-arrow" aria-hidden="true">${ICONS.next}</span>
@@ -322,7 +326,7 @@ export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164
               <span class="unify-game-emblem">${HUB_GAME_ICONS.tod}</span>
               <div class="unify-launch-info">
                 <strong>Правда или действие</strong>
-                <span>${todSub}</span>
+                ${caption('От 2 игроков', pluralCardsRu(todCardsTotal))}
               </div>
             </div>
             <span class="unify-launch-arrow" aria-hidden="true">${ICONS.next}</span>
@@ -332,7 +336,7 @@ export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164
               <span class="unify-game-emblem">${HUB_GAME_ICONS.never}</span>
               <div class="unify-launch-info">
                 <strong>Я никогда не…</strong>
-                <span>${neverSub}</span>
+                ${caption('Для компании', pluralCardsRu(neverCardsTotal))}
               </div>
             </div>
             <span class="unify-launch-arrow" aria-hidden="true">${ICONS.next}</span>
@@ -352,7 +356,7 @@ export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164
           </span>
           <span class="unify-company-arrow" aria-hidden="true">${ICONS.next}</span>
         </button>
-        ${isOnline ? '' : '<p class="unify-offline-note">Офлайн · локальная база</p>'}
+        <p class="unify-offline-note${isOnline ? ' unify-note-reserve' : ''}"${isOnline ? ' aria-hidden="true"' : ''}>Офлайн · локальная база</p>
       </div>
     </section>
     ${renderCompanyModal(companyPlayers, { onboarding })}

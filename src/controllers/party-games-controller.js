@@ -1,4 +1,4 @@
-import { showCompanyDialog } from '../ui/company-viewport.js?v=87';
+import { showCompanyDialog } from '../ui/company-viewport.js?v=90';
 import { visibleCustomCards } from '../services/family-policy.js?v=82';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
 import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=82';
@@ -254,9 +254,8 @@ export function createPartyGamesController({
     tod.timerEndsAt = tod.timerRunning ? Date.now() + PARTY_TIMER_SECONDS * 1000 : 0;
   }
 
-  function syncScene() {
+  function syncScene(view = getView()) {
     enforceFamilyFilter();
-    const view = getView();
     const isNever = view === 'never-setup' || view === 'never-play';
     const sceneHeat = isNever
       ? (never.vibe === 'spicy' ? 'hot' : never.vibe === 'company' ? 'chill' : 'party')

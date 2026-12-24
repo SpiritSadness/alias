@@ -1,5 +1,5 @@
 import { computeLibraryStats } from '../engine/match-stats.js?v=82';
-import { PIXEL_SNOW_CAP, PX_CHART, PX_TRASH, PX_TROPHY, esc, renderHeader } from './dom.js?v=87';
+import { PIXEL_SNOW_CAP, PX_CHART, PX_TRASH, PX_TROPHY, esc, renderHeader } from './dom.js?v=90';
 
 function formatMatchDate(iso) {
   if (!iso) return '';
@@ -82,6 +82,7 @@ export function renderStatsView({ matchHistory = [] }) {
   return `${renderHeader('stats', 'Статистика')}<main class="library-page">
     <section class="sd-panel library-panel">
       ${PIXEL_SNOW_CAP}
+      <div class="library-scroll">
       <div class="stats-kpi-grid">
         <div class="stats-kpi"><strong>${summary.totalRecorded}</strong><span>Партий</span></div>
         <div class="stats-kpi"><strong>${summary.totalGuessed}</strong><span>Угадано</span></div>
@@ -89,6 +90,7 @@ export function renderStatsView({ matchHistory = [] }) {
       </div>
       ${leadersHtml}
       ${listHtml}
+      </div>
     </section>
   </main>
   <dialog class="sd-panel sheet-dialog" id="clear-stats-dialog" aria-labelledby="clear-stats-title">

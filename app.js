@@ -1,7 +1,7 @@
-import { finishStartup } from './startup.js?v=89';
+import { finishStartup } from './startup.js?v=90';
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
 import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=86';
-import { renderDanetkiView } from './src/ui/danetki-view.js?v=89';
+import { renderDanetkiView } from './src/ui/danetki-view.js?v=90';
 import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=86';
 import { readHistoryFile } from './history.js?v=82';
 import { createAliasFamilyGuard } from './src/services/family-policy.js?v=82';
@@ -16,9 +16,9 @@ import {
 } from './storage.js?v=82';
 import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=87';
 import {
-  togglePreference, resetLivePreferences, unlockAudio, playSound, isSoundEnabled,
+  togglePreference, resetLivePreferences, unlockAudio, playSound, playSceneSound, isSoundEnabled,
   setAmbientEnabled, setAudioVolumes, syncAudioVisibility
-} from './preferences.js?v=86';
+} from './preferences.js?v=90';
 import { teamColor, selectedCategories, isAliasWord } from './game-rules.js?v=82';
 import {
   pauseGame, readCheckpoint, restoreGame, gameIdentity
@@ -42,9 +42,9 @@ import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content
 import { createEntitlementService } from './src/services/entitlements.js?v=87';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=87';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=90';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=83';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=89';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=90';
 import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=86';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
@@ -52,24 +52,24 @@ import { createGameStore } from './src/services/game-store.js?v=82';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=89';
-import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=87';
-import { renderHomeView } from './src/ui/home-view.js?v=87';
-import { renderStatsView } from './src/ui/stats-view.js?v=87';
-import { renderWordsView } from './src/ui/words-view.js?v=87';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=89';
+} from './src/controllers/setup-actions.js?v=90';
+import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=90';
+import { renderHomeView } from './src/ui/home-view.js?v=90';
+import { renderStatsView } from './src/ui/stats-view.js?v=90';
+import { renderWordsView } from './src/ui/words-view.js?v=90';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=90';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
   COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
-} from './src/ui/game-view.js?v=87';
+} from './src/ui/game-view.js?v=90';
 import {
   SETTINGS_TITLES, renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=89';
-import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=89';
-import { openDefinitionDialog } from './src/ui/dialogs.js?v=87';
-import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=89';
+} from './src/ui/unify-view.js?v=90';
+import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=90';
+import { openDefinitionDialog } from './src/ui/dialogs.js?v=90';
+import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=90';
 import {
   triggerHaptic, animateScreenEnter,
   animateWordFlyOut, spawnScorePopup, bind3dTilt, animateScoreBars
@@ -77,7 +77,7 @@ import {
 import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=83';
 
 import { chooseHubScene } from './src/services/hub-scenery.js?v=87';
-import { createHubBackdrop } from './src/ui/hub-backdrop.js?v=89';
+import { createHubBackdrop } from './src/ui/hub-backdrop.js?v=90';
 
 const ALIAS_WORD_COUNT = WORDS.filter(isAliasWord).length;
 const root = document.querySelector('#app');
@@ -202,130 +202,153 @@ function syncSystemRuntime() {
   setAmbientEnabled(s.ambientEnabled);
 }
 
-// A directional pixel-art journey, not a blend of different world geometries.
+// Restore the original long world-camera movement. A photograph of the
+// approved hub artwork blends only at the two endpoints; the intervening
+// frames are rendered by the game world's actual moving scenery.
 let pendingScene = null;
-const SCENE_FRAME_MS = 90;
-const SCENE_LEG_MIN_MS = 600;
-const SCENE_LANDMARKS = {
-  // Landmarks stay within the centre 60% of the virtual frame, visible on
-  // tall portrait phones even when the route artwork is cropped to cover.
-  alias: '<path fill="#183c42" d="M37 69h4v10h5v9h5v10h6v10H21V98h6V88h5v-9h5zM77 77h4v9h5v8h5v10h6v10H63v-10h5V94h5v-8h4z"/><path fill="#d2e0e6" d="M37 70h4v9h5v5h-9zm-9 22h23v4H28zm-4 11h30v4H24zm53-25h4v8h5v5h-9zm-9 20h23v4H68zm-3 10h30v4H65z"/><path fill="#6a5a4c" d="M36 108h6v9h-6zm40 6h6v7h-6z"/>',
-  tod: '<path fill="#392f32" d="M24 99h6v-8h7v-8h7v-8h7v8h7v8h7v8h6v22H24z"/><path fill="#ad7650" d="M24 99h47v5H24zm7 8h33v13H31z"/><path fill="#684431" d="M47 105h11v16H47zM34 108h10v9H34z"/><path fill="#f3cb76" d="M35 109h8v7h-8z"/><path fill="#705148" d="M78 104h7v-7h6v7h7v16H78z"/><path fill="#dca760" d="M84 110h4v6h-4z"/>',
-  never: '<path fill="#315c62" d="M0 104h120v29H0z"/><path fill="#6d8d85" d="M18 109h25v2H18zm6 6h18v2H24zm53-7h23v2H77zm-2 10h20v2H75z"/><path fill="#946d4d" d="M22 112h28v5H22zm3 5h4v11h-4zm18 0h4v11h-4zm57-8h4v19h-4zm-28 3h34v5H72z"/><path fill="#d6af72" d="M48 99h4v18h-4zm-2-2h8v7h-8zm28 2h4v18h-4zm-2-2h8v7h-8z"/>',
-  danetki: '<path fill="#354a50" d="M23 75h18v40H23zm23 14h18v27H46zm20-8h16v35H66zm20-13h16v48H86z"/><path fill="#263943" d="M27 72h10v3H27zm64-7h7v3h-7z"/><path fill="#d0a76d" d="M27 83h4v4h-4zm8 10h4v4h-4zm-7 11h4v4h-4zm22-9h4v4h-4zm8 12h4v4h-4zm12-18h4v4h-4zm7 10h4v4h-4zm13-23h4v4h-4zm6 12h4v4h-4zm-5 15h4v4h-4z"/>',
-  hub: '<path fill="#94704e" d="M28 105h5v-5h5v-10h15v10h5v5h5v15H28zm40 0h5v-5h5v-10h15v10h5v5h5v15H68z"/><path fill="#f1ca76" d="M40 97h11v16H40zm40 0h11v16H80z"/><path fill="#3e3434" d="M44 97h2v16h-2zm40 0h2v16h-2z"/>'
-};
+const CAMERA_TRAVEL_MS = 1840;
+const CAMERA_FADE_MS = 200;
+const CAMERA_REVEAL_MS = 230;
 function sceneWorld(v) {
-  if (v === 'unify') return 'hub';
-  if (v === 'danetki') return 'danetki';
-  if (v.startsWith('tod')) return 'tod';
-  if (v.startsWith('never')) return 'never';
+  if(v==='unify')return 'hub';
+  if(v==='danetki')return 'danetki';
+  if(v.startsWith('tod'))return 'tod';
+  if(v.startsWith('never'))return 'never';
   return 'alias';
 }
-function makeSceneJourney(from, to, durationMs) {
-  const way = {alias:'left',tod:'right',never:'down',danetki:'up'};
-  const reverse = {left:'right',right:'left',up:'down',down:'up'};
-  const target = sceneWorld(to), source = sceneWorld(from);
-  const direction = target === 'hub' ? reverse[way[source]] : way[target];
-  const el = document.createElement('div');
-  el.className = 'scene-journey';
-  el.dataset.direction = direction || 'right';
-  el.dataset.world = target;
-  el.setAttribute('aria-hidden','true');
-  el.style.setProperty('--journey-leg', Math.max(SCENE_LEG_MIN_MS, Math.round((durationMs - SCENE_FRAME_MS)/2)) + 'ms');
-  // A deliberately separate opaque, pixel-art night trail. No tree, house,
-  // pier or room from one real world is composited into another.
-  el.innerHTML = '<div class="journey-sky"></div><svg class="journey-land" viewBox="0 0 120 160" preserveAspectRatio="xMidYMax slice" aria-hidden="true" shape-rendering="crispEdges"><path fill="#23374a" d="M0 94h10v-8h8v-8h8v-8h8v-8h8v8h8v8h8v8h8v8h12v-8h8v-8h8v-8h8v8h8v8h10v74H0z"/><path fill="#192d3b" d="M0 108h8v-8h8v-8h8v8h8v8h8v8h40v-8h8v-8h8v-8h8v8h8v8h8v52H0z"/><path fill="#0f2430" d="M0 120h6v-8h4v-8h4v8h4v8h5v-6h5v-8h4v8h4v10h48v-10h4v-8h4v8h5v6h5v-8h4v-8h4v8h4v8h6v40H0z"/><path fill="#364756" d="M57 115h6v9h6v10h10v12h14v14H27v-14h14v-12h10v-10h6z"/><path fill="#877c61" d="M58 120h4v4h-4zm-2 12h8v4h-8zm-5 15h18v5H51z"/>'+SCENE_LANDMARKS[target]+'</svg>';
-  document.body.append(el);
-  return el;
+function copyHubArtwork() {
+  const layer=document.querySelector('#hub-backdrop');
+  const copy=document.createElement('div');
+  copy.className='scene-journey';
+  copy.setAttribute('aria-hidden','true');
+  copy.style.background=getComputedStyle(layer).background;
+  for(const child of layer.querySelectorAll('img:not([hidden]),canvas:not([hidden])')){
+    let detail;
+    if(child.tagName==='CANVAS'){
+      detail=document.createElement('canvas');
+      detail.width=child.width;detail.height=child.height;
+      detail.getContext('2d').drawImage(child,0,0);
+    }else detail=child.cloneNode(false);
+    detail.removeAttribute('id');
+    detail.style.objectFit=getComputedStyle(child).objectFit;
+    detail.style.objectPosition=getComputedStyle(child).objectPosition;
+    copy.append(detail);
+  }
+  document.body.append(copy);
+  return copy;
 }
-
-function settleSceneChange(change) {
-  if (pendingScene !== change) return;
-  clearTimeout(change.timer);
-  document.body.classList.remove('scene-switching', 'scene-covered', 'scene-departing', 'scene-arriving');
-  delete document.body.dataset.sceneDirection;
-  document.body.style.removeProperty('--journey-leg');
+function copyOfficeArtwork(){
+  const office=root.querySelector('.dan-shell'),studio=office?.querySelector('.dan-painting');
+  const copy=document.createElement('div');copy.className='scene-journey';
+  copy.setAttribute('aria-hidden','true');
+  if(office)copy.style.background=getComputedStyle(office).background;
+  if(studio){
+    const detail=studio.cloneNode(true),rect=studio.getBoundingClientRect();
+    detail.style.cssText='position:absolute;max-height:none;max-width:none;transform:none;width:'+rect.width+'px;height:'+rect.height+'px;left:'+rect.left+'px;top:'+rect.top+'px;';
+    copy.append(detail);
+  }
+  document.body.append(copy);return copy;
+}
+function settleSceneChange(change){
+  if(pendingScene!==change)return;
+  clearTimeout(change.timer);clearTimeout(change.endpointTimer);
   change.journey?.remove();
-  root.inert = false;
+  document.body.classList.remove('scene-switching','scene-preparing','scene-camera-moving','scene-camera-reveal','scene-camera-office');
+  delete document.body.dataset.sceneDirection;delete document.body.dataset.sceneRoute;
+  winterCanvas.setCinematicKind(null);
+  root.inert=false;
   root.classList.remove('is-world-transitioning');
   root.querySelector('.is-transitioning')?.classList.remove('is-transitioning');
-  worldTransitioning = false;
-  pendingScene = null;
+  worldTransitioning=false;
+  pendingScene=null;
 }
-
-function applySceneChange(change) {
-  if (pendingScene !== change || change.applied) return;
-  change.applied = true;
-  commitScene(change.nextView, change.targetPos, change.beforeArrive);
+function applySceneChange(change){
+  if(pendingScene!==change||change.applied)return;
+  change.applied=true;
+  commitScene(change.nextView,change.targetPos,change.beforeArrive);
 }
-
-function finishSceneImmediately() {
-  const change = pendingScene;
-  if (!change) return;
-  // On backgrounding, no RAF or CSS animation needs to complete before the
-  // requested destination becomes usable again.
-  try { applySceneChange(change); }
-  finally { settleSceneChange(change); }
+function finishSceneImmediately(){
+  const change=pendingScene;if(!change)return;
+  try{applySceneChange(change)}finally{settleSceneChange(change)}
 }
-
-function commitScene(nextView, targetPos, beforeArrive) {
-  if (nextView==='danetki' && view!=='danetki') danetki.open();
-  if (view==='danetki' && nextView!=='danetki') danetki.close();
-  if (typeof beforeArrive === 'function') beforeArrive();
-  view = nextView;
-  winterCanvas.setWorldPos(targetPos, 0);
+function commitScene(nextView,targetPos,beforeArrive){
+  if(nextView==='danetki'&&view!=='danetki')danetki.open();
+  if(view==='danetki'&&nextView!=='danetki')danetki.close();
+  if(typeof beforeArrive==='function')beforeArrive();
+  view=nextView;
+  winterCanvas.setWorldPos(targetPos,0);
   render(true);
 }
-
-function transitionWorldTo(nextView, { durationMs = 1350, beforeArrive = null } = {}) {
-  if (worldTransitioning) return;
-  partyController.stopWheelSpin();
-  partyController.stopTodActionTimer();
-  const targetPos = targetWorldForView(nextView);
-  const curPos = winterCanvas.getWorldPos();
-  const cx = typeof curPos === 'object' ? curPos.x : curPos;
-  const cy = typeof curPos === 'object' ? curPos.y : 0;
-  const changingWorld = Math.hypot(cx - targetPos.x, cy - targetPos.y) >= 0.05 ||
-    (nextView !== view && (nextView === 'danetki' || view === 'danetki'));
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
-    appSettings.get().calmMotion || document.hidden;
-  if (!durationMs || !changingWorld || reduceMotion) {
-    commitScene(nextView, targetPos, beforeArrive);
-    return;
-  }
-
-  const journey = makeSceneJourney(view, nextView, durationMs);
-  const leg = Math.max(SCENE_LEG_MIN_MS, Math.round((durationMs - SCENE_FRAME_MS)/2));
-  const change = { nextView, targetPos, beforeArrive, journey, timer: null, applied: false };
-  pendingScene = change;
-  worldTransitioning = true;
-  root.inert = true;
-  root.classList.add('is-world-transitioning');
-  // The travelling night trail moves in, fully covers, then moves away in
-  // the same direction. At no point do the two actual landscapes coexist.
-  document.body.dataset.sceneDirection = journey.dataset.direction;
-  document.body.style.setProperty('--journey-leg', leg + 'ms');
-  document.body.classList.add('scene-switching', 'scene-departing');
-  journey.classList.add('is-entering');
-  change.timer = setTimeout(() => {
-    if (pendingScene !== change) return;
-    try {
-      journey.classList.replace('is-entering', 'is-covered');
-      document.body.classList.replace('scene-departing', 'scene-covered');
-      applySceneChange(change);
-      change.timer = setTimeout(() => {
-        if (pendingScene !== change) return;
-        document.body.classList.replace('scene-covered', 'scene-arriving');
-        journey.classList.replace('is-covered', 'is-leaving');
-        change.timer = setTimeout(() => settleSceneChange(change), leg);
-      }, SCENE_FRAME_MS);
-    } catch (error) {
-      settleSceneChange(change);
-      throw error;
-    }
-  }, leg);
-
+function transitionWorldTo(nextView,{durationMs=1350,beforeArrive=null}={}){
+  if(worldTransitioning||document.documentElement.dataset.startup!=='ready')return;
+  partyController.stopWheelSpin();partyController.stopTodActionTimer();
+  const targetPos=targetWorldForView(nextView),curPos=winterCanvas.getWorldPos();
+  const cx=typeof curPos==='object'?curPos.x:curPos,cy=typeof curPos==='object'?curPos.y:0;
+  const changingWorld=Math.hypot(cx-targetPos.x,cy-targetPos.y)>=.05||(nextView!==view&&(nextView==='danetki'||view==='danetki'));
+  const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||appSettings.get().calmMotion||document.hidden;
+  if(!durationMs||!changingWorld||reduceMotion){commitScene(nextView,targetPos,beforeArrive);return}
+  const source=sceneWorld(view),target=sceneWorld(nextView),kind=target==='hub'?source:target;
+  const change={nextView,targetPos,beforeArrive,journey:null,timer:null,endpointTimer:null,applied:false,completed:false};
+  pendingScene=change;worldTransitioning=true;root.inert=true;root.classList.add('is-world-transitioning');
+  document.body.dataset.sceneDirection=target==='hub'?'return':'enter';
+  document.body.dataset.sceneRoute=kind;
+  document.body.classList.add('scene-switching','scene-preparing');
+  const complete=()=>{
+    if(pendingScene!==change||change.completed)return;
+    change.completed=true;clearTimeout(change.timer);clearTimeout(change.endpointTimer);
+    applySceneChange(change);
+    winterCanvas.settleStartupScene();
+    winterCanvas.setCinematicKind(null);
+    document.body.classList.remove('scene-camera-moving','scene-camera-office','scene-preparing');
+    document.body.classList.add('scene-camera-reveal');
+    change.journey?.remove();
+    change.timer=setTimeout(()=>settleSceneChange(change),CAMERA_REVEAL_MS);
+  };
+  change.timer=setTimeout(()=>{
+    if(pendingScene!==change)return;
+    try{
+      if(source==='hub')change.journey=copyHubArtwork();
+      document.body.classList.replace('scene-preparing','scene-camera-moving');
+      if(kind==='danetki'){
+        // Danetki's office is painted in DOM. Fly through the same artwork,
+        // starting near the evidence board and settling on the real office.
+        document.body.classList.add('scene-camera-office');
+        if(target==='danetki'){
+          applySceneChange(change);
+          change.journey?.classList.add('journey-away');
+        }else{
+          change.endpointTimer=setTimeout(()=>{
+            if(pendingScene!==change)return;
+            change.journey=copyOfficeArtwork();
+            applySceneChange(change);
+            change.journey.classList.add('journey-office-away');
+          },CAMERA_TRAVEL_MS-500);
+        }
+        change.timer=setTimeout(complete,CAMERA_TRAVEL_MS);
+        return;
+      }
+      // Original v86 scene interpolation, but the alias and lake routes
+      // now draw their final high-detail geometry at every camera position.
+      winterCanvas.setCinematicKind(kind);
+      if(target==='tod'||target==='never')partyController.syncScene(nextView);
+      if(source==='hub'){
+        showHubBackdrop(false);
+        winterCanvas.setStaticBackdrop(false);
+        if(kind==='tod')winterCanvas.setWorldPos({x:.14,y:0},0);
+        change.journey?.classList.add('journey-away');
+      }
+      if(target==='hub'){
+        change.endpointTimer=setTimeout(()=>{
+          if(pendingScene!==change)return;
+          change.journey=copyHubArtwork();
+          change.journey.classList.add('journey-home');
+        },CAMERA_TRAVEL_MS-500);
+      }
+      winterCanvas.setWorldPos(targetPos,CAMERA_TRAVEL_MS,complete);
+      // A stalled frame scheduler must not leave the UI inert indefinitely.
+      change.timer=setTimeout(complete,CAMERA_TRAVEL_MS+350);
+    }catch(error){settleSceneChange(change);throw error}
+  },CAMERA_FADE_MS);
 }
 
 window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', event => {
@@ -595,6 +618,16 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
   appSettings.readOfflineOnly();
   const settings = { ...appSettings.get(), offlineOnlyLocal: !appSettings.offlineWriteConfirmed() };
   const familyHeld = isAliasFamilyHeld(game, settings.hideAdult);
+  // Network/storage refreshes must not repaint the outgoing view while
+  // its landscape camera is moving. The single destination commit consumes
+  // their updated state. Safety/privacy changes still take effect immediately.
+  if(worldTransitioning && pendingScene && !pendingScene.applied){
+    if(staleWindow || (view==='game' && familyHeld)){
+      if(view==='game' && familyHeld) pauseGame(game);
+      finishSceneImmediately();
+    }else deferredPassivePaint=true;
+    return;
+  }
   // Check before every paint, including the fast DOM patch, history and tab sync.
   if (view === 'game' && familyHeld) {
     pauseGame(game);
@@ -931,6 +964,7 @@ function guardUnfinished(target,leave) {
 }
 
 async function handleAction(action, button, confirmedLeave=false) {
+  if(document.documentElement.dataset.startup!=='ready')return;
   if(!confirmedLeave && ['tod-back-setup','back-unify'].includes(action) &&
     guardUnfinished(action,()=>handleAction(action,button,true))) return;
   const settingsDialog = button?.closest?.('#unify-settings-dialog[open]');
@@ -1092,8 +1126,7 @@ function handleSceneClick(event) {
       target.closest('button, a, input, select, dialog, summary, details, .sd-panel, .wood-sign, .unify-hub-panel, .tod-setup-panel, .tod-prompt-card, .tod-choice-spotlight, .unify-hero, .unify-mini-btn, .dan-shell, .dan-panel, .dan-card, .settings-shell')) return;
   const hit = winterCanvas.interactAt(event.clientX, event.clientY, showToast);
   if (!hit) return;
-  unlockAudio();
-  playSound(hit === 'gifts' ? 'win' : hit === 'radio' ? 'turn' : ['tree', 'owl', 'clock', 'water', 'sky'].includes(hit) ? 'bell' : 'tap');
+  playSceneSound(hit);
   triggerHaptic('tap');
 }
 document.addEventListener('click', event => {
@@ -1103,7 +1136,7 @@ document.addEventListener('click', event => {
 });
 
 root.addEventListener('click', event => {
-  if (worldTransitioning) { event.preventDefault(); return; }
+  if (worldTransitioning || document.documentElement.dataset.startup !== 'ready') { event.preventDefault(); return; }
   if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog','dan-dialog'].includes(event.target.id)) {
     if (event.target.id === 'install-dialog') {
       event.target.close();

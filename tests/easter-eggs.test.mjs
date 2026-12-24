@@ -38,7 +38,7 @@ test('Alias visible painted sprite coordinates at normal/zoom/resize and static 
     scale(x,y){transform.a*=x;transform.d*=y;},
     fillRect(x,y,w,h){rects.push({x:transform.a*(x+w/2)+transform.e,y:transform.d*(y+h/2)+transform.f,color:this.fillStyle});}
   };
-  const doc={hidden:false,documentElement:{dataset:{theme:'dark'},style:{getPropertyValue:()=>''}},addEventListener(){},removeEventListener(){}};
+  const doc={hidden:false,createElement(tag){assert.equal(tag,'canvas');return {width:300,height:150,getContext(type){assert.equal(type,'2d');return {imageSmoothingEnabled:false,drawImage(){}};}};},documentElement:{dataset:{theme:'dark'},style:{getPropertyValue:()=>''}},addEventListener(){},removeEventListener(){}};
   globalThis.document=doc;
   globalThis.window={innerWidth:width,innerHeight:height,document:doc,matchMedia:()=>({matches:false}),addEventListener(type,fn){if(type==='resize')resizeCb=fn;},removeEventListener(){}};
   globalThis.requestAnimationFrame=fn=>{next=fn;return 1;};globalThis.cancelAnimationFrame=()=>{};

@@ -1,4 +1,4 @@
-import { createUnifySceneEngine } from './unify-scene.js?v=89';
+import { createUnifySceneEngine } from './unify-scene.js?v=90';
 
 /**
  * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:
@@ -12,6 +12,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     setScene() {},
     settleStartupScene() {},
     setStaticBackdrop() {},
+    setCinematicKind() {},
     setWorldPos() {},
     getWorldPos() { return { x: 0, y: 0 }; },
     setHeatMood() {},
@@ -28,6 +29,22 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   if (!canvas) return noop;
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return noop;
+  // Render the actual low-resolution world first, then move the camera
+  // through its pixels (nearest-neighbour). Avoid fractional fillRect seams.
+  const flightBuffer=document.createElement('canvas');
+  const flightCtx=flightBuffer.getContext('2d',{alpha:false});
+  function cropFlight(zoom,focusX,focusY){
+    if(zoom<=1.001||!flightCtx)return;
+    if(flightBuffer.width!==vW||flightBuffer.height!==vH){
+      flightBuffer.width=vW;flightBuffer.height=vH;
+    }
+    flightCtx.imageSmoothingEnabled=false;
+    flightCtx.drawImage(canvas,0,0);
+    const sw=vW/zoom,sh=vH/zoom;
+    const sx=Math.max(0,Math.min(vW-sw,focusX-sw/2)),sy=Math.max(0,Math.min(vH-sh,focusY-sh/2));
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(flightBuffer,sx,sy,sw,sh,0,0,vW,vH);
+  }
   const fxCtx = fxCanvas ? fxCanvas.getContext('2d', { alpha: true }) : null;
 
   const systemMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -39,6 +56,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   let screenW = 360;
   let screenH = 800;
   let staticBackdrop = false;
+  let cinematicKind = null;
   let rafId = 0;
   let running = false;
   let scene = 'home';
@@ -732,12 +750,29 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       ctx.fillStyle = light ? '#4d7cc4' : '#162142';
       ctx.fillRect(0, 0, vW, vH);
       const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
-      if (!unify.isAliasSettled()) {
-        unify.drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion(), light);
-        hitFrame = { alias: false, zoom: 1 };
+      const aliasFlight = cinematicKind === 'alias';
+      if (!unify.isAliasSettled() && !aliasFlight) {
+        unify.drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion(), light, cinematicKind);
+        hitFrame = cinematicKind ? null : { alias: false, zoom: 1 };
         drawBubbles(dt);
+        if(cinematicKind==='never'){
+          const amount=Math.max(0,Math.min(1,unify.getWorldPos().y));
+          cropFlight(1+(1-amount)*1.45,vW*(.52-.02*amount),vH*(.215+.285*amount));
+        }
       } else {
         ctx.save();
+        const savedScene=scene, savedCam={x:cam.x,y:cam.y,zoom:cam.zoom};
+        let flight=null;
+        if(aliasFlight){
+          // The exact final village is also the transition scenery. A camera
+          // high in the winter sky descends through the mountains and snow,
+          // revealing the same cabin, trees and path (never proxy geometry).
+          const amount=Math.max(0,Math.min(1,-unify.getWorldPos().x));
+          const zoom=1+(1-amount)*1.75;
+          const focusX=vW*(.52-.02*amount),focusY=vH*(.195+.305*amount);
+          scene='home';cam.x=0;cam.y=0;cam.zoom=1;
+          flight={zoom,focusX,focusY};
+        }
         if (cam.zoom !== 1) {
           ctx.translate(vW * 0.5, vH * 0.5);
           ctx.scale(cam.zoom, cam.zoom);
@@ -751,7 +786,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
         const groundY = Math.round(vH * groundRatio + cam.y * 0.7);
         drawMountains(groundY, light);
         drawSceneObjects(dt, groundY, light);
-        hitFrame = { alias: true, zoom: cam.zoom };
+        hitFrame = aliasFlight ? null : { alias: true, zoom: cam.zoom };
 
         // Two-depth pixel snow drift (accelerates smoothly during countdown or urgent final 10s)
         const stormBoost = scene === 'countdown' ? 3.2 : isUrgent ? 2.4 : 1.0;
@@ -770,7 +805,9 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
 
         drawBubbles(dt);
 
+        if(aliasFlight){scene=savedScene;cam.x=savedCam.x;cam.y=savedCam.y;cam.zoom=savedCam.zoom;}
         ctx.restore();
+        if(flight)cropFlight(flight.zoom,flight.focusX,flight.focusY);
       }
 
     }
@@ -847,6 +884,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   const clearHitFrame = () => { hitFrame=null; bubbles.length=0; particles.length=0; };
 
   return {
+    setCinematicKind(kind) {
+      cinematicKind=kind;
+      clearHitFrame();
+      if(kind&&!document.hidden)start();
+    },
     setStaticBackdrop(next) {
       if (staticBackdrop === next) return;
       staticBackdrop = next;

@@ -699,7 +699,11 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
   // Online views hide counts, deck pills, gauges, and any offline note
   const wordPool = createWordPool(WORDS);
   const onlineHub = renderUnifyHubView({ isOnline: true, settings: { offlineOnly: false } });
-  assert.doesNotMatch(onlineHub, /4\s?164|164\s+карт|150\s+карт|Офлайн · локальная база/);
+  // Reserved layout text is invisible/aria-hidden, not an online count.
+  // Browser frame regression verifies its computed visibility and geometry.
+  const visibleOnlineHub = onlineHub.replace(/<span class="unify-caption-reserve" aria-hidden="true">[^<]*<\/span>/g,'').replace(/<p class="unify-offline-note unify-note-reserve" aria-hidden="true">[^<]*<\/p>/g,'');
+  assert.equal((onlineHub.match(/class="unify-caption-reserve" aria-hidden="true"/g)||[]).length,3);
+  assert.doesNotMatch(visibleOnlineHub, /4\s?164|164\s+карт|150\s+карт|Офлайн · локальная база/);
   assert.match(onlineHub, /Только офлайн/);
   const offlineHub = renderUnifyHubView({ isOnline: false, settings: { offlineOnly: true } });
   assert.match(offlineHub, /4\s?164/);

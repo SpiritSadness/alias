@@ -1,4 +1,4 @@
-import { finishStartup } from './startup.js?v=89';
+import { finishStartup } from './startup.js?v=90';
 // An embedded copy never opens storage, starts a game or registers a worker.
 if (window.self !== window.top) {
   const panel = document.createElement('main');
@@ -47,7 +47,7 @@ if (window.self !== window.top) {
     catch { return false; }
   }
 
-  import('./app.js?v=89').then(() => {
+  import('./app.js?v=90').then(() => {
     try { if (sessionStorage.getItem(key) === marker) sessionStorage.removeItem(key); }
     catch { /* No retry guard is changed without usable session storage. */ }
   }).catch(async error => {

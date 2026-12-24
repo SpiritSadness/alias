@@ -25,7 +25,7 @@ try {
         if(fault.count>0){
           if(fault.count===1)await qa.delete(key);
           else await qa.put(key,new Response(JSON.stringify({...fault,count:fault.count-1})));
-          if(fault.incomplete)await (await caches.open(CACHE)).delete(new URL('./preferences.js?v=86',scope));
+          if(fault.incomplete)await (await caches.open(CACHE)).delete(new URL(FILES.find(f=>f.startsWith('./preferences.js?v=')),scope));
           if(fault.wrong)await qa.put(new URL('.qa-boot-wrong',scope),new Response('wrong'));
           // Make the failed document's opaque curtain observable even on fast CI.
           await new Promise(resolve=>setTimeout(resolve,150));

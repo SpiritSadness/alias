@@ -46,7 +46,11 @@ try {
     await page.waitForTimeout(mode==='timeout'?1000:240);
     const frames=await page.evaluate(()=>window.startupFrames);
     const pending=frames.filter(f=>f.phase==='pending');
+    const revealing=frames.filter(f=>f.phase==='revealing');
     const ready=frames.filter(f=>f.phase==='ready');
+    assert.ok(revealing.every(f=>f.inert),'fading logo must keep input inert');
+    assert.ok(ready.every(f=>f.cover==='0'&&!f.inert&&f.root==='visible'),mode+' ready means no startup overlay: '+JSON.stringify(ready.filter(f=>f.cover!=='0'||f.inert||f.root!=='visible')));
+    if(reduced)assert.ok(revealing.every(f=>f.cover==='0'||(f.cover==='1'&&f.root==='hidden'&&f.canvas==='hidden')),mode+' reduced motion has no translucent overlay frames');
     assert.ok(pending.length>=2,mode+' missing pending frames');
     assert.ok(pending.every(f=>f.cover==='1'&&f.color==='rgb(27, 65, 66)'&&f.canvas==='hidden'&&f.root==='hidden'&&f.inert),mode+' leaked previous scene');
     assert.ok(ready.length>=1 && ready.every(f=>f.hub && f.art===(failure||mode==='timeout'?'fallback':'decoded') && f.image===!(failure||mode==='timeout')),mode+' released prematurely or changed after fallback');

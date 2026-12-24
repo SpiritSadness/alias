@@ -1,5 +1,5 @@
 import { PACKS } from '../../words.js?v=82';
-import { PIXEL_SNOW_CAP, PX_SCROLL, PX_TRASH, PX_UNDO, esc, packIcon, renderHeader } from './dom.js?v=87';
+import { PIXEL_SNOW_CAP, PX_SCROLL, PX_TRASH, PX_UNDO, esc, packIcon, renderHeader } from './dom.js?v=90';
 
 export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = false, isOnline = false }) {
   const breakdown = wordPool.getBreakdown(PACKS, wordsFilter);
@@ -15,6 +15,7 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = f
   return `${renderHeader('words', 'Словарь')}<main class="library-page">
     <section class="sd-panel library-panel">
       ${PIXEL_SNOW_CAP}
+      <div class="library-scroll">
       <div class="panel-title">
         <span>${isOnline ? 'Темы слов' : 'Запас слов'}</span>
       </div>
@@ -57,6 +58,7 @@ export function renderWordsView({ wordPool, wordsFilter = 'mixed', hideAdult = f
         </div>
         <p class="field-note"><a href="./word-data-notice.txt" target="_blank" rel="noopener noreferrer">Источник словаря и лицензия</a></p>
       </details>`}
+      </div>
     </section>
   </main>
   <dialog class="sd-panel sheet-dialog" id="history-import-dialog" aria-labelledby="history-import-title">
