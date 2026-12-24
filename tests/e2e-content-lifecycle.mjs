@@ -21,7 +21,7 @@ try {
     window.syntheticRequests=jobs;
     window.fetch=(input,init)=>{
       const u=new URL(typeof input==='string'?input:input.url,location.href);
-      if(u.hostname!=='unify-content-api.andreyzabrodin1440p.workers.dev')return realFetch(input,init);
+      if(u.origin===location.origin || u.protocol!=='https:' || !/^\/v1\/(ping|cards)$/.test(u.pathname) || init?.method!=='POST')return realFetch(input,init);
       const action=u.pathname.split('/').pop();
       return new Promise((resolve,reject)=>{
         const job={action,signal:init.signal,respond:body=>resolve(body instanceof Response?body:new Response(JSON.stringify(body),{status:200})),reject};
@@ -110,15 +110,25 @@ try {
   await click(a,'back-unify');await toggle(a);await waitN(a,'ping',2);await complete(a,'ping',1,{ok:true});
   await start(a);await waitN(a,'cards',1);await click(a,'back-unify');await stillPending(a,'cards',0);await reset(a);
   assert.equal(await cached(a),null);await complete(a,'cards',0,marker('obsolete-tab'));assert.equal(await cached(a),null);
+  // Prepare the real confirmation before holding B's response. Its production
+  // 2.5 s deadline remains unchanged; do not race three unrelated UI clicks.
+  await armReset(a);const oldFence=await fence(a);
   const b=await open();await waitN(b,'ping',1);await complete(b,'ping',0,{ok:true});
   await start(b);await waitN(b,'cards',1);
   // Anti-race holds even if B doesn't handle the storage event/focus callback in time.
-  await b.evaluate(()=>{window.addEventListener('storage',e=>e.stopImmediatePropagation(),true);});
-  await stillPending(b,'cards',0);await reset(a);await complete(b,'cards',0,marker('obsolete-sibling'));assert.equal(await cached(a),null);
+  await b.evaluate(()=>{window.holdNotifications=true;window.addEventListener('storage',e=>e.stopImmediatePropagation(),true);});
+  await stillPending(b,'cards',0);await click(a,'confirm-reset-app-data');await checkDone(a);
+  const newFence=await fence(a);assert.match(newFence,/^done:/);assert.notEqual(newFence,oldFence);
+  assert.equal(await fence(b),newFence,'B observed the exact completed reset generation');
+  // Prove the old response is genuinely still pending *after* the reset;
+  // otherwise a timeout, not the generation guard, could reject it.
+  await stillPending(b,'cards',0);
+  await complete(b,'cards',0,marker('obsolete-sibling'));assert.equal(await cached(a),null);
   await click(b,'never-next');await waitN(b,'cards',2);await complete(b,'cards',1,marker('new-after-reset'));
   await committedCard(a,'new-after-reset');
   const current=JSON.parse(await cached(a));assert.deepEqual(current.never.map(x=>x.id),['new-after-reset']);
   assert.ok(!JSON.stringify(current).includes('obsolete'));assert.deepEqual(unexpectedNetwork,[]);assert.deepEqual(errors,[]);
+  await b.evaluate(()=>{window.holdNotifications=false;});
   console.log('PASS F3/F4 (Chromium): late ping, manual-mode draw, full reset and delayed cards in same / sibling tabs, fresh legitimate request; zero external requests.');
   // Failed prepare may not delete even one key or the actual IndexedDB seen word.
   for(const kind of ['throw','silent']){
