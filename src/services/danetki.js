@@ -47,9 +47,26 @@ export function createDanetki({cards,storage=null,random=Math.random}) {
     const card=remaining[Math.floor(random()*remaining.length)];
     state.current=card?.id??null;state.hints=0;overlay='';
   }
-  function open() {
+  // A decorative route may need the upcoming card's layout. Choose a
+  // transient ID only; do not alter progress, save, or expose a host answer.
+  // If another document changed progress before arrival, normal open wins.
+  function previewOpen() {
+    sync();const version=JSON.stringify(state),round={...get(),overlay:'',answer:''};
+    if(round.phase!=='intro')return {version,id:null,round};
+    const seen=new Set(state.history.map(r=>r.id));
+    const remaining=cards.filter(c=>!seen.has(c.id));
+    const c=remaining[Math.floor(random()*remaining.length)];
+    if(!c)return {version,id:null,round};
+    return {version,id:c.id,round:{...round,phase:'playing',card:{id:c.id,title:c.title,story:c.story,hints:c.hints.slice()}}};
+  }
+  function open(preview=null) {
     sync();overlay='';conflict=false;
-    if(phase()==='intro'){draw();write();}
+    if(phase()==='intro'){
+      if(preview?.version===JSON.stringify(state)&&ids.has(preview.id)&&!state.history.some(row=>row.id===preview.id)){
+        state.current=preview.id;state.hints=0;
+      }else draw();
+      write();
+    }
   }
   function close(){overlay='';}
   function reset(){state=empty();last=null;overlay='';storageOK=true;conflict=false;}
@@ -81,5 +98,5 @@ export function createDanetki({cards,storage=null,random=Math.random}) {
   // Identify the exact public state that owned a click, even if a repaint
   // replaced its DOM while a cross-tab Web Lock was queued.
   const stamp=()=>[phase(),state.current||'',state.hints,state.history.length,overlay].join('/');
-  return {open,close,reset,sync,act,get,stamp};
+  return {open,previewOpen,close,reset,sync,act,get,stamp};
 }

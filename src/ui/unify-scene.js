@@ -10,6 +10,38 @@ const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const inverseWorldEase=q=>q<.5?Math.cbrt(clamp01(q)/4):1-Math.cbrt((1-clamp01(q))/4);
+
+// Hub -> independent winter forest -> native village. The same canonical
+// progress is used in reverse; a house never exists while forest trees do.
+export function aliasJourneyPhase(raw,returning=false) {
+  raw=clamp01(raw);
+  return {
+    source:1-smoothstep(.10,returning?.34:.28,raw),
+    forest:1-smoothstep(.54,.70,raw),
+    village:smoothstep(.70,.97,raw),
+    walk:smoothstep(.24,.70,raw)
+  };
+}
+
+// One perspective for the whole Alias path. The destination path is not a
+// deforming shape: stones and edges are anchored to the same virtual pixels
+// from departure to settled native village. The surrounding world provides
+// the transition motion and the grouped foreground opacity reveals it.
+export function paintAliasPath(ctx, vW, vH, groundY, centerX=vW*.5) {
+  const stepH=6, start=groundY+22, span=Math.max(40,vH-start+36);
+  const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
+  for(let dy=0;dy<span;dy+=stepH){
+    const t=dy/span,center=centerX+Math.sin(t*Math.PI*1.45)*9-2,half=Math.round(16+t*14);
+    rect(center-half,start+dy,half*2,stepH+1,'#b5c6da');
+    rect(center-half+3,start+dy,half*2-6,stepH+1,'#c6d5e6');
+    const i=dy/stepH,offset=(i*17)%13-6;
+    if(i%2===0){
+      rect(center-10+offset,start+dy+1,7,4,'#92a6bf');
+      rect(center+4-(offset>>1),start+dy+2,6,3,'#899db7');
+    }
+  }
+}
 
 function parseColorRgb(color) {
   if (Array.isArray(color)) return color;
@@ -318,7 +350,13 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
 
   // The card participates in document layout; follow its reserved scene space
   // while scrolling instead of keeping responders behind the question.
+  let routeContext=null;
   function partySceneY(game, vH, fallback) {
+    if(routeContext?.anchor?.kind===game&&Number.isFinite(routeContext.anchor.y)){
+      if(routeContext.returning)return Math.round(routeContext.anchor.y*vH);
+      const amount=game==='tod'?clamp01(world.pos):clamp01(world.y),raw=inverseWorldEase(amount),k=raw*raw*raw;
+      return Math.round(fallback+(routeContext.anchor.y*vH-fallback)*k);
+    }
     const rect = globalThis.document?.querySelector?.(`[data-party-scene="${game}"]`)?.getBoundingClientRect?.();
     const screenHeight = globalThis.innerHeight || globalThis.document?.documentElement?.clientHeight;
     return rect && screenHeight ? Math.round((rect.top + rect.height * 0.65) / screenHeight * vH) : fallback;
@@ -572,10 +610,10 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     });
   }
 
-  function drawLakesideWorld(ctx, vW, vH, dt, elapsed, reduceMotion, heatMood, wLake) {
+  function drawLakesideWorld(ctx, vW, vH, dt, elapsed, reduceMotion, heatMood, wLake, grouped=false) {
     if (wLake <= 0.01) return;
     ctx.save();
-    ctx.globalAlpha = wLake;
+    ctx.globalAlpha = grouped?1:wLake;
 
     const descendShift = (1 - wLake) * 28;
     const horizonY = Math.round(vH * 0.27 + descendShift * 0.5);
@@ -790,6 +828,17 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     ctx.restore();
   }
 
+  // The original per-part alpha made a tree show through a house drawn
+  // later. Paint the unchanged geometry into one transparent group and apply
+  // the original scene weight once, so internal depth is truly opaque.
+  const planes=new Map();
+  function groupPlane(name,w,h){
+    let p=planes.get(name);
+    if(!p){const canvas=globalThis.document?.createElement?.('canvas');const ctx=canvas?.getContext?.('2d');if(!ctx)return null;p={canvas,ctx};planes.set(name,p);}
+    if(p.canvas.width!==w||p.canvas.height!==h){p.canvas.width=w;p.canvas.height=h;}
+    p.ctx.setTransform?.(1,0,0,1,0,0);p.ctx.globalAlpha=1;p.ctx.imageSmoothingEnabled=false;p.ctx.clearRect(0,0,w,h);return p;
+  }
+  function compositePlane(ctx,p,weight){ctx.save();ctx.globalAlpha=weight;ctx.drawImage(p.canvas,0,0);ctx.restore();}
   function drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion, isLight) {
     hitboxes.length = 0;
     const pos = world.pos;
@@ -798,7 +847,26 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     const sNorm = (pos + 1) * 0.5;
     const wAlias = clamp01(-pos) * (1 - wLake);
     const wTod = clamp01(pos) * (1 - wLake);
-    const wHub = clamp01(1 - Math.abs(pos)) * (1 - wLake);
+    const wDan=clamp01(-world.y);
+    const wHub = clamp01(1 - Math.abs(pos)) * (1 - wLake)*(1-wDan);
+    // Replace only the old wHub decoration contribution. No position or
+    // size change to the actual origin art: this is an ordinary old-world
+    // weight, not a second transition timeline, mask, or screen animation.
+    const origin=routeContext?.origin;
+    const worldRaw=inverseWorldEase(1-wHub);
+    // The true origin stays fully painted until the DOM/canvas handoff at
+    // raw=.10, then the original source weight recedes smoothly in time.
+    const sourceWeight=origin?1-smoothstep(.10,.43,worldRaw):0;
+    if(routeContext?.paintAliasJourney&&origin){
+      routeContext.paintAliasJourney(aliasJourneyPhase(inverseWorldEase(wAlias),routeContext.returning),origin);
+      return;
+    }
+    // Last ~486ms of the same 1350ms world clock. Inverse-eased local time
+    // removes the previous rapid q>.96 geometry acceleration.
+    // Distribute the same local refinement across the latter half of the
+    // travel instead of compressing it into a fast endpoint redraw.
+    const finishPhase=routeContext?.paintAliasFinish?smoothstep(.56,1,inverseWorldEase(wAlias)):0;
+    const lerp=(a,b)=>a+(b-a)*finishPhase;
     const transitVel = world.active ? Math.sin(clamp01(world.elapsedMs / Math.max(1, world.durationMs)) * Math.PI) : 0;
 
     if (wLake > 0.995) {
@@ -846,17 +914,36 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       [1, roomLowCol]
     ];
 
-    const topC = mixMultiStop(topStops, sNorm);
-    const midC = mixMultiStop(midStops, sNorm);
-    const lowC = mixMultiStop(lowStops, sNorm);
+    const officeTone=smoothstep(.04,.70,wDan);
+    const topC = mixColor(mixMultiStop(topStops, sNorm),'#1b3032',officeTone);
+    const midC = mixColor(mixMultiStop(midStops, sNorm),'#203a37',officeTone);
+    const lowC = mixColor(mixMultiStop(lowStops, sNorm),'#1b2c29',officeTone);
     const skyBands = 10;
     const bandH = Math.ceil(skyH / skyBands);
-    for (let i = 0; i < skyBands; i++) {
-      const k = i / (skyBands - 1);
-      const col = k < 0.5 ? mixColor(topC, midC, k * 2) : mixColor(midC, lowC, (k - 0.5) * 2);
-      px(ctx, 0, i * bandH, vW, bandH + 1, col);
+    if(finishPhase>0){
+      const targetBands=isLight?['#4d7cc4','#6393d4','#7eace6','#9fc4ef','#bfdcf7','#ddecfb']:['#162142','#1f2f59','#2b4073','#3c558d','#5772a9','#81a2d2'];
+      const targetH=Math.ceil(vH*.72/targetBands.length),oldBands=Array.from({length:10},(_,i)=>{const k=i/9;return k<.5?mixColor(topC,midC,k*2):mixColor(midC,lowC,(k-.5)*2)});
+      // Same colours, at most 16 contiguous bands instead of hundreds of
+      // scanline colour parses. Keeps the expanded refinement cheap on phones.
+      for(let y=0;y<skyH+2;){
+        const a=Math.min(9,Math.floor(y/bandH)),b=Math.min(5,Math.floor(y/targetH));
+        const next=Math.min(skyH+2,(a+1)*bandH,(b+1)*targetH);const stop=Math.max(y+1,next);
+        px(ctx,0,y,vW,stop-y,mixColor(oldBands[a],targetBands[b],finishPhase));y=stop;
+      }
+    }else{
+      for (let i = 0; i < skyBands; i++) {
+        const k = i / (skyBands - 1);
+        const col = k < 0.5 ? mixColor(topC, midC, k * 2) : mixColor(midC, lowC, (k - 0.5) * 2);
+        px(ctx, 0, i * bandH, vW, bandH + 1, col);
+      }
     }
 
+    // During the brief source-material fade, the old palette changes as
+    // before, but distant geometric details wait for the real source to
+    // recede. No mountain/second moon through a cabin table. At q>=.24 for
+    // the three historical routes the exact old detail weight is restored.
+    const backdropDetails=Math.pow(1-sourceWeight,2)*(1-smoothstep(.02,.18,wDan));
+    ctx.save();ctx.globalAlpha=backdropDetails*(1-finishPhase);
     const starPivotX = vW * 0.5;
     const starPivotY = Math.round(vH * 0.16);
     const rewindSpin = sNorm * Math.PI * 2.8;
@@ -878,10 +965,17 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       }
     }
 
-    const moonX = Math.round(vW * (0.76 - wAlias * 0.02 - wTod * 0.50));
-    const moonY = Math.round(vH * 0.09 + smoothstep(0.1, 0.75, wTod) * (vH * 0.16));
-    if (moonY < skyH + 10) {
-      drawCrescent(ctx, moonX, moonY, 1.3, mixColor('#ffe8a6', '#ff9968', wTod));
+    // One celestial object travels continuously into its settled native
+    // coordinate, without extinguishing/reappearing a second moon.
+    ctx.globalAlpha=backdropDetails;
+    const moonX=Math.round(lerp(vW*(.76-wAlias*.02-wTod*.50),vW*(isLight?.80:.86)));
+    const moonY=Math.round(lerp(vH*.09+smoothstep(.1,.75,wTod)*vH*.16,vH*(isLight?.27:.30)));
+    if(moonY<skyH+10){
+      if(finishPhase<1){ctx.save();ctx.globalAlpha=backdropDetails*(1-finishPhase);drawCrescent(ctx,moonX,moonY,1.3,mixColor('#ffe8a6','#ff9968',wTod));ctx.restore();}
+      if(finishPhase>0){ctx.save();ctx.globalAlpha=backdropDetails*finishPhase;
+        if(isLight){px(ctx,moonX-10,moonY-10,20,20,'rgba(255,240,148,.25)');px(ctx,moonX-7,moonY-7,14,14,'rgba(255,232,118,.45)');px(ctx,moonX-5,moonY-5,10,10,'#ffe066');px(ctx,moonX-3,moonY-4,6,8,'#fff4b2');px(ctx,moonX-2,moonY-2,4,4,'#fffbe6');}
+        else{px(ctx,moonX-8,moonY-8,16,16,'rgba(255,244,184,.14)');px(ctx,moonX-5,moonY-5,10,10,'#ffe88a');px(ctx,moonX-4,moonY-6,8,12,'#fff5b8');px(ctx,moonX-6,moonY-4,12,8,'#fff5b8');px(ctx,moonX-1,moonY-6,8,8,'#162142');px(ctx,moonX+1,moonY-7,6,9,'#1f2f59');}
+        ctx.restore();}
     }
 
     const sunsetGlow = Math.sin(clamp01((wTod - 0.14) / 0.58) * Math.PI);
@@ -891,32 +985,51 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       px(ctx, vW * 0.5 - 8, sunY - 5, 16, 12, `rgba(255, 232, 145, ${(sunsetGlow * 0.85).toFixed(2)})`);
     }
 
-    const auroraAlpha = smoothstep(0.18, 0.72, wAlias) * 0.22;
-    if (auroraAlpha > 0.01) {
-      for (let x = 0; x < vW; x += 6) {
-        const wave = Math.sin(x * 0.05 + elapsed * 0.9) * 4;
-        px(ctx, x, Math.round(vH * 0.08 + wave), 5, 9, `rgba(110, 242, 198, ${auroraAlpha.toFixed(2)})`);
+    const auroraAlpha=smoothstep(.18,.72,wAlias)*.22;
+    if(auroraAlpha>.01){
+      if(finishPhase<=0){
+        for(let x=0;x<vW;x+=6){const wave=Math.sin(x*.05+elapsed*.9)*4;px(ctx,x,Math.round(vH*.08+wave),5,9,`rgba(110,242,198,${auroraAlpha.toFixed(2)})`);}
+      }else if(!isLight){
+        const dx=lerp(6,3),start=lerp(0,vW*.08),cols=Math.max(1,Math.ceil(lerp(vW/6,Math.max(24,Math.round(vW*.64/3)))));
+        for(let i=0;i<cols;i++){
+          const x=start+i*dx,wave=lerp(Math.sin(x*.05+elapsed*.9)*4,Math.sin(elapsed*.85+i*.42)*8),y=Math.round(vH*lerp(.08,.265)+wave),ch=lerp(9,8+(Math.cos(elapsed*1.1+i*.55)+1)*4),a=lerp(auroraAlpha,(.12+Math.sin(Math.PI*(i+1)/(cols+1))*.24)*Math.sin(Math.PI*(i+1)/(cols+1)));
+          px(ctx,x,y,lerp(5,3),ch,`rgba(116,236,206,${a.toFixed(2)})`);
+          if(finishPhase>0)px(ctx,x,y+2,lerp(5,3),Math.max(3,ch-4),`rgba(156,248,224,${(a*.85*finishPhase).toFixed(2)})`);
+        }
       }
     }
 
-    const groundY = partySceneY('tod', vH, Math.round(vH * 0.54 - wTod * (vH * 0.08)));
-    const mtnDark = mixColor('#221f42', '#2b416c', wAlias);
-    const mtnDarkTod = mixColor(mtnDark, '#18101c', wTod);
-    const mtnPeak = mixColor('#706594', '#dbe7f8', wAlias);
-    const mtnPeakTod = mixColor(mtnPeak, '#523447', wTod);
-    const peaks = [[0.10, 0.11], [0.36, 0.145], [0.64, 0.12], [0.90, 0.135]];
-    for (const [fx, fhRatio] of peaks) {
-      const mcx = Math.round(fx * vW);
-      const mh = Math.round(vH * fhRatio);
-      for (let row = 0; row < mh; row += 2) {
-        const span = Math.round(row * 1.15);
-        px(ctx, mcx - span, groundY - mh + row, span * 2, 2, row < mh * 0.34 ? mtnPeakTod : mtnDarkTod);
+    ctx.restore();
+    if(finishPhase>0&&routeContext?.paintAliasSky)routeContext.paintAliasSky(finishPhase);
+    const oldGround=partySceneY('tod',vH,Math.round(vH*.54-wTod*(vH*.08)));
+    const groundY=Math.round(lerp(oldGround,vH*.56));
+    const mtnDark=mixColor('#221f42','#2b416c',wAlias),mtnDarkTod=mixColor(mtnDark,'#18101c',wTod);
+    const mtnPeak=mixColor('#706594','#dbe7f8',wAlias),mtnPeakTod=mixColor(mtnPeak,'#523447',wTod);
+    const peaks=[[.10,.11],[.36,.145],[.64,.12],[.90,.135]],nativePeaks=[[.14,.40,.26],[.42,.36,.30],[.72,.39,.27],[.95,.37,.25]];
+    ctx.save();ctx.globalAlpha=backdropDetails;
+    for(let i=0;i<peaks.length;i++){
+      const [fx,fhRatio]=peaks[i],oldH=Math.round(vH*fhRatio),[nx,ny,nw]=nativePeaks[i];
+      if(finishPhase<=0){
+        const mcx=Math.round(fx*vW);
+        for(let row=0;row<oldH;row+=2){const span=Math.round(row*1.15);px(ctx,mcx-span,groundY-oldH+row,span*2,2,row<oldH*.34?mtnPeakTod:mtnDarkTod);}
+      }else{
+        const cx=lerp(fx*vW,nx*vW),py=lerp(oldGround-oldH,ny*vH),ph=Math.max(1,lerp(oldH,Math.max(40,groundY-ny*vH+12))),half=lerp(oldH*1.15,nw*vW),cut=lerp(.34,.28)*ph;
+        const peakL=mixColor(mtnPeakTod,isLight?'#edf6fe':'#dce9f7',finishPhase),peakR=mixColor(mtnPeakTod,'#ffffff',finishPhase),shadeL=mixColor(mtnDarkTod,isLight?'#6b85b3':'#36476d',finishPhase),shadeR=mixColor(mtnDarkTod,isLight?'#88a4d2':'#4d618c',finishPhase),rightRatio=lerp(1,.9),rowStep=lerp(2,1);
+        for(let row=0;row<ph;row+=rowStep){
+          const span=Math.floor(row/ph*half),snow=row<cut;
+          // Round shared row boundaries, not height independently: fractional
+          // interpolation otherwise leaves visible one-pixel mountain gaps.
+          const y0=Math.round(py+row),y1=Math.round(py+Math.min(ph,row+rowStep)),height=y1-y0;
+          if(height>0){px(ctx,cx-span,y0,span,height,snow?peakL:shadeL);px(ctx,cx,y0,Math.max(1,Math.floor(span*rightRatio)),height,snow?peakR:shadeR);}
+        }
       }
     }
+    ctx.restore();
 
     const woodFloorBase = mixMultiStop([[0, '#2a221c'], [0.5, '#2b120b'], [1, '#24080c']], heatMood);
     let floorBase = mixColor('#292440', '#d7e4f2', wAlias);
     floorBase = mixColor(floorBase, woodFloorBase, wTod);
+    if(wDan>0)floorBase=mixColor(floorBase,'#172222',officeTone);
     px(ctx, 0, groundY, vW, vH - groundY + 12, floorBase);
     if (wTod > 0.1) {
       for (let fy = groundY + 10; fy < vH; fy += 16) {
@@ -925,7 +1038,19 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     }
 
     const wPorchRail = clamp01(1 - Math.abs(pos) * 2.3);
-    if (wHub > 0.02) {
+    if(origin){
+      // Keep every original destination geometry/weight and timing. Only
+      // replace the retired twilight-hub underlay beneath these layers.
+      // A quiet tone taken from each destination replaces the old skyline;
+      // the actual source still fades using its existing continuous weight.
+      const matte=ctx.createLinearGradient(0,0,0,vH);
+      if(wTod>0){matte.addColorStop(0,roomTopCol);matte.addColorStop(.55,roomMidCol);matte.addColorStop(1,woodFloorBase);}
+      else if(wLake>0){matte.addColorStop(0,'#132a4f');matte.addColorStop(.54,'#112f47');matte.addColorStop(1,'#091a2a');}
+      else{matte.addColorStop(0,'#1b3032');matte.addColorStop(.42,'#203a37');matte.addColorStop(1,'#172222');}
+      ctx.fillStyle=matte;ctx.fillRect(0,0,vW,vH);
+      if(wTod>0){px(ctx,0,groundY,vW,vH-groundY+12,woodFloorBase);if(wTod>.1)for(let fy=groundY+10;fy<vH;fy+=16)px(ctx,0,fy,vW,2,`rgba(14, 5, 4, ${(wTod*.65).toFixed(2)})`);}
+      if(sourceWeight>.001){ctx.save();ctx.globalAlpha=sourceWeight;ctx.drawImage(origin,0,0,vW,vH);ctx.restore();}
+    }else if (wHub > 0.02) {
       ctx.save();
       ctx.globalAlpha = wHub;
       const shiftOut = pos * 70;
@@ -952,49 +1077,56 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       ctx.restore();
     }
 
-    if (wAlias > 0.02) {
-      ctx.save();
-      ctx.globalAlpha = wAlias;
+    if(finishPhase>0){routeContext.paintAliasFinish(finishPhase,groundY,(1-wAlias)*58,wAlias);}
+    else if (wAlias > 0.02) {
+      const p=groupPlane('alias',vW,vH),paint=p?.ctx||ctx;
+      const weight=wAlias*(1-sourceWeight);
+      paint.save();paint.globalAlpha=p?1:weight;
       const pan = (1 - wAlias) * 58;
-      px(ctx, 0, groundY, vW, 7, '#eef5fc');
-      px(ctx, 0, groundY + 24, vW, vH - groundY, '#c5d7ea');
+      px(paint, 0, groundY, vW, 7, '#eef5fc');
+      px(paint, 0, groundY + 24, vW, vH - groundY, '#c5d7ea');
       for (let dx = 0; dx < vW; dx += 16) {
         const driftH = 2 + Math.round(Math.sin(dx * 0.04) * 2);
-        px(ctx, dx, groundY - driftH + 2, 16, driftH, '#eef5fc');
+        px(paint, dx, groundY - driftH + 2, 16, driftH, '#eef5fc');
       }
 
       const hx = Math.round(14 - pan * 0.8);
       const hy = Math.round(groundY - 36);
-      const doorX = hx + 38;
-      const pathSpan = Math.max(40, vH - groundY);
-      for (let dy = 2; dy < pathSpan; dy += 5) {
-        const t = dy / Math.max(1, pathSpan);
-        const center = doorX + (vW * 0.5 - doorX) * Math.pow(t, 0.75) + Math.sin(t * Math.PI * 1.4) * 6;
-        const halfW = Math.round(6 + t * 12);
-        px(ctx, center - halfW, groundY + dy, halfW * 2, 6, '#b5c6da');
-        px(ctx, center - halfW + 2, groundY + dy, halfW * 2 - 4, 6, '#c6d5e6');
+      if(routeContext?.paintAliasFinish) {
+        paintAliasPath(paint,vW,vH,Math.round(vH*.56));
+      }else{
+        const doorX = hx + 38;
+        const pathSpan = Math.max(40, vH - groundY);
+        for (let dy = 2; dy < pathSpan; dy += 5) {
+          const t = dy / Math.max(1, pathSpan);
+          const center = doorX + (vW * 0.5 - doorX) * Math.pow(t, 0.75) + Math.sin(t * Math.PI * 1.4) * 6;
+          const halfW = Math.round(6 + t * 12);
+          px(paint, center - halfW, groundY + dy, halfW * 2, 6, '#b5c6da');
+          px(paint, center - halfW + 2, groundY + dy, halfW * 2 - 4, 6, '#c6d5e6');
+        }
       }
 
-      drawPineTree(ctx, vW * 0.34 - pan * 0.5, groundY + 6, 0.95, 0);
-      drawPineTree(ctx, vW * 0.86 + pan * 0.6, groundY + 9, 1.1, 0);
+      drawPineTree(paint, vW * 0.34 - pan * 0.5, groundY + 6, 0.95, 0);
+      drawPineTree(paint, vW * 0.86 + pan * 0.6, groundY + 9, 1.1, 0);
 
-      px(ctx, hx, hy, 56, 38, '#824620');
-      px(ctx, hx + 3, hy + 3, 50, 32, '#a45d2e');
-      px(ctx, hx - 3, hy - 12, 62, 13, '#b53c34');
-      px(ctx, hx, hy - 14, 56, 8, '#eef5fc');
-      px(ctx, hx + 9, hy + 12, 12, 12, '#4a210c');
-      px(ctx, hx + 11, hy + 14, 8, 8, '#ffdc75');
-      px(ctx, hx + 32, hy + 14, 12, 24, '#4a210c');
-      px(ctx, hx + 34, hy + 16, 8, 20, '#854a23');
+      px(paint, hx, hy, 56, 38, '#824620');
+      px(paint, hx + 3, hy + 3, 50, 32, '#a45d2e');
+      px(paint, hx - 3, hy - 12, 62, 13, '#b53c34');
+      px(paint, hx, hy - 14, 56, 8, '#eef5fc');
+      px(paint, hx + 9, hy + 12, 12, 12, '#4a210c');
+      px(paint, hx + 11, hy + 14, 8, 8, '#ffdc75');
+      px(paint, hx + 32, hy + 14, 12, 24, '#4a210c');
+      px(paint, hx + 34, hy + 16, 8, 20, '#854a23');
 
       const sx = Math.round(vW * 0.68 + pan * 0.4);
       const sy = groundY + 12;
-      px(ctx, sx - 5, sy - 9, 10, 9, '#eef5fd');
-      px(ctx, sx - 3, sy - 16, 7, 7, '#ffffff');
-      px(ctx, sx - 4, sy - 10, 8, 2, '#d13434');
-      px(ctx, sx + 1, sy - 13, 2, 1, '#f28b30');
-      px(ctx, sx - 3, sy - 18, 7, 2, '#2d3142');
-      ctx.restore();
+      px(paint, sx - 5, sy - 9, 10, 9, '#eef5fd');
+      px(paint, sx - 3, sy - 16, 7, 7, '#ffffff');
+      px(paint, sx - 4, sy - 10, 8, 2, '#d13434');
+      px(paint, sx + 1, sy - 13, 2, 1, '#f28b30');
+      px(paint, sx - 3, sy - 18, 7, 2, '#2d3142');
+      paint.restore();
+      if(p)compositePlane(ctx,p,weight);
     }
 
     const roomIn = smoothstep(0.24, 0.86, wTod);
@@ -1185,7 +1317,14 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     }
 
     if (wLake > 0.01) {
-      drawLakesideWorld(ctx, vW, vH, dt, elapsed, reduceMotion, heatMood, smoothstep(0.05, 0.92, wLake));
+      const weight=smoothstep(0.05,0.92,wLake),p=groupPlane('lake',vW,vH);
+      if(p){drawLakesideWorld(p.ctx,vW,vH,dt,elapsed,reduceMotion,heatMood,weight,true);compositePlane(ctx,p,weight*(1-sourceWeight));}
+      else drawLakesideWorld(ctx,vW,vH,dt,elapsed,reduceMotion,heatMood,weight);
+    }
+    if(wDan>.01&&routeContext?.paintOffice){
+      const weight=smoothstep(.21,.89,inverseWorldEase(wDan)),p=groupPlane('office',vW,vH);
+      if(p){routeContext.paintOffice(p.ctx,wDan);compositePlane(ctx,p,weight*(1-sourceWeight));}
+      else routeContext.paintOffice(ctx,wDan);
     }
 
     const emberDir = 1 - smoothstep(0.15, 0.75, sNorm) * 2;
@@ -1202,7 +1341,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
         : wTod > 0.35
           ? mixColor('#ffd468', mixMultiStop([[0, '#ffd470'], [0.5, '#ff8a38'], [1, '#ff3b68']], heatMood), smoothstep(0.35, 0.9, wTod), 0.9)
           : `rgba(255, 224, 134, ${(0.38 + 0.45 * Math.sin(elapsed * 2.2 + m.phase)).toFixed(2)})`;
-      px(ctx, m.x * vW, m.y * vH, m.size, m.size, col);
+      ctx.save();ctx.globalAlpha=1-finishPhase;px(ctx,m.x*vW,m.y*vH,m.size,m.size,col);ctx.restore();
     }
   }
 
@@ -1210,7 +1349,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     if (input && typeof input === 'object') {
       return {
         x: Math.max(-1, Math.min(1, Number(input.x) || 0)),
-        y: Math.max(0, Math.min(1, Number(input.y) || 0))
+        y: Math.max(-1, Math.min(1, Number(input.y) || 0))
       };
     }
     const n = Number(input) || 0;
@@ -1219,6 +1358,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
   }
 
   return {
+    setRouteContext(context) { routeContext=context; },
     isAliasSettled() {
       return !world.active && world.pos <= -0.999 && world.y <= 0.001;
     },

@@ -75,7 +75,7 @@ try {
       await p.locator('[data-action=new-game]').waitFor();
       await p.locator('[data-action=back-unify]:visible').click();
       await p.locator('.unify-launch-card').first().waitFor();
-      await p.waitForFunction(()=>!document.body.classList.contains('scene-switching'));
+      await p.waitForFunction(()=>!document.body.classList.contains('scene-switching')&&!document.querySelector('#app').inert);
       const ambient=p.locator('#hub-backdrop canvas.hub-ambient');
       await ambient.waitFor({state:'visible'});
     }

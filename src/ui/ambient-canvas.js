@@ -1,4 +1,4 @@
-import { createUnifySceneEngine } from './unify-scene.js?v=91';
+import { createUnifySceneEngine, paintAliasPath } from './unify-scene.js?v=92';
 
 /**
  * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:
@@ -12,6 +12,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     setScene() {},
     settleStartupScene() {},
     setStaticBackdrop() {},
+    setSceneRoute() {},
     setWorldPos() {},
     getWorldPos() { return { x: 0, y: 0 }; },
     setHeatMood() {},
@@ -26,7 +27,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     destroy() {}
   };
   if (!canvas) return noop;
-  const ctx = canvas.getContext('2d', { alpha: false });
+  let ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return noop;
   const fxCtx = fxCanvas ? fxCanvas.getContext('2d', { alpha: true }) : null;
 
@@ -39,6 +40,8 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   let screenW = 360;
   let screenH = 800;
   let staticBackdrop = false;
+  let sceneRoute = null;
+  let frameDt=0,frameLight=false;
   let rafId = 0;
   let running = false;
   let scene = 'home';
@@ -235,12 +238,12 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     });
   }
 
-  function drawSkyAndAurora(dt, light) {
+  function drawSkyAndAurora(dt, light,paintBands=true,starsOnly=false) {
     const skyBands = light
       ? ['#4d7cc4', '#6393d4', '#7eace6', '#9fc4ef', '#bfdcf7', '#ddecfb']
       : ['#162142', '#1f2f59', '#2b4073', '#3c558d', '#5772a9', '#81a2d2'];
     const bandH = Math.ceil((vH * 0.72) / skyBands.length);
-    for (let i = 0; i < skyBands.length; i++) {
+    if(paintBands)for (let i = 0; i < skyBands.length; i++) {
       const by = i * bandH;
       pxRect(0, by, vW, bandH + 2, skyBands[i]);
       if (i > 0) {
@@ -255,6 +258,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     const celestialY = Math.round(vH * (homeNight ? 0.30 : scene === 'home' ? 0.27 : 0.13) + cam.y * 0.08);
 
     if (light) {
+      if(starsOnly)return;
       // Bright winter pixel sun in morning sky
       pxRect(celestialX - 10, celestialY - 10, 20, 20, 'rgba(255, 240, 148, 0.25)');
       pxRect(celestialX - 7, celestialY - 7, 14, 14, 'rgba(255, 232, 118, 0.45)');
@@ -277,6 +281,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
         }
       }
 
+      if(starsOnly)return;
       // Pixel crescent moon with warm aura
       pxRect(celestialX - 8, celestialY - 8, 16, 16, 'rgba(255, 244, 184, 0.14)');
       pxRect(celestialX - 5, celestialY - 5, 10, 10, '#ffe88a');
@@ -443,6 +448,147 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     }
   }
 
+  function morphPine(x,y,sc,light,m,festive=false){
+    const l=(a,b)=>a+(b-a)*m;
+    pxRect(x-2*sc,y-l(6,4)*sc,l(4,5)*sc,7*sc,'#4a2611');
+    const old=[[12,-14,10],[8,-22,10],[4,-28,9],[0,-30,0],[0,-34,0]];
+    for(let i=0;i<5;i++){
+      const [ow,oy,oh]=old[i],half=l(ow,10-i*2)*sc,top=y+l(oy,-10-i*6.5)*sc,hh=l(oh,6.5)*sc;if(half<.5||hh<.6)continue;
+      pxRect(x-half,top,half*2,hh,'#184426');pxRect(x-half+sc,top,Math.max(1,half*2-2*sc),Math.max(1,hh-2*sc),'#296b3b');
+      pxRect(x-half+sc,top,Math.max(l(1,3),Math.floor(half*.85)),Math.max(1,2*sc),'#eef5fc');
+      ctx.save();ctx.globalAlpha=m;pxRect(x+sc,top+sc,Math.max(2,Math.floor(half*.5)),2*sc,'#cee0f2');ctx.restore();
+    }
+    if(!festive)return;
+    ctx.save();ctx.globalAlpha=m;
+    const palette=['#ff595e','#ffe16b','#62d67c','#5bc0eb','#ff9a52'],blinkRate=treeFlashTimer>0?7:isUrgent?4.2:1.6,phaseShift=Math.floor(elapsed*blinkRate),bulbs=[[-9,-12],[6,-14],[-3,-20],[5,-22],[-6,-28],[3,-29],[0,-35],[-4,-16]];
+    for(let i=0;i<bulbs.length;i++){const [lx,ly]=bulbs[i],on=((i+phaseShift)%3)!==0||treeFlashTimer>0;pxRect(x+lx*sc,y+ly*sc,2.5*sc,2.5*sc,on?palette[(i+phaseShift)%palette.length]:'#1d4f2b');if(on)pxRect(x+lx*sc+sc*.4,y+ly*sc+sc*.4,sc,sc,'#ffffff');}
+    const jitter=isUrgent?Math.sin(elapsed*26)*1.2:0,aura=(light?.16:.25)+Math.sin(elapsed*3)*.08+(treeFlashTimer>0?.22:0);
+    pxRect(x-6*sc+jitter,y-47*sc,12*sc,12*sc,`rgba(255,225,107,${aura.toFixed(2)})`);pxRect(x-2.5*sc+jitter,y-43*sc,5*sc,5*sc,'#ffe16b');pxRect(x-sc+jitter,y-46*sc,2*sc,11*sc,'#fff9d6');pxRect(x-4.5*sc+jitter,y-41.5*sc,9*sc,2*sc,'#fff9d6');ctx.restore();
+  }
+  function endpointForeground(m,groundY,pan,dt,light){
+    const l=(a,b)=>a+(b-a)*m,detail=fn=>{ctx.save();ctx.globalAlpha=m;fn();ctx.restore();};
+    const pX=vW*.5,hx=Math.round(l(14-pan*.8,vW*.06)),hy=Math.round(groundY+l(-36,-4)),hw=Math.round(l(56,68)),hh=Math.round(l(38,44));
+    pxRect(0,groundY,vW,vH-groundY+40,'#d7e4f2');pxRect(0,groundY,vW,Math.round(l(7,8)),'#eef5fc');pxRect(0,groundY+l(24,26),vW,vH-groundY+40,'#c5d7ea');
+    paintAliasPath(ctx,vW,vH,Math.round(vH*.56));
+    detail(()=>{pxRect(pX-48,groundY+42,26,6,'#eef6fe');pxRect(pX-44,groundY+39,16,4,'#ffffff');pxRect(pX+24,groundY+46,28,6,'#eef6fe');pxRect(pX+30,groundY+43,16,4,'#ffffff');});
+    // Same left tree and right tree acquire final positions and detail.
+    morphPine(l(vW*.34-pan*.5,vW*.18),groundY+l(6,16),.95,light,m,false);
+    detail(()=>{drawPine(vW*.08,groundY+12,1,false,light);drawPine(vW*.87,groundY+10,1.05,false,light);drawPine(vW*.95,groundY+18,.9,false,light);drawFenceRow(vW*.04,groundY+40,4,15);drawFenceRow(vW*.62,groundY+42,4,15);});
+    detail(()=>{const sx=Math.round(pX+20),sy=Math.round(groundY+16);pxRect(sx,sy,3,14,'#5a2d10');pxRect(sx-5,sy+2,14,5,'#a86434');pxRect(sx-4,sy+3,11,3,'#c8834a');pxRect(sx-5,sy+1,14,2,'#ffffff');});
+    pxRect(hx,hy,hw,hh,'#824620');pxRect(hx+3,hy+3,hw-6,hh-6,'#a45d2e');
+    detail(()=>{for(let y=hy+8;y<hy+hh-4;y+=6)pxRect(hx+3,y,hw-6,1,'#6a3415');pxRect(hx+48,hy-25,10,20,'#6d4745');pxRect(hx+47,hy-27,12,3,'#eef6fd');});
+    pxRect(hx-l(3,5),hy-l(12,15),hw+l(6,10),l(13,17),'#b53c34');pxRect(hx-l(0,2),hy-l(14,19),hw+l(0,4),l(8,12),'#eef5fc');detail(()=>pxRect(hx+5,hy-23,hw-10,6,'#ffffff'));
+    const wx=hx+l(9,10),wy=hy+l(12,15),ww=l(12,15),w1=l(8,11);pxRect(wx,wy,ww,ww,'#4a210c');const flicker=.9+Math.sin(elapsed*5.2)*.1;pxRect(wx+2,wy+2,w1,w1,light?'#f4d987':`rgba(255,${Math.round(l(220,218))},${Math.round(l(117,115))},${l(1,flicker).toFixed(3)})`);
+    const dx=hx+l(32,36),dy=hy+l(14,17);pxRect(dx,dy,l(12,15),l(24,27),'#4a210c');pxRect(dx+2,dy+2,l(8,11),l(20,23),'#854a23');
+    detail(()=>{pxRect(hx+17,hy+17,1.5,11,'#6a3415');pxRect(hx+12,hy+22,11,1.5,'#6a3415');pxRect(hx+46,hy+29,2,2,'#ffe16b');if(!light)pxRect(hx+5,hy+hh,28,10,'rgba(255,214,104,.34)');const shift=Math.floor(elapsed*(isUrgent?4.2:1.8));for(let bx=hx;bx<hx+hw;bx+=8)pxRect(bx,hy+1,2,2,((Math.floor(bx/8)+shift)%2)?'#ffe16b':'#ff595e');drawLantern(Math.round(pX-24),groundY+11,light);drawLantern(Math.round(pX+26),groundY+12,light);});
+    const tx=l(vW*.86+pan*.6,vW*.75),ty=groundY+l(9,38),scale=l(1.1,1.9);morphPine(tx,ty,scale,light,m,true);
+    detail(()=>{pxRect(tx-24,ty-2,10,8,'#c93434');pxRect(tx-20,ty-2,2,8,'#ffe16b');pxRect(tx+16,ty,9,7,'#2e7d44');pxRect(tx+19,ty,2,7,'#ff6464');});
+    const sx=l(vW*.68+pan*.4,pX-5),sy=groundY+l(12,32),sw=l(10,12),hh1=l(9,12),head=l(7,9),breathe=Math.sin(elapsed*2.2)>.6?-m:0,hatY=sy-l(18,24)+breathe+m*snowmanHopY;
+    pxRect(sx-5,sy-hh1,sw,hh1,'#f2f7fc');pxRect(sx-3,sy-l(16,21)+breathe,head,head,'#ffffff');pxRect(sx-4,sy-l(10,13),l(8,10),2,'#d13434');pxRect(sx+1,sy-l(13,16)+breathe,l(2,3),1,'#f28b30');pxRect(sx-l(3,4),hatY,l(7,11),2,'#2d3142');detail(()=>{pxRect(sx-2,hatY-5,7,5,'#2d3142');if((elapsed%4.5)<=4.35){pxRect(sx-1,sy-18+breathe,1,1,'#222');pxRect(sx+2,sy-18+breathe,1,1,'#222');}});
+    // The small native decorative details become visible at their final geometry.
+    detail(()=>{const cx=hx+55,cy=hy+hh+catJumpY;pxRect(cx,cy-6,7,6,'#e27f32');pxRect(cx+1,cy-10,5,4,'#ea9146');pxRect(cx+1,cy-12,1,2,'#e27f32');pxRect(cx+5,cy-12,1,2,'#e27f32');if((elapsed%5.2)<4.95){pxRect(cx+2,cy-9,1,1,'#2b1305');pxRect(cx+4,cy-9,1,1,'#2b1305');}pxRect(cx+7,cy-3+(Math.sin(elapsed*3.4)>0?-1:1),3,2,'#d16a24');const ox=Math.round(vW*.62+1),oy=Math.round(groundY+41);pxRect(ox-2,oy-8,6,7,'#f5f9ff');pxRect(ox-1,oy-11,5,4,'#ffffff');pxRect(ox-1,oy-12,1,1,'#c8d6e8');pxRect(ox+3,oy-12,1,1,'#c8d6e8');pxRect(ox+1,oy-9,1,1,'#f29e2e');if((elapsed%3.8)<3.6){pxRect(ox,oy-10,1,1,'#1d2740');pxRect(ox+2,oy-10,1,1,'#1d2740');}});
+    if(!light)detail(()=>{for(const f of FIREFLIES){const x=f.bx*vW+Math.sin(elapsed*f.speed+f.phase)*9,y=f.by*vH+Math.cos(elapsed*(f.speed*.8)+f.phase)*6,a=(Math.sin(elapsed*2.5+f.phase)+1)*.5;pxRect(x,y,2,2,`rgba(255,232,120,${(a*.85).toFixed(2)})`);}});
+    detail(()=>{for(const flake of SNOW){if(!reduceMotion()){flake.y+=flake.vy*dt;flake.x+=Math.sin(elapsed*1.4+flake.phase)*.012*dt;if(flake.y>1.02){flake.y=-.02;flake.x=Math.random();}if(flake.x<-.02)flake.x=1.02;if(flake.x>1.02)flake.x=-.02;}pxRect(flake.x*vW,flake.y*vH,flake.depth,flake.depth,`rgba(255,255,255,${flake.depth===2?.92:.62})`);}});
+
+  }
+  let endpointPlane=null;
+  function paintEndpointGroup(m,groundY,pan,weight){
+    if(!endpointPlane){const canvas=document.createElement('canvas'),context=canvas.getContext('2d');endpointPlane={canvas,context};}
+    const p=endpointPlane;if(!p.context){endpointForeground(m,groundY,pan,frameDt,frameLight);return;}
+    if(p.canvas.width!==vW||p.canvas.height!==vH){p.canvas.width=vW;p.canvas.height=vH;}
+    p.context.setTransform(1,0,0,1,0,0);p.context.globalAlpha=1;p.context.imageSmoothingEnabled=false;p.context.clearRect(0,0,vW,vH);
+    const previous=ctx;ctx=p.context;try{endpointForeground(m,groundY,pan,frameDt,frameLight)}finally{ctx=previous;}
+    ctx.save();ctx.globalAlpha=weight;ctx.drawImage(p.canvas,0,0);ctx.restore();
+  }
+  let aliasJourneyPlane=null;
+  function aliasJourneyGroup(alpha,fn){
+    if(alpha<=0)return;
+    if(!aliasJourneyPlane){const canvas=document.createElement('canvas');aliasJourneyPlane={canvas,ctx:canvas.getContext('2d')};}
+    const p=aliasJourneyPlane;
+    if(!p.ctx)return;
+    if(p.canvas.width!==vW||p.canvas.height!==vH){p.canvas.width=vW;p.canvas.height=vH;}
+    p.ctx.setTransform(1,0,0,1,0,0);p.ctx.globalAlpha=1;p.ctx.imageSmoothingEnabled=false;p.ctx.clearRect(0,0,vW,vH);
+    const previous=ctx;ctx=p.ctx;try{fn()}finally{ctx=previous;}
+    ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(p.canvas,0,0);ctx.restore();
+  }
+  function drawAliasJourney(phase,origin,returning,hubScene){
+    withHomeRender(()=>{
+      const groundY=Math.round(vH*.56),light=frameLight,dt=frameDt,pX=vW*.5;
+      drawSkyAndAurora(dt,light);drawCloudsAndBirds(dt,light);drawMountains(groundY,light);
+      // The path and horizon never move, even as the forest opens to the village.
+      pxRect(0,groundY,vW,vH-groundY+40,'#d7e4f2');
+      pxRect(0,groundY,vW,8,'#eef5fc');pxRect(0,groundY+26,vW,vH-groundY+40,'#c5d7ea');
+      paintAliasPath(ctx,vW,vH,groundY,pX);
+      // Keep just the outermost native pine (outside the cabin and
+      // Christmas tree silhouettes). Never put a persistent tree beneath
+      // an arriving translucent house; the temporary forest clears first.
+      drawPine(vW*.95,groundY+18,.9,false,light);
+      pxRect(pX-48,groundY+42,26,6,'#eef6fe');pxRect(pX-44,groundY+39,16,4,'#ffffff');
+      pxRect(pX+24,groundY+46,28,6,'#eef6fe');pxRect(pX+30,groundY+43,16,4,'#ffffff');
+      aliasJourneyGroup(phase.forest,()=>{
+        const walk=phase.walk,unit=Math.max(.65,Math.min(1.3,vW/196));
+        // Silhouettes in the distance, then real snowy pines on opposite
+        // sides at several depths. Near trees grow and pass the edges
+        // subtly; the screen and central path stay stationary.
+        const far=[[.055,-9,.82],[.14,-7,.9],[.25,-2,1.05],[.34,1,.65],[.66,1,.78],[.75,-1,.95],[.85,-5,.9],[.96,-8,.85]];
+        for(const [x,y,sc] of far){
+          const cx=vW*x+(x<.5?-1:1)*walk*2*unit,foot=groundY+y*unit;
+          for(let t=0;t<5;t++){const half=(10-t*2)*sc*unit,ty=foot-(10+t*6.5)*sc*unit;pxRect(cx-half,ty,half*2,6.6*sc*unit,light?'#658c88':'#35555e');}
+        }
+        const trees=[
+          [.055,19,1.35],[.21,17,1.20],[.34,9,.78],
+          [.66,9,.82],[.81,17,1.28],[.95,21,1.42],
+          [.05,61,2.4],[.23,48,1.55],[.78,54,1.7],[.95,63,2.45],
+          [.015,121,3.35],[.985,127,3.55]
+        ];
+        for(const [x,y,scale] of trees){
+          const side=x<.5?-1:1,depth=Math.min(1,y/120);
+          const cx=vW*x+side*walk*(3+11*depth)*unit;
+          const foot=groundY+(y+walk*(3+9*depth))*unit,sc=scale*unit*(1+walk*.16*depth);
+          pxRect(cx-10*sc,foot-2,20*sc,4*sc,light?'#b8cce0':'#b1c4d7');
+          drawPine(cx,foot,sc,false,light);
+        }
+        // Small irregular snowdrifts amplify depth without another path.
+        for(const [x,y,w] of [[.28,30,7],[.73,34,8],[.16,84,12],[.85,92,10],[.20,138,12],[.79,155,14]]){
+          const dx=vW*x+(x<.5?-1:1)*walk*3*unit,dy=groundY+y*unit;
+          pxRect(dx-w*unit*.5,dy,w*unit,3*unit,'#eef6fe');pxRect(dx-w*unit*.3,dy-1,Math.max(3,w*.55)*unit,2*unit,'#ffffff');
+        }
+      });
+      // Only after every temporary forest tree is gone do the native village
+      // objects become visible, already at their actual settled coordinates.
+      aliasJourneyGroup(phase.village,()=>drawSceneObjects(dt,groundY,light));
+      for(const s of SNOW){
+        if(!reduceMotion()){s.y+=s.vy*dt;s.x+=Math.sin(elapsed*1.4+s.phase)*.012*dt;if(s.y>1.02){s.y=-.02;s.x=Math.random();}if(s.x<-.02)s.x=1.02;if(s.x>1.02)s.x=-.02;}
+        pxRect(s.x*vW,s.y*vH,s.depth,s.depth,`rgba(255,255,255,${s.depth===2?.92:.62})`);
+      }
+      // The exact selected art owns the endpoint. On the way home, give
+      // the approach a soft light-led reveal: the center resolves a little
+      // before the edges with broad feathering, not an iris, wipe or camera.
+      // No flash; the light falls to zero before the actual hub is shown.
+      if(phase.source>=1){ctx.drawImage(origin,0,0,vW,vH);}
+      else if(phase.source>0&&returning){
+        const q=phase.source,soft=Math.sin(Math.PI*q),cy=vH*.58;
+        const radius=Math.hypot(vW*.5,Math.max(cy,vH-cy));
+        if(hubScene==='cabin'||hubScene==='cafe'||hubScene==='campfire'){
+          const glow=ctx.createRadialGradient(pX,cy,0,pX,cy,radius);
+          glow.addColorStop(0,`rgba(255,217,152,${(.11*soft).toFixed(4)})`);
+          glow.addColorStop(1,'rgba(255,217,152,0)');
+          ctx.fillStyle=glow;ctx.fillRect(0,0,vW,vH);
+        }
+        aliasJourneyGroup(1,()=>{
+          ctx.drawImage(origin,0,0,vW,vH);
+          const mask=ctx.createRadialGradient(pX,cy,0,pX,cy,radius);
+          const mid=Math.min(1,q+.24*soft),edge=Math.max(0,q-.22*soft);
+          mask.addColorStop(0,`rgba(0,0,0,${mid})`);
+          mask.addColorStop(.52,`rgba(0,0,0,${q})`);
+          mask.addColorStop(1,`rgba(0,0,0,${edge})`);
+          ctx.globalCompositeOperation='destination-in';ctx.fillStyle=mask;ctx.fillRect(0,0,vW,vH);
+          ctx.globalCompositeOperation='source-over';
+        });
+      }else if(phase.source>0){ctx.save();ctx.globalAlpha=phase.source;ctx.drawImage(origin,0,0,vW,vH);ctx.restore();}
+    });
+  }
+  function withHomeRender(fn){const saved={scene,x:cam.x,y:cam.y,zoom:cam.zoom};scene='home';cam.x=cam.y=0;cam.zoom=1;try{fn()}finally{scene=saved.scene;cam.x=saved.x;cam.y=saved.y;cam.zoom=saved.zoom;}}
   function drawBubbles(dt) {
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i];
@@ -487,24 +633,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     pxRect(0, groundY, vW, 8, '#eef5fc');
     pxRect(0, groundY + 26, vW, vH - groundY + 40, '#c5d7ea');
 
-    // Organic curved snow-trimmed cobblestone path
-    const stepH = 6;
-    const pathStart = groundY + 22;
-    const pathSpan = Math.max(40, vH - pathStart + 36);
-    for (let dy = 0; dy < pathSpan; dy += stepH) {
-      const t = dy / Math.max(1, pathSpan);
-      const center = pX + Math.sin(t * Math.PI * 1.45) * 9 - 2;
-      const halfW = Math.round(16 + t * 14);
-      pxRect(center - halfW, pathStart + dy, halfW * 2, stepH + 1, '#b5c6da');
-      pxRect(center - halfW + 3, pathStart + dy, halfW * 2 - 6, stepH + 1, '#c6d5e6');
-      // Organic scattered stepping stones
-      const stoneIdx = Math.floor(dy / stepH);
-      const offset = ((stoneIdx * 17) % 13) - 6;
-      if (stoneIdx % 2 === 0) {
-        pxRect(center - 10 + offset, pathStart + dy + 1, 7, 4, '#92a6bf');
-        pxRect(center + 4 - (offset >> 1), pathStart + dy + 2, 6, 3, '#899db7');
-      }
-    }
+    paintAliasPath(ctx,vW,vH,groundY,pX);
 
     // Soft pixel snowbanks beside path
     pxRect(pX - 48, groundY + 42, 26, 6, '#eef6fe');
@@ -682,6 +811,34 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     }
   }
 
+  function captureHub(route){
+    const layer=route.hubLayer,img=layer?.querySelector('img');
+    const c=document.createElement('canvas');c.width=vW;c.height=vH;const g=c.getContext('2d',{alpha:false});g.imageSmoothingEnabled=false;
+    if(!img?.naturalWidth||img.hidden){
+      const fill=g.createLinearGradient(0,0,0,vH);fill.addColorStop(0,'#282237');fill.addColorStop(.56,'#4a3940');fill.addColorStop(1,'#28202d');g.fillStyle=fill;g.fillRect(0,0,vW,vH);return c;
+    }
+    const pos=getComputedStyle(img).objectPosition.split(' ').map(value=>Number.parseFloat(value)/100);
+    const x=Number.isFinite(pos[0])?pos[0]:.5,y=Number.isFinite(pos[1])?pos[1]:.12;
+    const paint=(el,iw,ih)=>{const k=Math.max(vW/iw,vH/ih),w=iw*k,h=ih*k;g.drawImage(el,(vW-w)*x,(vH-h)*y,w,h);};
+    paint(img,img.naturalWidth,img.naturalHeight);
+    for(const ambient of layer.querySelectorAll('canvas:not([hidden])'))paint(ambient,ambient.width,ambient.height);
+    return c;
+  }
+  function drawOfficeRoute(target,route,q){
+    const office=route.office;
+    const g=target.createLinearGradient(0,0,0,vH);g.addColorStop(0,'#1b3032');g.addColorStop(.42,'#203a37');g.addColorStop(.80,'#1b2c29');g.addColorStop(1,'#172222');target.fillStyle=g;target.fillRect(0,0,vW,vH);
+    const stripe=48*vW/screenW;for(let x=stripe-1;x<vW;x+=stripe)pxRect(x,0,1,vH,'rgba(255,255,255,.012)',target);
+    const r=office?.rect,img=office?.image;
+    if(r&&img?.naturalWidth){
+      const x=r.x*vW,y=r.y*vH-(1-q)*10*vH/screenH,w=r.w*vW,h=r.h*vH;
+      pxRect(x,y+3,w,h,'#111c1a',target);target.imageSmoothingEnabled=true;target.drawImage(img,x,y,w,h);target.imageSmoothingEnabled=false;
+      if(!reduceMotion()){
+        // Existing desk/window positions; tiny local rain and steam only.
+        for(let i=0;i<5;i++){const rx=x+(10+i*12)*w/248,ry=y+(14+(i*11+elapsed*11)%48)*h/112;pxRect(rx,ry,1,2,'rgba(151,175,175,.42)',target);}
+        const sx=x+58*w/248,sy=y+(65-Math.floor((elapsed*3)%6))*h/112;pxRect(sx,sy,1,2,'rgba(210,205,175,.32)',target);
+      }
+    }
+  }
   function step(now) {
     if (!running) return;
     if (staticBackdrop && !particles.length && !fireworks.length && now >= celebrationEnd && freezeFlash <= 0) {
@@ -723,7 +880,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
 
     unify.advanceTimers(dt, reduceMotion());
 
-    const light = isLightTheme();
+    const light = isLightTheme();frameDt=dt;frameLight=light;
     // Zooming out on results exposes the canvas edges. Paint the entire backing
     // store before applying camera transforms so previous frames cannot smear.
     if (!staticBackdrop) {
@@ -734,7 +891,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
       if (!unify.isAliasSettled()) {
         unify.drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion(), light);
-        hitFrame = { alias: false, zoom: 1 };
+        hitFrame = sceneRoute ? null : { alias: false, zoom: 1 };
         drawBubbles(dt);
       } else {
         ctx.save();
@@ -751,7 +908,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
         const groundY = Math.round(vH * groundRatio + cam.y * 0.7);
         drawMountains(groundY, light);
         drawSceneObjects(dt, groundY, light);
-        hitFrame = { alias: true, zoom: cam.zoom };
+        hitFrame = sceneRoute?null:{ alias: true, zoom: cam.zoom };
 
         // Two-depth pixel snow drift (accelerates smoothly during countdown or urgent final 10s)
         const stormBoost = scene === 'countdown' ? 3.2 : isUrgent ? 2.4 : 1.0;
@@ -847,6 +1004,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   const clearHitFrame = () => { hitFrame=null; bubbles.length=0; particles.length=0; };
 
   return {
+    setSceneRoute(route) {
+      sceneRoute=route;
+      unify.setRouteContext(route?{origin:captureHub(route),anchor:route.anchor,returning:route.returning,paintAliasJourney:route.kind==='alias'?(phase,origin)=>drawAliasJourney(phase,origin,route.returning,route.hubLayer?.dataset.scene):null,paintOffice:route.office?(g,q)=>drawOfficeRoute(g,route,q):null,paintAliasSky:route.kind==='alias'?(alpha)=>withHomeRender(()=>{ctx.save();ctx.globalAlpha=alpha;drawSkyAndAurora(frameDt,frameLight,false,true);drawCloudsAndBirds(frameDt,frameLight);ctx.restore();}):null,paintAliasFinish:route.kind==='alias'?(m,groundY,pan,weight)=>withHomeRender(()=>paintEndpointGroup(m,groundY,pan,weight)):null}:null);
+      clearHitFrame();
+    },
     setStaticBackdrop(next) {
       if (staticBackdrop === next) return;
       staticBackdrop = next;

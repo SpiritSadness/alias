@@ -41,18 +41,18 @@ try{
   await p.locator('[data-action=open-alias]').waitFor();await p.evaluate(()=>document.fonts.ready);
   for(const [action,target,route] of routes){
    for(const [currentAction,nextSelector,direction] of [[action,target,'enter'],['back-unify','[data-action=open-alias]','return']]){
-    const animated=mode==='normal'&&route!=='danetki';
+    const animated=mode==='normal';
     await p.evaluate(()=>{
       window.sceneTrace=[];cancelAnimationFrame(window.sceneRaf);
       const body=document.body,root=document.querySelector('#app');
       let last=false;
       const sample=()=>{
-        const active=body.classList.contains('scene-switching'),moving=body.classList.contains('scene-camera-moving');
-        if(active||last){
+        const active=body.classList.contains('scene-switching'),moving=body.classList.contains('scene-camera-moving'),arriving=root.classList.contains('is-scene-arriving');
+        if(active||arriving||last){
           const overlay=document.querySelector('.scene-journey');
-          sceneTrace.push({active,moving,inert:root.inert,route:body.dataset.sceneRoute,direction:body.dataset.sceneDirection,startupCover:Number(getComputedStyle(document.querySelector('#startup-curtain')).opacity),overlay:overlay?Number(getComputedStyle(overlay).opacity):0,hubHidden:document.querySelector('#hub-backdrop').hidden,time:performance.now()});
+          sceneTrace.push({active,moving,arriving,inert:root.inert,route:body.dataset.sceneRoute,direction:body.dataset.sceneDirection,startupCover:Number(getComputedStyle(document.querySelector('#startup-curtain')).opacity),overlay:overlay?Number(getComputedStyle(overlay).opacity):0,hubHidden:document.querySelector('#hub-backdrop').hidden,amount:Number(body.dataset.sceneAmount),time:performance.now()});
         }
-        last=active;window.sceneRaf=requestAnimationFrame(sample);
+        last=active||arriving;window.sceneRaf=requestAnimationFrame(sample);
       };
       window.sceneRaf=requestAnimationFrame(sample);
     });
@@ -79,6 +79,18 @@ try{
     await p.waitForFunction(()=>!document.querySelector('#app').inert&&!document.body.classList.contains('scene-switching'));
     await p.waitForTimeout(32);
     if(dest&&mode==='normal'&&w===393)await p.screenshot({path:dest+'/'+action+'-'+currentAction+'-6.png'});
+    if(animated&&direction==='enter'&&['tod','never'].includes(route)){
+      // Regression: ending parent fade used to restart the nested CSS
+      // entrance, exposing the game background again after controls arrived.
+      const stage=p.locator('.unify-stage-content').first();
+      assert.equal(await stage.getAttribute('data-scene-arrived'),'true');
+      for(let j=0;j<5;j++){
+        const style=await stage.evaluate(el=>({opacity:Number(getComputedStyle(el).opacity),name:getComputedStyle(el).animationName}));
+        assert.equal(style.name,'none','Nested entrance must not restart after arrival');
+        assert.equal(style.opacity,1,'Visible stage must not disappear again');
+        await p.waitForTimeout(60);
+      }
+    }
     const trace=await p.evaluate(()=>{cancelAnimationFrame(sceneRaf);return sceneTrace;});
     assert.equal(await p.locator('#hub-backdrop').evaluate(el=>el.hidden),direction==='enter');
     if(animated){
@@ -87,13 +99,20 @@ try{
       assert.ok(frames.every(x=>x.active&&x.inert&&x.route===route&&x.direction===direction&&x.startupCover===0),JSON.stringify(frames));
       // No inserted endpoint artwork, shadow curtain, or copied scene.
       assert.ok(frames.every(x=>x.overlay===0));
-      assert.ok(frames.slice(3).every(x=>x.hubHidden),'Only the genuine classic world may be visible during the route');
+      assert.ok(frames.filter(x=>x.amount>.012&&x.amount<.99).every(x=>x.hubHidden),'The actual hub is painted inside the world canvas during motion');
       assert.ok(trace.at(-1)&&!trace.at(-1).inert&&!trace.at(-1).active,JSON.stringify(trace.at(-1)));
-      const duration=trace.at(-1).time-trace[0].time;
+      const arrival=trace.filter(x=>x.arriving);assert.ok(arrival.length>=3&&arrival.every(x=>x.inert&&!x.active),'arrival is opacity-only and inaccessible until visible');
+      const duration=frames.at(-1).time-frames[0].time;
       assert.ok(duration>=1150&&duration<1900,'Classic duration outside 1150–1900ms: '+duration);
+      if(route==='alias'&&direction==='return'){
+        const firstHub=trace.find(f=>!f.hubHidden);
+        const firstReady=trace.find(f=>!f.active&&!f.inert);
+        assert.ok(firstHub&&firstReady,'Returning hub and real controls were presented');
+        assert.ok(firstReady.time-firstHub.time<=165,'No empty visible hub waiting for buttons: '+(firstReady.time-firstHub.time));
+      }
       assert.equal(await p.locator('.scene-journey').count(),0);
       console.log(currentAction+' '+direction+' '+frames.length+' live frames; duration '+Math.round(duration)+'ms');
-    }else assert.ok(!trace.some(x=>x.active||x.inert),'Danetki shares hub coordinate; reduced/calm also skip the original route');
+    }else assert.ok(!trace.some(x=>x.active||x.inert||x.arriving),'Reduced/calm must skip all scene routes');
    }
   }
   if(mode==='normal'){
@@ -111,9 +130,9 @@ try{
       window.dispatchEvent(new StorageEvent('storage',{key,oldValue,newValue,storageArea:localStorage}));
     });
     assert.equal(await p.locator('#hub-backdrop').evaluate(el=>el.hidden),true,'Outgoing hub repainted during an active camera');
-    await p.waitForFunction(()=>!document.body.classList.contains('scene-switching'));
+    await p.waitForFunction(()=>!document.body.classList.contains('scene-switching')&&!document.querySelector('#app').inert);
     await p.locator('[data-action=back-unify]:visible').first().click();
-    await p.waitForFunction(()=>!document.body.classList.contains('scene-switching'));
+    await p.waitForFunction(()=>!document.body.classList.contains('scene-switching')&&!document.querySelector('#app').inert);
     assert.ok((await p.locator('#app').textContent()).includes('Ника обновлена'),'Updated roster must be consumed by the destination commit');
   }
   if(mode==='normal'){

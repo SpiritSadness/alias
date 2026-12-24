@@ -19,7 +19,7 @@ try {
   const page=await c.newPage(),errors=[];page.setDefaultTimeout(7500);page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url);await page.waitForFunction(()=>document.documentElement.dataset.startup==='ready');await page.locator('[data-action=open-alias]').click();
   await page.locator('[data-action=new-game]').waitFor();
-  await page.waitForFunction(()=>!document.body.classList.contains('scene-switching'));
+  await page.waitForFunction(()=>!document.body.classList.contains('scene-switching')&&!document.querySelector('#app').inert);
   await page.waitForTimeout(120);
   const x=174,y=265;
   // This real painted cat lies outside the app shell in landscape. A root-only

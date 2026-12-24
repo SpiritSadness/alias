@@ -28,7 +28,8 @@ await c.route('**/*',async r=>{
   if(u.pathname.endsWith('ambient-canvas.js')){
     const oldRoom="hitFrame = { alias: false, zoom: 1 };", cameraRoom="hitFrame = cinematicKind ? null : { alias: false, zoom: 1 };";
     const oldAlias="hitFrame = { alias: true, zoom: cam.zoom };", cameraAlias="hitFrame = aliasFlight ? null : { alias: true, zoom: cam.zoom };";
-    const room=body.includes(cameraRoom)?cameraRoom:oldRoom, alias=body.includes(cameraAlias)?cameraAlias:oldAlias;
+    const routeRoom="hitFrame = sceneRoute ? null : { alias: false, zoom: 1 };",routeAlias="hitFrame = sceneRoute?null:{ alias: true, zoom: cam.zoom };";
+    const room=body.includes(routeRoom)?routeRoom:body.includes(cameraRoom)?cameraRoom:oldRoom, alias=body.includes(routeAlias)?routeAlias:body.includes(cameraAlias)?cameraAlias:oldAlias;
     assert.ok(body.includes(room)&&body.includes(alias)&&body.includes('return id;'),'Scene hit instrumentation must match the runtime');
     body=body.replace(room,room+" window.__frame=hitFrame?{vW,vH,z:1,alias:false,rect:canvas.getBoundingClientRect().toJSON()}:null;")
     .replace(alias,alias+" window.__frame=hitFrame?{vW,vH,z:cam.zoom,alias:true,rect:canvas.getBoundingClientRect().toJSON()}:null; if(hitFrame)window.__alias=structuredClone(hitZones);")
@@ -37,7 +38,7 @@ await c.route('**/*',async r=>{
   await r.fulfill({response,body});
 });
 const p=await c.newPage(),errors=[];p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(String(e)));
-const tap=async a=>{await p.locator('[data-action="'+a+'"]:visible').first().tap();await p.waitForFunction(()=>!document.body.classList.contains('scene-switching'));await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));};
+const tap=async a=>{await p.locator('[data-action="'+a+'"]:visible').first().tap();await p.waitForFunction(()=>!document.body.classList.contains('scene-switching')&&!document.querySelector('#app').inert);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));};
 const reset=()=>p.evaluate(()=>{window.__notes=[];window.__hits=[];});
 const observed=()=>p.evaluate(()=>({notes:window.__notes,hits:window.__hits}));
 const positions=()=>p.evaluate(()=>{

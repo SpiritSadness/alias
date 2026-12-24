@@ -2856,6 +2856,23 @@ dialog::backdrop {
 
 /* Original animated world transition (v86, 0444c59); no scene overlay. */
 body.scene-switching{overflow:hidden;}
+/* Destination controls only: the world has settled already. No position,
+   size, or background change, and no effect during app cold startup. */
+.app-shell.is-scene-arriving > :not(.dan-shell),
+.app-shell.is-scene-arriving :is(.dan-nav,.dan-dossier){animation:sceneControlsArrive140 140ms ease-out both!important;}
+.app-shell.is-scene-arriving .unify-stage-content,
+.unify-stage-content[data-scene-arrived]{animation:none!important;}
+/* Once the Alias picture has settled, the menu controls should be ready
+   immediately, not a second slow animation. Geometry remains untouched. */
+.app-shell.is-scene-arriving.is-scene-arriving-fast > :not(.dan-shell){animation-duration:90ms!important;}
+
+@keyframes sceneControlsArrive140{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.app-shell.is-scene-arriving > :not(.dan-shell),.app-shell.is-scene-arriving :is(.dan-nav,.dan-dossier){animation:none!important;}}
+:root[data-calm-motion=true] .app-shell.is-scene-arriving > :not(.dan-shell),:root[data-calm-motion=true] .app-shell.is-scene-arriving :is(.dan-nav,.dan-dossier){animation:none!important;}
+/* The live office art belongs to the transition canvas; never double-paint
+   the still-visible outgoing DOM scene while its navigation fades. */
+body.scene-switching[data-scene-route=danetki] .dan-shell{background:transparent!important;transform:none!important;transition:opacity .35s ease!important;}
+body.scene-switching[data-scene-route=danetki] .dan-studio{visibility:hidden!important;}
 .app-shell.is-world-transitioning > *,
 .unify-shell.is-transitioning .unify-header,
 .unify-shell.is-transitioning .unify-stage-content,

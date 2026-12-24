@@ -1,6 +1,6 @@
 import { finishStartup } from './startup.js?v=90';
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
-import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=86';
+import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=92';
 import { renderDanetkiView } from './src/ui/danetki-view.js?v=90';
 import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=86';
 import { readHistoryFile } from './history.js?v=82';
@@ -45,7 +45,7 @@ import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
 import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=90';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=83';
 import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=90';
-import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=86';
+import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=92';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
 import { createGameStore } from './src/services/game-store.js?v=82';
@@ -69,7 +69,7 @@ import {
 } from './src/ui/unify-view.js?v=90';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=90';
 import { openDefinitionDialog } from './src/ui/dialogs.js?v=90';
-import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=91';
+import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=92';
 import {
   triggerHaptic, animateScreenEnter,
   animateWordFlyOut, spawnScorePopup, bind3dTilt, animateScoreBars
@@ -203,8 +203,8 @@ function syncSystemRuntime() {
 }
 
 // Classic v86 (0444c59) world interpolation: original location coordinates,
-// duration multiplier and easing. The settled five hub paintings remain
-// opaque and independent; no copied artwork, zoom or inserted transition.
+// duration multiplier and easing. The selected hub is the real route origin
+// and return endpoint; no independent zoom or retired hub landscape.
 let pendingScene = null;
 function sceneWorld(v) {
   if(v==='unify')return 'hub';
@@ -213,10 +213,73 @@ function sceneWorld(v) {
   if(v.startsWith('never'))return 'never';
   return 'alias';
 }
+const hubLayer=document.querySelector('#hub-backdrop');
+const danOfficeImage=new Image();danOfficeImage.src='./assets/danetki-office-route.svg';
+let danOfficeReady=false;void danOfficeImage.decode().then(()=>{danOfficeReady=danOfficeImage.complete&&danOfficeImage.naturalWidth>0;},()=>{});
+function routeAmount(kind){const p=winterCanvas.getWorldPos();return Math.max(0,Math.min(1,kind==='alias'?-p.x:kind==='tod'?p.x:kind==='never'?p.y:-p.y));}
+function showRouteEndpoint(q){
+  // The actual DOM painting owns the exact endpoint. Its stationary bitmap
+  // is the classic engine origin layer during the original interpolation.
+  showHubBackdrop(q<=.004);
+}
+function measureRoute(kind,nextView,source){
+  // Measure the exact target layout before exposing its controls. The
+  // decorative scene is independent of the actual game state and taps.
+  let host=root,probe=null,preview=null;
+  try{
+    if(source==='hub'&&kind!=='alias'){
+      const p=partyController.getRenderState(),settings=appSettings.get(),soundEnabled=isSoundEnabled(),common={companyPlayers:p.companyPlayers,soundEnabled,isOnline:contentProvider.isOnline(),hideAdult:settings.hideAdult,transitioning:false};
+      let html;
+      if(kind==='tod')html=nextView==='tod-play'?renderTodPlayView({tod:p.tod,...common}):renderTodSetupView({tod:p.tod,todStats:p.todStats,customCards:p.customCards,...common});
+      else if(kind==='never')html=nextView==='never-play'?renderNeverPlayView({never:p.never,...common}):renderNeverSetupView({never:p.never,neverStats:p.neverStats,customCards:p.neverCustomCards,...common});
+      else{preview=danetki.previewOpen();html=renderDanetkiView({round:preview.round,...common});}
+      probe=document.createElement('div');probe.className='app-shell';probe.inert=true;probe.setAttribute('aria-hidden','true');
+      const rect=root.getBoundingClientRect();Object.assign(probe.style,{position:'fixed',left:rect.left+'px',top:'0',width:rect.width+'px',margin:'0',visibility:'hidden',pointerEvents:'none',zIndex:'-1'});
+      probe.innerHTML=html;document.body.append(probe);host=probe;
+    }
+    if(kind==='danetki'){
+      const shell=host.querySelector('.dan-shell'),paint=shell?.querySelector('.dan-painting');
+      if(!shell)return {};
+      const box=paint&&getComputedStyle(paint).display!=='none'?paint.getBoundingClientRect():null;
+      return {preview,office:{image:danOfficeImage,rect:box?{x:box.left/innerWidth,y:box.top/innerHeight,w:box.width/innerWidth,h:box.height/innerHeight}:null}};
+
+    }
+    const rect=host.querySelector(`[data-party-scene="${kind}"]`)?.getBoundingClientRect();
+    return rect&&innerHeight?{anchor:{kind,y:(rect.top+rect.height*.65)/innerHeight}}:{};
+  }finally{probe?.remove();}
+}
+function paintRoute(change){
+  if(pendingScene!==change)return;
+  const q=routeAmount(change.kind);
+  document.body.dataset.sceneAmount=q.toFixed(4);
+  showRouteEndpoint(q);
+  // Alias is already painting the exact selected hub at q<=.004. Commit
+  // immediately at that visual endpoint instead of waiting out the last
+  // 175 ms of an invisible animation, then expose the real controls.
+  if(change.kind==='alias'&&change.nextView==='unify'&&q<=.004){
+    finishSceneImmediately({reveal:true});return;
+  }
+  change.handoffRaf=requestAnimationFrame(()=>paintRoute(change));
+}
+let sceneArrival=false,sceneArrivalTimer=0,sceneArrivalKeyboard=false;
+function clearSceneArrival(){
+  clearTimeout(sceneArrivalTimer);sceneArrivalTimer=0;
+  if(!sceneArrival)return;
+  sceneArrival=false;root.classList.remove('is-scene-arriving','is-scene-arriving-fast');
+  if(!pendingScene&&document.documentElement.dataset.startup==='ready'){
+    root.inert=false;
+    if(sceneArrivalKeyboard&&!root.contains(document.activeElement)){
+      const button=[...root.querySelectorAll('button[data-action]:not([disabled])')].find(el=>el.getClientRects().length&&!el.closest('[hidden],dialog:not([open])'));
+      button?.focus({preventScroll:true});
+    }
+  }
+  sceneArrivalKeyboard=false;
+}
 function settleSceneChange(change){
   if(pendingScene!==change)return;
   clearTimeout(change.timer);cancelAnimationFrame(change.handoffRaf);
   document.body.classList.remove('scene-switching','scene-camera-moving');
+  delete document.body.dataset.sceneAmount;winterCanvas.setSceneRoute(null);
   delete document.body.dataset.sceneDirection;delete document.body.dataset.sceneRoute;
   pendingScene=null;worldTransitioning=false;
   root.inert=false;root.classList.remove('is-world-transitioning');
@@ -227,17 +290,28 @@ function settleSceneChange(change){
     const source=targetWorldForView(view);
     winterCanvas.setWorldPos(source,0);
     const showArt=view==='unify'&&!store.isStale();
-    showHubBackdrop(showArt);winterCanvas.setStaticBackdrop(showArt);
+    showHubBackdrop(showArt);winterCanvas.setStaticBackdrop(showArt);partyController.syncScene(view);
   }
 }
-function finishSceneImmediately(){
-  const change=pendingScene;if(!change)return;
+function finishSceneImmediately({reveal=false}={}){
+  const change=pendingScene;if(!change){clearSceneArrival();return;}
   change.applied=true;
+  const animate=reveal&&!document.hidden&&!appSettings.get().calmMotion&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   settleSceneChange(change);
-  commitScene(change.nextView,change.targetPos,change.beforeArrive);
+  const fastArrival=change.kind==='alias'&&(change.nextView==='unify'||change.nextView==='home');
+  if(animate){sceneArrival=true;sceneArrivalKeyboard=change.keyboardFocus;root.inert=true;root.classList.add('is-scene-arriving');if(fastArrival)root.classList.add('is-scene-arriving-fast');}
+  try{commitScene(change.nextView,change.targetPos,change.beforeArrive,change.preview);
+    // The old-world painter ends on the destination camera. Do not retain
+    // the outgoing camera spring for a moment after replacing the scene.
+    if(change.nextView==='home')winterCanvas.settleStartupScene();
+  }
+  catch(error){clearSceneArrival();throw error;}
+  // The world has settled exactly on its original 1350ms schedule. Only
+  // the fresh controls become visible over 140ms, with no position change.
+  if(animate)sceneArrivalTimer=setTimeout(clearSceneArrival,fastArrival?100:160);
 }
-function commitScene(nextView,targetPos,beforeArrive){
-  if(nextView==='danetki'&&view!=='danetki')danetki.open();
+function commitScene(nextView,targetPos,beforeArrive,preview=null){
+  if(nextView==='danetki'&&view!=='danetki')danetki.open(preview);
   if(view==='danetki'&&nextView!=='danetki')danetki.close();
   if(typeof beforeArrive==='function')beforeArrive();
   view=nextView;
@@ -245,39 +319,43 @@ function commitScene(nextView,targetPos,beforeArrive){
   render(true);
 }
 function transitionWorldTo(nextView,{durationMs=1350,beforeArrive=null}={}){
-  if(worldTransitioning||document.documentElement.dataset.startup!=='ready')return;
+  if(worldTransitioning||sceneArrival||document.documentElement.dataset.startup!=='ready')return;
   partyController.stopWheelSpin();partyController.stopTodActionTimer();
   const targetPos=targetWorldForView(nextView),curPos=winterCanvas.getWorldPos();
   const cx=typeof curPos==='object'?curPos.x:curPos,cy=typeof curPos==='object'?curPos.y:0;
   const dist=Math.hypot(cx-targetPos.x,cy-targetPos.y);
   const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||appSettings.get().calmMotion||document.hidden;
-  // Danetki shares the original hub coordinate (0,0): no fabricated journey.
-  const ms=reduceMotion||dist<.05?0:Math.round(durationMs*Math.max(.7,dist));
-  if(!ms){commitScene(nextView,targetPos,beforeArrive);return}
+  const sourceKind=sceneWorld(view),targetKind=sceneWorld(nextView);
+  const isAliasJourney=(sourceKind==='hub'&&targetKind==='alias')||(sourceKind==='alias'&&targetKind==='hub');
+  const motionDuration=isAliasJourney?1750:durationMs;
+  const ms=reduceMotion||dist<.05?0:Math.round(motionDuration*Math.max(.7,dist));
+  if(!ms||(nextView==='danetki'||view==='danetki')&&!danOfficeReady){commitScene(nextView,targetPos,beforeArrive);return}
   const source=sceneWorld(view),target=sceneWorld(nextView),kind=target==='hub'?source:target;
-  const change={nextView,targetPos,beforeArrive,timer:null,handoffRaf:0,applied:false};
+  const change={nextView,targetPos,beforeArrive,kind,timer:null,handoffRaf:0,applied:false,keyboardFocus:root.contains(document.activeElement)&&Boolean(document.activeElement?.matches?.(':focus-visible'))};
   pendingScene=change;worldTransitioning=true;root.inert=true;
-  root.classList.add('is-world-transitioning');
-  document.body.dataset.sceneDirection=target==='hub'?'return':'enter';
-  document.body.dataset.sceneRoute=kind;
-  document.body.classList.add('scene-switching','scene-camera-moving');
-  const complete=()=>{if(pendingScene===change)finishSceneImmediately()};
+  const complete=()=>{if(pendingScene===change)finishSceneImmediately({reveal:true})};
   try{
-    // The background renderer can sleep behind the photo. Start the genuine
-    // old world and retain the opaque photo for one painted frame, preventing
-    // a stale backing canvas flash. No two pictures are alpha-composited.
-    if(source==='hub'){
-      winterCanvas.setStaticBackdrop(false);
-      change.handoffRaf=requestAnimationFrame(()=>{
-        if(pendingScene===change)showHubBackdrop(false);
-      });
-    }
+    // Capture the real scene rectangle before the outgoing UI gets its old
+    // transform; otherwise return begins from a shifted office/party anchor.
+    Object.assign(change,measureRoute(kind,nextView,source));
+    root.classList.add('is-world-transitioning');
+    document.body.dataset.sceneDirection=target==='hub'?'return':'enter';
+    document.body.dataset.sceneRoute=kind;
+    document.body.classList.add('scene-switching','scene-camera-moving');
+    if(source==='hub'&&(kind==='tod'||kind==='never'))partyController.syncScene(nextView);
+    winterCanvas.setSceneRoute({kind,returning:source!=='hub',anchor:change.anchor,office:change.office,hubLayer});
+    winterCanvas.setStaticBackdrop(false);
+    // Never reveal the retired procedural hub: the exact selected art owns
+    // the first frame; on returning it is recovered along the reverse edge.
+    showRouteEndpoint(routeAmount(kind));
     winterCanvas.setWorldPos(targetPos,ms,complete);
+    change.handoffRaf=requestAnimationFrame(()=>paintRoute(change));
     // If the scheduler stalls, still commit once and unlock the interface.
-    change.timer=setTimeout(complete,ms+400);
+    change.timer=setTimeout(()=>{if(pendingScene===change)finishSceneImmediately();},ms+400);
   }catch(error){settleSceneChange(change);throw error}
 }
 
+window.addEventListener('resize',()=>{if(pendingScene||sceneArrival)finishSceneImmediately();});
 window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', event => {
   if (event.matches) finishSceneImmediately();
 });
@@ -664,9 +742,14 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
   const showArt = view === 'unify' && !staleWindow;
   showHubBackdrop(showArt);
   winterCanvas.setStaticBackdrop(showArt);
+  // This exact DOM stage has already arrived through the world transition.
+  // Removing the temporary parent opacity animation must never restart the
+  // nested stage entrance (a visible flash/reload after the buttons appear).
+  const stageAlreadyArrived = sceneArrival || (sameScreen && Boolean(root.querySelector('.unify-stage-content[data-scene-arrived]')));
   root.innerHTML = isUnifyWorldView
     ? page
     : page + renderDefinitionDialogShell() + renderInfoDialogShell(renderInstallHint(), ALIAS_WORD_COUNT);
+  if(stageAlreadyArrived)root.querySelectorAll('.unify-stage-content').forEach(el=>{el.dataset.sceneArrived='true';});
   lastRenderSignature = signature;
   lastScreenScrollKey = screenKey;
 
@@ -891,6 +974,7 @@ function guardUnfinished(target,leave) {
 }
 
 async function handleAction(action, button, confirmedLeave=false) {
+  if(sceneArrival)return;
   if(document.documentElement.dataset.startup!=='ready')return;
   if(!confirmedLeave && ['tod-back-setup','back-unify'].includes(action) &&
     guardUnfinished(action,()=>handleAction(action,button,true))) return;
@@ -1048,7 +1132,7 @@ const RAPID_QUEUED_ACTIONS = new Set(['toggle-round-word', 'set-round-last-word'
 function handleSceneClick(event) {
   const target = event.target;
   if (!(target instanceof Element) || event.detail === 0 || !store.isReady() ||
-      document.documentElement.dataset.startup !== 'ready' || worldTransitioning ||
+      document.documentElement.dataset.startup !== 'ready' || worldTransitioning || sceneArrival ||
       root.querySelector('dialog[open]') || ['unify', 'danetki'].includes(view) ||
       target.closest('button, a, input, select, dialog, summary, details, .sd-panel, .wood-sign, .unify-hub-panel, .tod-setup-panel, .tod-prompt-card, .tod-choice-spotlight, .unify-hero, .unify-mini-btn, .dan-shell, .dan-panel, .dan-card, .settings-shell')) return;
   const hit = winterCanvas.interactAt(event.clientX, event.clientY, showToast);
@@ -1063,7 +1147,7 @@ document.addEventListener('click', event => {
 });
 
 root.addEventListener('click', event => {
-  if (worldTransitioning || document.documentElement.dataset.startup !== 'ready') { event.preventDefault(); return; }
+  if (worldTransitioning || sceneArrival || document.documentElement.dataset.startup !== 'ready') { event.preventDefault(); return; }
   if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog','dan-dialog'].includes(event.target.id)) {
     if (event.target.id === 'install-dialog') {
       event.target.close();
@@ -1408,6 +1492,7 @@ async function init() {
     navigation = createNavigation(view, (next, step) => {
       // A genuine browser history change supersedes an uncommitted scene.
       if (pendingScene) settleSceneChange(pendingScene);
+      clearSceneArrival();
       if (view === 'game' && next !== 'game') requestBackgroundPause();
       const targetView = next === 'game' && !store.getGame() ? 'setup' : next;
       if (targetView === 'setup' && Number.isInteger(step)) {
@@ -1425,7 +1510,7 @@ async function init() {
       }
     }, closeOverlay, () => showToast('Вы на главном экране'), draft.setupStep, {
       interceptBack: guardUnfinished,
-      isGestureBlocked: () => worldTransitioning || (view === 'game' && ['countdown', 'playing', 'lastWord', 'suddenWord'].includes(store.getGame()?.phase))
+      isGestureBlocked: () => worldTransitioning || sceneArrival || (view === 'game' && ['countdown', 'playing', 'lastWord', 'suddenWord'].includes(store.getGame()?.phase))
     });
 
     bindNativeBackButton({
@@ -1433,7 +1518,7 @@ async function init() {
       isModalOpen: () => Boolean(root.querySelector('dialog[open]')),
       closeModal: () => closeOverlay(),
       handleBack: curView => {
-        if (worldTransitioning) return;
+        if (worldTransitioning||sceneArrival) return;
         if (curView === 'tod-play') { handleAction('tod-back-setup', {}); return; }
         if (curView === 'never-play') { handleAction('never-back-setup', {}); return; }
         if (['tod-setup', 'never-setup', 'home','danetki'].includes(curView)) {
@@ -1457,6 +1542,7 @@ async function init() {
         applySandboxScenario(scenario) {
           if (!scenario) return;
           if (pendingScene) settleSceneChange(pendingScene);
+          clearSceneArrival();
           worldTransitioning = false;
           root.classList.remove('is-world-transitioning');
           store.setSandbox(true);
@@ -1486,7 +1572,7 @@ async function init() {
     void finishStartup();
     requestPersistentStorage();
     const safeToUpdate = () => {
-      if (document.documentElement.dataset.startup !== 'ready' || !store.isReady() || store.isStale() || store.isSandbox() || worldTransitioning || document.hidden
+      if (document.documentElement.dataset.startup !== 'ready' || !store.isReady() || store.isStale() || store.isSandbox() || worldTransitioning || sceneArrival || document.hidden
           || actionRunner.isBusy() || root.querySelector('dialog[open]')) return false;
       if (!['unify','home','game','stats','words'].includes(view)) return false;
       const g=store.getGame();
