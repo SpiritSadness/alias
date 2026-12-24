@@ -2854,64 +2854,17 @@ dialog::backdrop {
   --unify-panel-border: #d95a72;
 }
 
-/* Original animated scenery is visible throughout the actual journey.
-   The current hub painting is available at the endpoints only. No slides,
-   interstitial artwork, hard divider or full-screen colour curtain. */
+/* Original animated world transition (v86, 0444c59); no scene overlay. */
 body.scene-switching{overflow:hidden;}
-.scene-journey{position:fixed;inset:0;z-index:99;pointer-events:none;overflow:hidden;transform-origin:50% 25%;}
-.scene-journey > :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;}
-/* A brief fade-through-night at the endpoints only. One world darkens
-   completely before the next scene becomes visible: no double desk, tree,
-   wall or house silhouette. The camera keeps moving underneath throughout.
-   There is no dwell at full shade and the main 1.84s journey is unmasked. */
-body[data-scene-route=alias]{--endpoint-night:#182744;}
-body[data-scene-route=tod]{--endpoint-night:#291d2c;}
-body[data-scene-route=never]{--endpoint-night:#192c39;}
-body[data-scene-route=danetki]{--endpoint-night:#1a3030;}
-.scene-journey::after{content:'';position:absolute;inset:0;background:var(--endpoint-night,#20252e);opacity:0;pointer-events:none;}
-.scene-journey.journey-away{animation:hubDollyOut 420ms ease-in-out both;}
-.scene-journey.journey-away::after{animation:endpointShadeOut 420ms ease-in-out both;}
-.scene-journey.journey-home{animation:hubDollyIn 500ms ease-in-out both;}
-.scene-journey.journey-home::after{animation:endpointShadeIn 500ms ease-in-out both;}
-.scene-journey.journey-office-away{animation:officeDollyAway 500ms ease-in-out both;}
-.scene-journey.journey-office-away::after{animation:endpointShadeOut 500ms ease-in-out both;}
-@keyframes hubDollyOut{
-  0%{opacity:1;transform:scale(1)}
-  50%{opacity:1;transform:scale(1.09)}
-  100%{opacity:0;transform:scale(1.09)}
+.app-shell.is-world-transitioning > *,
+.unify-shell.is-transitioning .unify-header,
+.unify-shell.is-transitioning .unify-stage-content,
+.unify-shell.is-transitioning .unify-hero {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
 }
-@keyframes hubDollyIn{
-  0%{opacity:0;transform:scale(1.09)}
-  50%{opacity:1;transform:scale(1.09)}
-  100%{opacity:1;transform:scale(1)}
-}
-@keyframes officeDollyAway{0%,50%{opacity:1}100%{opacity:0}}
-@keyframes endpointShadeOut{0%{opacity:0}50%,100%{opacity:1}}
-@keyframes endpointShadeIn{0%,50%{opacity:1}100%{opacity:0}}
-body.scene-preparing .app-shell{animation:cameraUiOut 200ms ease both;}
-body.scene-camera-moving .app-shell{opacity:0;}
-body.scene-camera-reveal .app-shell{animation:cameraUiIn 230ms ease both;}
-@keyframes cameraUiOut{from{opacity:1}to{opacity:0}}
-@keyframes cameraUiIn{from{opacity:0}to{opacity:1}}
-/* The office is a DOM-painted landscape: preserve its illustration even
-   while the interface fades, and fly through the actual evidence board. */
-body.scene-preparing .app-shell:has(.dan-shell){animation:none;opacity:1;}
-body.scene-preparing .dan-shell :is(.dan-nav,.dan-dossier){animation:cameraUiOut 200ms ease both;}
-body.scene-camera-moving .app-shell:has(.dan-shell){opacity:1;transform-origin:52% 28%;}
-body.scene-camera-office[data-scene-direction=enter] .app-shell:has(.dan-shell){animation:officeCameraEnter 1840ms cubic-bezier(.42,0,.58,1) both;}
-body.scene-camera-office[data-scene-direction=return] .app-shell:has(.dan-shell){animation:officeCameraReturn 1340ms cubic-bezier(.42,0,.58,1) both;}
-@keyframes officeCameraEnter{from{transform:scale(2.2)}to{transform:scale(1)}}
-@keyframes officeCameraReturn{from{transform:scale(1)}to{transform:scale(2.2)}}
-body.scene-camera-moving .dan-shell :is(.dan-nav,.dan-dossier){opacity:0;}
-body.scene-camera-reveal .app-shell:has(.dan-shell){animation:none;opacity:1;}
-body.scene-camera-reveal .dan-shell :is(.dan-nav,.dan-dossier){animation:cameraUiIn 230ms ease both;}
-.app-shell.is-world-transitioning{pointer-events:none;}
-@media(prefers-reduced-motion:reduce){
-  .scene-journey{display:none!important;}
-  body.scene-switching :is(.app-shell,.dan-nav,.dan-dossier){animation:none!important;transform:none!important;opacity:1!important;}
-}
-:root[data-calm-motion=true] .scene-journey{display:none!important;}
-:root[data-calm-motion=true] body.scene-switching :is(.app-shell,.dan-nav,.dan-dossier){animation:none!important;transform:none!important;opacity:1!important;}
 
 .unify-stage-content {
   display: flex;

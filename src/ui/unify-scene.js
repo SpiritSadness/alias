@@ -790,7 +790,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     ctx.restore();
   }
 
-  function drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion, isLight, cinematicKind = null) {
+  function drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion, isLight) {
     hitboxes.length = 0;
     const pos = world.pos;
     const wLake = clamp01(world.y);
@@ -801,7 +801,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     const wHub = clamp01(1 - Math.abs(pos)) * (1 - wLake);
     const transitVel = world.active ? Math.sin(clamp01(world.elapsedMs / Math.max(1, world.durationMs)) * Math.PI) : 0;
 
-    if (wLake > 0.995 || cinematicKind==='never') {
+    if (wLake > 0.995) {
       ctx.save();
       drawLakesideWorld(ctx, vW, vH, dt, elapsed, reduceMotion, heatMood, 1);
       if (!reduceMotion) for (const m of MOTES) {
@@ -925,7 +925,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     }
 
     const wPorchRail = clamp01(1 - Math.abs(pos) * 2.3);
-    if (wHub > 0.02 && cinematicKind!=='tod') {
+    if (wHub > 0.02) {
       ctx.save();
       ctx.globalAlpha = wHub;
       const shiftOut = pos * 70;

@@ -41,6 +41,7 @@ try{
   await p.locator('[data-action=open-alias]').waitFor();await p.evaluate(()=>document.fonts.ready);
   for(const [action,target,route] of routes){
    for(const [currentAction,nextSelector,direction] of [[action,target,'enter'],['back-unify','[data-action=open-alias]','return']]){
+    const animated=mode==='normal'&&route!=='danetki';
     await p.evaluate(()=>{
       window.sceneTrace=[];cancelAnimationFrame(window.sceneRaf);
       const body=document.body,root=document.querySelector('#app');
@@ -49,7 +50,7 @@ try{
         const active=body.classList.contains('scene-switching'),moving=body.classList.contains('scene-camera-moving');
         if(active||last){
           const overlay=document.querySelector('.scene-journey');
-          sceneTrace.push({active,moving,inert:root.inert,route:body.dataset.sceneRoute,direction:body.dataset.sceneDirection,startupCover:Number(getComputedStyle(document.querySelector('#startup-curtain')).opacity),overlay:overlay?Number(getComputedStyle(overlay).opacity):0,shade:overlay?Number(getComputedStyle(overlay,'::after').opacity):0,time:performance.now()});
+          sceneTrace.push({active,moving,inert:root.inert,route:body.dataset.sceneRoute,direction:body.dataset.sceneDirection,startupCover:Number(getComputedStyle(document.querySelector('#startup-curtain')).opacity),overlay:overlay?Number(getComputedStyle(overlay).opacity):0,hubHidden:document.querySelector('#hub-backdrop').hidden,time:performance.now()});
         }
         last=active;window.sceneRaf=requestAnimationFrame(sample);
       };
@@ -57,18 +58,17 @@ try{
     });
     if(dest&&mode==='normal'&&w===393)await p.screenshot({path:dest+'/'+action+'-'+currentAction+'-0.png'});
     await p.locator('[data-action="'+currentAction+'"]:visible').first().click();
-    if(mode==='normal'){
+    if(animated){
       await p.waitForFunction(()=>document.body.classList.contains('scene-camera-moving'));
       // Rapid/direct click and native hit testing cannot retarget active camera.
       assert.equal(await p.locator('#app').evaluate(el=>el.inert),true);
       await p.evaluate(()=>document.querySelector('#app [data-action=back-unify], #app [data-action=open-alias]')?.click());
       let samples=[];
       for(let i=1;i<=5;i++){
-        await p.waitForTimeout(240);
+        await p.waitForTimeout(175);
         const frame=await p.evaluate(()=>{
           const root=document.querySelector('#app'),canvas=document.querySelector('#winter-canvas');
-          const dan=root.querySelector('.dan-shell');
-          return dan ? getComputedStyle(root).transform : canvas.toDataURL();
+          return canvas.toDataURL();
         });
         samples.push(frame);
         if(dest&&w===393)await p.screenshot({path:dest+'/'+action+'-'+currentAction+'-'+i+'.png'});
@@ -80,22 +80,20 @@ try{
     await p.waitForTimeout(32);
     if(dest&&mode==='normal'&&w===393)await p.screenshot({path:dest+'/'+action+'-'+currentAction+'-6.png'});
     const trace=await p.evaluate(()=>{cancelAnimationFrame(sceneRaf);return sceneTrace;});
-    if(mode==='normal'){
+    assert.equal(await p.locator('#hub-backdrop').evaluate(el=>el.hidden),direction==='enter');
+    if(animated){
       const frames=trace.filter(x=>x.moving);
-      assert.ok(frames.length>45,JSON.stringify(trace));
+      assert.ok(frames.length>30,JSON.stringify(trace));
       assert.ok(frames.every(x=>x.active&&x.inert&&x.route===route&&x.direction===direction&&x.startupCover===0),JSON.stringify(frames));
-      // Hub image is allowed only at arrival/departure; at mid-flight the
-      // complete viewport must show the live game world, not a curtain.
-      const overlap=frames.filter(x=>x.overlay>.005&&x.overlay<.995&&x.shade<.995);
-      assert.deepEqual(overlap,[],'Endpoint worlds must never crossfade through each other');
-      const mid=frames.slice(Math.floor(frames.length*.4),Math.floor(frames.length*.6));
-      assert.ok(mid.every(x=>x.overlay<.01),JSON.stringify(mid));
+      // No inserted endpoint artwork, shadow curtain, or copied scene.
+      assert.ok(frames.every(x=>x.overlay===0));
+      assert.ok(frames.slice(3).every(x=>x.hubHidden),'Only the genuine classic world may be visible during the route');
       assert.ok(trace.at(-1)&&!trace.at(-1).inert&&!trace.at(-1).active,JSON.stringify(trace.at(-1)));
       const duration=trace.at(-1).time-trace[0].time;
-      assert.ok(duration>=2100&&duration<3000,'Flight duration outside 2100–3000ms: '+duration);
+      assert.ok(duration>=1150&&duration<1900,'Classic duration outside 1150–1900ms: '+duration);
       assert.equal(await p.locator('.scene-journey').count(),0);
       console.log(currentAction+' '+direction+' '+frames.length+' live frames; duration '+Math.round(duration)+'ms');
-    }else assert.ok(!trace.some(x=>x.active||x.inert),'Motion reduction should skip the scene camera');
+    }else assert.ok(!trace.some(x=>x.active||x.inert),'Danetki shares hub coordinate; reduced/calm also skip the original route');
    }
   }
   if(mode==='normal'){
