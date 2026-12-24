@@ -10,7 +10,7 @@ const {server,url}=await startDistServer(); let browser;
 const errors=[],unexpectedNetwork=[];
 const key='unify-online-cache-v1';
 try {
-  browser=await chromium.launch({executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
+  browser=await chromium.launch({chromiumSandbox:true,executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
   const ctx=await browser.newContext({viewport:{width:393,height:873},isMobile:true,hasTouch:true,locale:'ru-RU',reducedMotion:'reduce',serviceWorkers:'block'});
   await ctx.route('**/*',r=>{
     const u=new URL(r.request().url());if(u.origin===new URL(url).origin)return r.continue();

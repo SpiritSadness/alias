@@ -18,6 +18,7 @@ const MIME_TYPES = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8'
 };
@@ -116,7 +117,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
   const errors = [];
 
   try {
-    browser = await chromium.launch({
+    browser = await chromium.launch({chromiumSandbox:true,
       ...(executablePath ? { executablePath } : {}),
       headless: true
     });
@@ -125,7 +126,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     const ctx1 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU', ...contextOptions });
     const page1 = await ctx1.newPage();
     await onPage(page1, 'Хаб · Правда или действие · Я никогда не');
-    await page1.route('https://unify-content-api.andreyzabrodin1440p.workers.dev/v1/*', async route => {
+    await page1.route(u => u.protocol === 'https:' && /^\/v1\/[^/]+$/.test(u.pathname) && u.origin !== new URL(url).origin, async route => {
       const u = route.request().url();
       const body = u.endsWith('/ping') ? { ok: true, ts: Date.now() } : { ok: true, cards: [], hasMore: false };
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -157,7 +158,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page1.click('[data-action="open-unify-info"]');
     await page1.waitForSelector('#unify-info-dialog[open]');
     const privacyHref = await page1.locator('#unify-info-dialog a[href*="privacy.html"]').getAttribute('href');
-    assert.ok(privacyHref, 'Unify info dialog must link to privacy.html');
+    assert.ok(privacyHref, 'Hub info dialog must link to privacy.html');
     await page1.click('#unify-info-dialog [data-action="close-dialog"]');
 
     await onCheck('Информация: ссылка на политику конфиденциальности');
@@ -248,7 +249,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU', ...contextOptions });
     const page2 = await ctx2.newPage();
     await onPage(page2, 'Компания · Alias');
-    await page2.route('https://unify-content-api.andreyzabrodin1440p.workers.dev/v1/*', async route => {
+    await page2.route(u => u.protocol === 'https:' && /^\/v1\/[^/]+$/.test(u.pathname) && u.origin !== new URL(url).origin, async route => {
       const u = route.request().url();
       const body = u.endsWith('/ping') ? { ok: true, ts: Date.now() } : { ok: true, cards: [], hasMore: false };
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

@@ -1,6 +1,6 @@
 /**
- * Product plan & Unify+ feature entitlement scaffold.
- * In Unify 1.0 every game, mode, and local pack is free; this module provides a single
+ * Product plan & optional feature entitlement scaffold.
+ * In the original launch every game, mode, and local pack is free; this module provides a single
  * contract for cloud packs, online rooms, and Android Play / RuStore billing integration.
  */
 
@@ -27,14 +27,14 @@ export const UNIFY_CATALOG = Object.freeze([
   {
     id: 'cloud-packs',
     title: 'Облачные наборы карт (мемы, праздники, фильмы)',
-    badge: 'Unify 1.5',
+    badge: 'В планах',
     unlockedInV1: false,
     tier: UNIFY_PLANS.PLUS
   },
   {
     id: 'online-rooms',
     title: 'Онлайн-комнаты по QR и коду с разных телефонов',
-    badge: 'Unify 2.0',
+    badge: 'В планах',
     unlockedInV1: false,
     tier: UNIFY_PLANS.PLUS
   }

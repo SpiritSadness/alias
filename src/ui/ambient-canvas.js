@@ -10,6 +10,7 @@ import { createUnifySceneEngine } from './unify-scene.js?v=86';
 export function createWinterCanvas(canvas, fxCanvas = null) {
   const noop = {
     setScene() {},
+    setStaticBackdrop() {},
     setWorldPos() {},
     getWorldPos() { return { x: 0, y: 0 }; },
     setHeatMood() {},
@@ -36,6 +37,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   let vH = 520;
   let screenW = 360;
   let screenH = 800;
+  let staticBackdrop = false;
   let rafId = 0;
   let running = false;
   let scene = 'home';
@@ -116,7 +118,8 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
 
   function resize() {
     screenW = Math.max(1, window.innerWidth);
-    screenH = Math.max(1, window.innerHeight);
+    const pinnedHeight = Number.parseFloat(window.document?.documentElement?.style.getPropertyValue('--roster-frame'));
+    screenH = Math.max(1, pinnedHeight || window.innerHeight);
     const scale = Math.max(1.5, Math.min(screenW, screenH) / 192);
     vW = Math.max(170, Math.min(340, Math.round(screenW / scale)));
     const rawVH = Math.round((vW * screenH) / screenW);
@@ -663,6 +666,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
 
   function step(now) {
     if (!running) return;
+    if (staticBackdrop && !particles.length && !fireworks.length && now >= celebrationEnd && freezeFlash <= 0) {
+      fxCtx?.clearRect(0, 0, vW, vH);
+      stop();
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
     if (!reduceMotion()) elapsed += dt; // Decorative time only. Game clocks are independent.
@@ -700,50 +708,52 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     const light = isLightTheme();
     // Zooming out on results exposes the canvas edges. Paint the entire backing
     // store before applying camera transforms so previous frames cannot smear.
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = light ? '#4d7cc4' : '#162142';
-    ctx.fillRect(0, 0, vW, vH);
-    const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
-    if (!unify.isAliasSettled()) {
-      unify.drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion(), light);
-      drawBubbles(dt);
-    } else {
-      ctx.save();
-      if (cam.zoom !== 1) {
-        ctx.translate(vW * 0.5, vH * 0.5);
-        ctx.scale(cam.zoom, cam.zoom);
-        ctx.translate(-vW * 0.5, -vH * 0.5);
-      }
-
-      drawSkyAndAurora(dt, light);
-      drawCloudsAndBirds(dt, light);
-
-      const groundRatio = isVictory ? 0.72 : scene === 'home' ? 0.56 : 0.60;
-      const groundY = Math.round(vH * groundRatio + cam.y * 0.7);
-      drawMountains(groundY, light);
-      drawSceneObjects(dt, groundY, light);
-
-      // Two-depth pixel snow drift (accelerates smoothly during countdown or urgent final 10s)
-      const stormBoost = scene === 'countdown' ? 3.2 : isUrgent ? 2.4 : 1.0;
-      const windShift = scene === 'countdown' || isUrgent ? 0.045 : 0;
-      for (const s of SNOW) {
-        if (!reduceMotion()) {
-          s.y += s.vy * stormBoost * dt;
-          s.x += (Math.sin(elapsed * 1.4 + s.phase) * 0.012 + windShift) * dt;
-          if (s.y > 1.02) { s.y = -0.02; s.x = Math.random(); }
-          if (s.x < -0.02) s.x = 1.02;
-          if (s.x > 1.02) s.x = -0.02;
+    if (!staticBackdrop) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = light ? '#4d7cc4' : '#162142';
+      ctx.fillRect(0, 0, vW, vH);
+      const isVictory = ['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(scene);
+      if (!unify.isAliasSettled()) {
+        unify.drawWorld(ctx, vW, vH, dt, elapsed, reduceMotion(), light);
+        drawBubbles(dt);
+      } else {
+        ctx.save();
+        if (cam.zoom !== 1) {
+          ctx.translate(vW * 0.5, vH * 0.5);
+          ctx.scale(cam.zoom, cam.zoom);
+          ctx.translate(-vW * 0.5, -vH * 0.5);
         }
-        const alpha = s.depth === 2 ? 0.92 : 0.62;
-        pxRect(s.x * vW, s.y * vH, s.depth, s.depth, `rgba(255,255,255,${alpha})`);
+
+        drawSkyAndAurora(dt, light);
+        drawCloudsAndBirds(dt, light);
+
+        const groundRatio = isVictory ? 0.72 : scene === 'home' ? 0.56 : 0.60;
+        const groundY = Math.round(vH * groundRatio + cam.y * 0.7);
+        drawMountains(groundY, light);
+        drawSceneObjects(dt, groundY, light);
+
+        // Two-depth pixel snow drift (accelerates smoothly during countdown or urgent final 10s)
+        const stormBoost = scene === 'countdown' ? 3.2 : isUrgent ? 2.4 : 1.0;
+        const windShift = scene === 'countdown' || isUrgent ? 0.045 : 0;
+        for (const s of SNOW) {
+          if (!reduceMotion()) {
+            s.y += s.vy * stormBoost * dt;
+            s.x += (Math.sin(elapsed * 1.4 + s.phase) * 0.012 + windShift) * dt;
+            if (s.y > 1.02) { s.y = -0.02; s.x = Math.random(); }
+            if (s.x < -0.02) s.x = 1.02;
+            if (s.x > 1.02) s.x = -0.02;
+          }
+          const alpha = s.depth === 2 ? 0.92 : 0.62;
+          pxRect(s.x * vW, s.y * vH, s.depth, s.depth, `rgba(255,255,255,${alpha})`);
+        }
+
+        drawBubbles(dt);
+
+        ctx.restore();
       }
 
-      drawBubbles(dt);
-
-      ctx.restore();
     }
-
     // Foreground pixel overlay: fireworks & answer/tap particle bursts appear ABOVE UI panels
     const overlayCtx = fxCtx || ctx;
     if (fxCtx) {
@@ -807,6 +817,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   const onResize = () => resize();
   const onVis = () => (document.hidden ? stop() : start());
   window.addEventListener('resize', onResize);
+  window.addEventListener('roster-frame-end',onResize);
   document.addEventListener('visibilitychange', onVis);
 
   resize();
@@ -815,6 +826,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   const inside = (z, x, y) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
 
   return {
+    setStaticBackdrop(next) {
+      if (staticBackdrop === next) return;
+      staticBackdrop = next;
+      if (!document.hidden) start();
+    },
     setScene(nextScene) {
       const next = nextScene || 'home';
       if (next !== scene && !['finished', 'roundFinished', 'roundResult', 'drawFinished'].includes(next)) { fireworks.length = 0; particles.length = 0; celebrationEnd = 0; }
@@ -847,6 +863,8 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       isUrgent = Boolean(urgent);
     },
     burstAt(normX = 0.5, normY = 0.5, tone = 'gold', count = 20) {
+      if (staticBackdrop && reduceMotion()) return;
+      if (!document.hidden) start();
       spawnPixelParticles(normX * vW, normY * vH, tone, count);
     },
     triggerTimeFreeze() {
@@ -855,6 +873,8 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       spawnBubble(vW * 0.5, vH * 0.34, 'star');
     },
     burstCelebration(count = 50) {
+      if (staticBackdrop && reduceMotion()) return;
+      if (!document.hidden) start();
       celebrationEnd = performance.now() + 3000;
       launchFirework(0.25);
       launchFirework(0.5);
@@ -906,6 +926,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     destroy() {
       stop();
       window.removeEventListener('resize', onResize);
+    window.removeEventListener('roster-frame-end',onResize);
       document.removeEventListener('visibilitychange', onVis);
     }
   };

@@ -12,7 +12,7 @@ function advance(bundle){const {ver,data,files}=bundle,n=String(Number(ver)+1),n
  for(const rel of files){const name=rel==='./'?'index.html':rel.slice(2).split('?')[0];hashes[change(rel)]='sha256-'+createHash('sha256').update(next.get(name)).digest('base64');}
  next.set('sw.js',Buffer.from(next.get('sw.js').toString().replace(/^const INTEGRITY = .*; \/\/ generated/m,'const INTEGRITY = '+JSON.stringify(hashes)+'; // generated')));return {ver:n,data:next};}
 const base=await kit(process.env.UNIFY_PREDECESSOR_DIST||'dist'),next=process.env.UNIFY_PREDECESSOR_DIST?await kit('dist'):advance(base);
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
 let available=base,net=true,browser;const errors=[];
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');
  if(!net){res.writeHead(503).end('offline fixture');return;}

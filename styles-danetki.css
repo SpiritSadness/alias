@@ -80,3 +80,14 @@ dialog.dan-dialog{width:min(27rem,calc(100vw - max(14px,env(safe-area-inset-left
 
 /* Brass magnifier on the teal office enamel, alongside the three existing crests. */
 .is-danetki .unify-game-emblem{color:#f3c995;background:linear-gradient(180deg,#386366,#213e43);box-shadow:inset 0 2px 0 #829b8b,inset 0 -2px 0 #142b30}
+
+/* Match the portrait reading/action baseline used by the other party games.
+   Surplus space sits below the dossier rather than making players reach into
+   the gesture area. The scene and dossier remain in document flow; expanded
+   text and long cases scroll instead of clipping the paper or controls. */
+@media (orientation:portrait) and (max-width:600px){
+  .dan-shell{padding-bottom:calc(clamp(32px,9.5dvh,92px) + env(safe-area-inset-bottom,0px))}
+  .dan-studio{flex:1 1 auto;min-height:0}
+  .dan-dossier{flex:none}
+  .dan-button.dan-link{margin-block:.15rem -.2rem}
+}

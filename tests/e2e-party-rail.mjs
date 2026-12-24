@@ -69,6 +69,14 @@ try {
     if(mobile) {
       await click('open-company');
       await p.setViewportSize({width:w,height:Math.round(h*.62)});
+      // CDP reports a new innerHeight before it delivers the matching resize /
+      // visualViewport event and recomputes 100dvh. Do not mix the new
+      // emulated keyboard with the old rendered frame in one measurement.
+      if (!collect) {
+        await p.clock.runFor(64);
+        await p.waitForFunction(()=>{const h=Math.floor(Math.min(innerHeight,visualViewport.height));
+          return parseFloat(document.documentElement.style.getPropertyValue('--roster-visible'))===h && parseFloat(getComputedStyle(document.querySelector('#company-dialog')).maxBlockSize)<=h;});
+      }
       const close=await measure('company-keyboard-three','[data-action=company-done]','#company-dialog');
       await click('company-add-player');
       const four=await measure('company-keyboard-four','[data-action=company-done]','#company-dialog');

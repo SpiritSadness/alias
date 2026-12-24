@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Unify</string>
-    <string name="title_activity_main">Unify</string>
+    <string name="app_name">Игролампа</string>
+    <string name="title_activity_main">Игролампа</string>
     <string name="package_name">app.unify.party</string>
     <string name="custom_url_scheme">app.unify.party</string>
 </resources>

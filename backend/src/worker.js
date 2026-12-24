@@ -1,5 +1,5 @@
 /**
- * Unify Content API (Cloudflare Worker + D1).
+ * Игролампа Content API (Cloudflare Worker + D1).
  * Endpoints:
  *   POST /v1/ping        - lightweight connectivity probe
  *   POST /v1/cards       - filtered non-repeating batch draw (no database totals leaked)

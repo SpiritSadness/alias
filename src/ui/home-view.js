@@ -1,6 +1,6 @@
 import { teamColor } from '../../game-rules.js?v=82';
 import { isGameResumable } from '../engine/game-state.js?v=82';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=86';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, roundName, renderHeader } from './dom.js?v=87';
 
 export const HERO_PREVIEW_WORDS = [
   'Alias',
@@ -53,7 +53,7 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
 
     <section class="home-dock">
       ${resume ? `
-        ${familyHeld ? '<p id="family-held-note" class="btn-cap" role="status" tabindex="-1">Партия с темой 18+ на паузе. Счёт и слова сохранены. Для семейной игры выберите «Новая игра». Чтобы вернуться к этой партии, выключите «Без 18+» в настройках Unify.</p>' : ''}
+        ${familyHeld ? '<p id="family-held-note" class="btn-cap" role="status" tabindex="-1">Партия с темой 18+ на паузе. Счёт и слова сохранены. Для семейной игры выберите «Новая игра». Чтобы вернуться к этой партии, выключите «Без 18+» в настройках игры.</p>' : ''}
         <div class="resume-ticket">
           <button class="sd-btn resume-main" type="button" data-action="resume-game" ${familyHeld ? 'aria-describedby="family-held-note"' : ''}>
             <span class="resume-title-row">${PX_STAR}<span>${familyHeld ? 'Партия на паузе' : 'Продолжить'}</span><span class="resume-pill-meta">${esc(resumeMeta)}</span></span>

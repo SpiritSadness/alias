@@ -1,6 +1,6 @@
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
 import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=86';
-import { renderDanetkiView } from './src/ui/danetki-view.js?v=86';
+import { renderDanetkiView } from './src/ui/danetki-view.js?v=87';
 import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=86';
 import { readHistoryFile } from './history.js?v=82';
 import { createAliasFamilyGuard } from './src/services/family-policy.js?v=82';
@@ -13,7 +13,7 @@ import {
   removeGame, withDeckWrite, getMatchHistory, saveMatchHistoryEntry,
   clearAllDatabaseData
 } from './storage.js?v=82';
-import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=82';
+import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=87';
 import {
   togglePreference, resetLivePreferences, unlockAudio, playSound, isSoundEnabled,
   setAmbientEnabled, setAudioVolumes, syncAudioVisibility
@@ -38,12 +38,12 @@ import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=82';
 import { createWordPool } from './src/services/word-pool.js?v=82';
 import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=86';
 import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content-provider.js?v=82';
-import { createEntitlementService } from './src/services/entitlements.js?v=86';
+import { createEntitlementService } from './src/services/entitlements.js?v=87';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=82';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=87';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=83';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=86';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=87';
 import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=86';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
@@ -51,29 +51,32 @@ import { createGameStore } from './src/services/game-store.js?v=82';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=86';
-import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=86';
-import { renderHomeView } from './src/ui/home-view.js?v=86';
-import { renderStatsView } from './src/ui/stats-view.js?v=86';
-import { renderWordsView } from './src/ui/words-view.js?v=86';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=86';
+} from './src/controllers/setup-actions.js?v=87';
+import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=87';
+import { renderHomeView } from './src/ui/home-view.js?v=87';
+import { renderStatsView } from './src/ui/stats-view.js?v=87';
+import { renderWordsView } from './src/ui/words-view.js?v=87';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=87';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
   COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
-} from './src/ui/game-view.js?v=86';
+} from './src/ui/game-view.js?v=87';
 import {
   SETTINGS_TITLES, renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=86';
+} from './src/ui/unify-view.js?v=87';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=82';
-import { openDefinitionDialog } from './src/ui/dialogs.js?v=86';
-import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=86';
+import { openDefinitionDialog } from './src/ui/dialogs.js?v=87';
+import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=87';
 import {
   triggerHaptic, animateScreenEnter,
   animateWordFlyOut, spawnScorePopup, bind3dTilt, animateScoreBars
 } from './src/ui/motion.js?v=83';
 import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=83';
+
+import { chooseHubScene } from './src/services/hub-scenery.js?v=87';
+import { createHubBackdrop } from './src/ui/hub-backdrop.js?v=87';
 
 const ALIAS_WORD_COUNT = WORDS.filter(isAliasWord).length;
 const root = document.querySelector('#app');
@@ -84,6 +87,7 @@ const winterCanvas = createWinterCanvas(
   document.querySelector('#fx-canvas')
 );
 
+const showHubBackdrop = createHubBackdrop(document.querySelector('#hub-backdrop'), chooseHubScene);
 let view = 'unify';
 let lastRenderSignature = '';
 let lastScreenScrollKey = '';
@@ -195,38 +199,93 @@ function syncSystemRuntime() {
   setAmbientEnabled(s.ambientEnabled);
 }
 
-function transitionWorldTo(nextView, { durationMs = 1350, beforeArrive = null } = {}) {
+// A short fade through one opaque night colour. Never interpolate geometry
+// between separate worlds: a cabin, a room and a pier are distinct canvases.
+let pendingScene = null;
+const SCENE_COVER_MS = 140;
+const SCENE_FRAME_MS = 34;
+const SCENE_REVEAL_MS = 140;
+
+function settleSceneChange(change) {
+  if (pendingScene !== change) return;
+  clearTimeout(change.timer);
+  document.body.classList.remove('scene-switching', 'scene-covered');
+  root.inert = false;
+  root.classList.remove('is-world-transitioning');
+  root.querySelector('.is-transitioning')?.classList.remove('is-transitioning');
+  worldTransitioning = false;
+  pendingScene = null;
+}
+
+function applySceneChange(change) {
+  if (pendingScene !== change || change.applied) return;
+  change.applied = true;
+  commitScene(change.nextView, change.targetPos, change.beforeArrive);
+}
+
+function finishSceneImmediately() {
+  const change = pendingScene;
+  if (!change) return;
+  // On backgrounding, no RAF or CSS animation needs to complete before the
+  // requested destination becomes usable again.
+  try { applySceneChange(change); }
+  finally { settleSceneChange(change); }
+}
+
+function commitScene(nextView, targetPos, beforeArrive) {
   if (nextView==='danetki' && view!=='danetki') danetki.open();
   if (view==='danetki' && nextView!=='danetki') danetki.close();
+  if (typeof beforeArrive === 'function') beforeArrive();
+  view = nextView;
+  winterCanvas.setWorldPos(targetPos, 0);
+  render(true);
+}
+
+function transitionWorldTo(nextView, { durationMs = 1350, beforeArrive = null } = {}) {
+  if (worldTransitioning) return;
   partyController.stopWheelSpin();
   partyController.stopTodActionTimer();
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const targetPos = targetWorldForView(nextView);
   const curPos = winterCanvas.getWorldPos();
   const cx = typeof curPos === 'object' ? curPos.x : curPos;
   const cy = typeof curPos === 'object' ? curPos.y : 0;
-  const dist = Math.hypot(cx - targetPos.x, cy - targetPos.y);
-  const ms = reduceMotion || dist < 0.05 ? 0 : Math.round(durationMs * Math.max(0.7, dist));
-  if (!ms) {
-    if (typeof beforeArrive === 'function') beforeArrive();
-    view = nextView;
-    worldTransitioning = false;
-    root.classList.remove('is-world-transitioning');
-    winterCanvas.setWorldPos(targetPos, 0);
-    render(true);
+  const changingWorld = Math.hypot(cx - targetPos.x, cy - targetPos.y) >= 0.05 ||
+    (nextView !== view && (nextView === 'danetki' || view === 'danetki'));
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+    appSettings.get().calmMotion || document.hidden;
+  if (!durationMs || !changingWorld || reduceMotion) {
+    commitScene(nextView, targetPos, beforeArrive);
     return;
   }
+
+  const change = { nextView, targetPos, beforeArrive, timer: null, applied: false };
+  pendingScene = change;
   worldTransitioning = true;
+  root.inert = true;
   root.classList.add('is-world-transitioning');
-  render(true);
-  winterCanvas.setWorldPos(targetPos, ms, () => {
-    worldTransitioning = false;
-    root.classList.remove('is-world-transitioning');
-    if (typeof beforeArrive === 'function') beforeArrive();
-    view = nextView;
-    render(true);
-  });
+  // Paint the curtain separately from #app; re-rendering cannot destroy it.
+  document.body.classList.add('scene-switching', 'scene-covered');
+  change.timer = setTimeout(() => {
+    if (pendingScene !== change) return;
+    try {
+      applySceneChange(change);
+      // Give the ambient canvas a frame to paint the settled destination before
+      // revealing. A timer (not a RAF dependency) bounds the blocked period.
+      change.timer = setTimeout(() => {
+        if (pendingScene !== change) return;
+        document.body.classList.remove('scene-covered');
+        change.timer = setTimeout(() => settleSceneChange(change), SCENE_REVEAL_MS);
+      }, SCENE_FRAME_MS);
+    } catch (error) {
+      settleSceneChange(change);
+      throw error;
+    }
+  }, SCENE_COVER_MS);
 }
+
+window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', event => {
+  if (event.matches) finishSceneImmediately();
+});
 
 const store = createGameStore({
   storeGame,
@@ -338,6 +397,14 @@ function restoreSettingsDialog(snapshot) {
   if (target && !target.closest('[hidden]')) target.focus({preventScroll:true});
   d.querySelector('.settings-scroll').scrollTop = snapshot.top;
 }
+// A fresh visit to rules always begins at the short overview. Leave gameplay,
+// settings and the native back/return-focus path untouched.
+root.addEventListener('close', event => {
+  const d = event.target;
+  if (!d.matches?.('#info-dialog, #tod-info-dialog, #never-info-dialog')) return;
+  for (const section of d.querySelectorAll('details[open]')) section.open = false;
+  d.scrollTop = 0;
+}, true);
 function closeOverlay({ entire = false } = {}) {
   const dialog = [...root.querySelectorAll('dialog[open]')].at(-1);
   if (!dialog) return false;
@@ -363,6 +430,7 @@ function closeOverlay({ entire = false } = {}) {
   dialog.close();
   if (['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog'].includes(id) && ['unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play', 'danetki'].includes(view)) {
     render(true);
+    if (id === 'company-dialog') root.querySelector('[data-action="open-company"]')?.focus({preventScroll:true});
     if (id === 'unify-settings-dialog') root.querySelector('[data-action="open-unify-settings"]')?.focus({preventScroll:true});
   }
   return true;
@@ -553,6 +621,9 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
 
   const isUnifyWorldView = ['unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play', 'danetki'].includes(view);
   deferredPassivePaint = false;
+  const showArt = view === 'unify' && !staleWindow;
+  showHubBackdrop(showArt);
+  winterCanvas.setStaticBackdrop(showArt);
   root.innerHTML = isUnifyWorldView
     ? page
     : page + renderDefinitionDialogShell() + renderInfoDialogShell(renderInstallHint(), ALIAS_WORD_COUNT);
@@ -592,7 +663,8 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
   const mysteryDialog = root.querySelector('#dan-dialog');
   if (view==='danetki' && danetki.get().overlay && mysteryDialog && !mysteryDialog.open) {
     mysteryDialog.showModal();
-    mysteryDialog.querySelector('[data-action="dan-close"]')?.focus({preventScroll:true});
+    const target = danetki.get().overlay==='rules' ? '#dan-dialog-title' : '[data-action="dan-close"]';
+    mysteryDialog.querySelector(target)?.focus({preventScroll:true});
     // Native dialog.showModal() can scroll a long rules sheet down to its button.
     mysteryDialog.scrollTop=0;
   }
@@ -931,6 +1003,7 @@ async function handleAction(action, button, confirmedLeave=false) {
 const RAPID_QUEUED_ACTIONS = new Set(['toggle-round-word', 'set-round-last-word']);
 
 root.addEventListener('click', event => {
+  if (worldTransitioning) { event.preventDefault(); return; }
   if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog','dan-dialog'].includes(event.target.id)) {
     if (event.target.id === 'install-dialog') {
       event.target.close();
@@ -943,7 +1016,7 @@ root.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (!button) {
     if (!event.target.closest('button, a, input, select, dialog, summary, details, .sd-panel, .wood-sign, .unify-hub-panel, .tod-setup-panel, .tod-prompt-card, .tod-choice-spotlight, .unify-hero, .unify-mini-btn')) {
-      const hit = winterCanvas.interactAt(event.clientX, event.clientY, showToast);
+      const hit = view === 'unify' ? null : winterCanvas.interactAt(event.clientX, event.clientY, showToast);
       const curGame = store.getGame();
       if (hit) {
         unlockAudio();
@@ -998,7 +1071,9 @@ root.addEventListener('cancel', event => {
     return;
   }
   if (event.target?.id === 'company-dialog') {
+    event.preventDefault();
     partyController.cancelCompanyOnboarding();
+    closeOverlay();
   }
 }, true);
 
@@ -1121,7 +1196,7 @@ function concealDanetki() {
 window.addEventListener('blur',concealDanetki);
 window.addEventListener('pagehide',concealDanetki);
 document.addEventListener('visibilitychange', () => {
-  if(document.hidden)concealDanetki();
+  if(document.hidden) { finishSceneImmediately(); concealDanetki(); }
   wakeLock.handleVisibilityChange();
   syncAudioVisibility();
   if (document.hidden) {
@@ -1140,7 +1215,7 @@ window.addEventListener('focus', () => {
   contentProvider.syncSetting({ probe: false });
   if (appSettings.syncFamilyFromStorage()) render(true);
 });
-window.addEventListener('pagehide', () => { requestBackgroundPause(); concealBackgroundAlias(); });
+window.addEventListener('pagehide', () => { finishSceneImmediately(); requestBackgroundPause(); concealBackgroundAlias(); });
 // A storage/focus notification must not replace a modal with an empty copy:
 // custom questions, deck codes, a pending reset and the caret live in its DOM.
 function passivePaint() {
@@ -1252,7 +1327,7 @@ async function init() {
         : structuredClone(draft.participants);
     }
 
-    // Always boot into Unify Hub unless an active Alias game session is paused in progress
+    // Always boot into the games hub unless an active Alias game session is paused in progress
     view = ui?.view === 'game' && nextGame && isGameResumable(nextGame) ? 'game' : 'unify';
     // Reloading our own in-game URL can restore its table; an ordinary launch stays at the hub.
     if(location.hash==='#danetki' && !store.isSandbox()){view='danetki';danetki.open();}
@@ -1282,6 +1357,8 @@ async function init() {
     store.setReady(true);
 
     navigation = createNavigation(view, (next, step) => {
+      // A genuine browser history change supersedes an uncommitted scene.
+      if (pendingScene) settleSceneChange(pendingScene);
       if (view === 'game' && next !== 'game') requestBackgroundPause();
       const targetView = next === 'game' && !store.getGame() ? 'setup' : next;
       if (targetView === 'setup' && Number.isInteger(step)) {
@@ -1299,7 +1376,7 @@ async function init() {
       }
     }, closeOverlay, () => showToast('Вы на главном экране'), draft.setupStep, {
       interceptBack: guardUnfinished,
-      isGestureBlocked: () => view === 'game' && ['countdown', 'playing', 'lastWord', 'suddenWord'].includes(store.getGame()?.phase)
+      isGestureBlocked: () => worldTransitioning || (view === 'game' && ['countdown', 'playing', 'lastWord', 'suddenWord'].includes(store.getGame()?.phase))
     });
 
     bindNativeBackButton({
@@ -1330,6 +1407,7 @@ async function init() {
         },
         applySandboxScenario(scenario) {
           if (!scenario) return;
+          if (pendingScene) settleSceneChange(pendingScene);
           worldTransitioning = false;
           root.classList.remove('is-world-transitioning');
           store.setSandbox(true);
@@ -1382,7 +1460,7 @@ async function init() {
   } catch (error) {
     console.error(error);
     recordDiagnostic('init-error', { code: error?.code, message: error?.message, view, phase: store.getGame()?.phase });
-    root.innerHTML = '<header class="topbar"><a class="brand" href="#unify" aria-label="Unify"><span>Unify</span></a></header><div class="panel"><h1>Не удалось открыть память игры</h1><p>Проверьте, что браузер разрешает хранить данные сайта, и перезагрузите страницу.</p></div>';
+    root.innerHTML = '<header class="topbar"><a class="brand" href="#unify" aria-label="Игролампа"><span>Игролампа</span></a></header><div class="panel"><h1>Не удалось открыть память игры</h1><p>Проверьте, что браузер разрешает хранить данные сайта, и перезагрузите страницу.</p></div>';
   }
 }
 

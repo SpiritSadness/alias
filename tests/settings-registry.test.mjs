@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SETTINGS_SECTIONS,SETTINGS_TITLES,renderUnifySettingsDialog } from '../src/ui/unify-view.js?v=86';
+import { SETTINGS_SECTIONS,SETTINGS_TITLES,renderUnifySettingsDialog } from '../src/ui/unify-view.js?v=87';
 import { DEFAULT_APP_SETTINGS } from '../src/services/app-settings.js?v=86';
 
 test('settings menu has a single unique destination for every stored setting',()=>{

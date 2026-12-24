@@ -31,6 +31,15 @@ try {
     assert.ok(await p.evaluate(()=>window.pulses.length>0),'clean muted profile calls haptics before the first settings write');
     assert.deepEqual(await dialog.locator('.settings-tile strong').allTextContents(),['Игра','Звук','Устройство','Ещё']);
     await checkGeom();
+    const placement=async()=>dialog.evaluate(d=>{
+      const b=d.getBoundingClientRect(), footer=d.querySelector('.settings-done').getBoundingClientRect(), tile=d.querySelector('.settings-tile').getBoundingClientRect(), heading=d.querySelector('.settings-heading').getBoundingClientRect();
+      return {height:b.height,footer:footer.bottom,tileGap:tile.top-heading.bottom,background:getComputedStyle(d).backgroundImage,h:innerHeight};
+    });
+    const homePlacement=await placement();
+    if(w===393) {
+      assert.ok(homePlacement.height<=470 && homePlacement.tileGap<=105,JSON.stringify(homePlacement));
+      assert.ok(!homePlacement.background.includes('rgba('),'dialog is opaque');
+    }
     const visibleLabels=await dialog.evaluate(d=>{
       const pane=d.querySelector('.settings-scroll').getBoundingClientRect();
       return Array.from(d.querySelectorAll('.settings-tile strong')).filter(n=>{const b=n.getBoundingClientRect();return b.top>=pane.top-1 && b.bottom<=pane.bottom+1}).length;
@@ -38,6 +47,13 @@ try {
     assert.ok(visibleLabels >= (w===320?2:4),w+' first-paint readable tile labels: '+visibleLabels);
     await snap('home');
     await tile('audio').click();await pageIs('audio');await snap('audio');await checkGeom();
+    const preview=dialog.getByRole('button',{name:'Проверить сигнал таймера',exact:true});
+    const positioning=await preview.evaluate(b=>{
+      const a=b.getBoundingClientRect(), row=b.closest('.settings-signal-controls').querySelector('[data-volume=effectsVolume]').closest('label').getBoundingClientRect();
+      return {width:a.width,height:a.height,x:a.left,rowRight:row.right,y:a.top,rowTop:row.top,rowBottom:row.bottom};
+    });
+    assert.ok(positioning.width>=48&&positioning.height>=48&&positioning.x>=positioning.rowRight&&positioning.y>=positioning.rowTop-1&&positioning.y+positioning.height<=positioning.rowBottom+1,JSON.stringify(positioning));
+    assert.ok(Math.abs((await placement()).footer-homePlacement.footer)<=2,'consistent settings action rail');
     for(const [key,val] of [['masterVolume',38],['buttonVolume',71],['effectsVolume',70],['ambientVolume',65]]) {
       const field=dialog.locator('[data-volume='+key+']');
       await field.fill(String(val));await field.dispatchEvent('input');
@@ -51,7 +67,7 @@ try {
     await sw('hapticsEnabled').click();const count=await p.evaluate(()=>window.pulses.length);
     await sw('keepAwake').click();assert.equal(await p.evaluate(()=>window.pulses.length),count);
     await p.keyboard.press('Escape');await pageIs('home');await focusIs('[data-section=device]');
-    await tile('game').click();await sw('hideAdult').click();await sw('offlineOnly').click();await pageIs('game');await snap('game');
+    await tile('game').click();await sw('hideAdult').click();await sw('offlineOnly').click();await pageIs('game');await snap('game');await checkGeom();assert.ok(Math.abs((await placement()).footer-homePlacement.footer)<=2,'consistent game action rail');
     assert.equal(await sw('hideAdult').getAttribute('aria-pressed'),'true');assert.equal(await sw('offlineOnly').getAttribute('aria-pressed'),'true');
     await done.click();assert.equal(await dialog.isVisible(),false);await focusIs('[data-action=open-unify-settings]');
     await hub.click();await tile('more').click();await snap('more');await checkGeom();

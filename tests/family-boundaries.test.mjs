@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAliasFamilyGuard } from '../src/services/family-policy.js?v=64';
-import { createPartyGamesController } from '../src/controllers/party-games-controller.js?v=64';
+import { createPartyGamesController } from '../src/controllers/party-games-controller.js?v=87';
 import { APP_SETTINGS_KEY, LEGACY_OFFLINE_ON, createAppSettings } from '../src/services/app-settings.js?v=64';
-import { decodeCustomDeck } from '../src/services/deck-share.js?v=47';
+import { decodeCustomDeck } from '../src/services/deck-share.js?v=87';
 
 test('Alias keeps an incompatible match intact, including mixed or old current/history words', () => {
   const held = createAliasFamilyGuard([{category:'adult',family:'a',text:'Example A'},{category:'life',family:'b',text:'Example B'}]);

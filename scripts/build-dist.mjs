@@ -42,7 +42,7 @@ async function build() {
   }
 
   const sizeMb = (totalBytes / (1024 * 1024)).toFixed(2);
-  console.log(`[unify-build] dist/ ready: ${relSet.size} files (${sizeMb} MB)`);
+  console.log(`[igrolampa-build] dist/ ready: ${relSet.size} files (${sizeMb} MB)`);
 }
 
 build().catch(err => {

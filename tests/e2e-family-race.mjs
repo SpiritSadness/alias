@@ -6,7 +6,7 @@ import {findChromeExecutable, startDistServer} from './e2e-smoke.mjs';
 
 const {server,url}=await startDistServer();let browser;
 try {
-  browser=await chromium.launch({executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
+  browser=await chromium.launch({chromiumSandbox:true,executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
   const ctx=await browser.newContext({viewport:{width:393,height:873},reducedMotion:'reduce',locale:'ru-RU',serviceWorkers:'block'});
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin ? r.continue() : r.abort());
   const a=await ctx.newPage(),b=await ctx.newPage();const errors=[];

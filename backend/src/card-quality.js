@@ -1,5 +1,5 @@
 /**
- * Anti-conveyor diversity matrix and strict quality validator for Unify cards.
+ * Anti-conveyor diversity matrix and strict quality validator for Игролампа cards.
  * Pure ES module (zero deps) shared between the Worker factory and unit tests.
  */
 
@@ -148,7 +148,7 @@ export function pickGenerationSpec({
   };
 }
 
-/** Validate a single generated card against Unify quality, safety, and dedupe rules. */
+/** Validate a single generated card against Игролампа quality, safety, and dedupe rules. */
 export function validateCandidateCard({
   text,
   game = 'tod',

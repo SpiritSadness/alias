@@ -88,7 +88,7 @@ try{
  g=await take('alias-saved');assert.ok(g.resume.h>=64&&g.resume.h<=84,JSON.stringify({width,g}));
  if(width===360)assert.ok(g.controls.every(b=>b.y+b.h<=height),'All existing main menu actions in first 360×640 screen');
  await click('ask-discard-game');await p.locator('#discard-game-dialog[open]').waitFor();await p.keyboard.press('Escape');assert.equal(await p.locator('#discard-game-dialog[open]').count(),0);assert.equal(await p.evaluate(()=>document.activeElement?.dataset.action),'ask-discard-game');
- await p.getByRole('button',{name:'Вернуться в Unify'}).click();await click('open-tod');await take('tod-setup');await click('tod-start-table');
+ await p.getByRole('button',{name:'К играм: вернуться в главное меню'}).click();await click('open-tod');await take('tod-setup');await click('tod-start-table');
  g=await take('tod-wheel');assert.ok(g.wheel.w>=155&&g.wheel.w<=211);assert.equal(await p.locator('.tod-choice-heading').count(),0);
  await click('tod-spin');await p.locator('.tod-choice-heading').waitFor();
  await take('tod-choice');assert.match(await p.locator('.tod-choice-heading').getAttribute('aria-label'),/^Выбирает .+/);assert.equal(await p.locator('.party-responder').count(),0);

@@ -38,7 +38,7 @@ try{
    await action(start).waitFor();assert.equal(await p.getByRole('button',{name:/^Назад(?:\s|$)/i}).count(),0);
    assert.equal(await p.locator('header.party-header button').count(),5);
   }
-  await p.getByRole('button',{name:'В хаб Unify',exact:true}).click();
+  await p.getByRole('button',{name:'Главное меню',exact:true}).click();
   await action('open-'+game).waitFor();
  }
  await action('open-alias').click();await action('new-game').waitFor();await scan('alias-menu');await action('open-words').click();await scan('alias-dictionary');

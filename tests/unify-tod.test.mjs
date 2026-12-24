@@ -14,28 +14,28 @@ import { createUnifySceneEngine } from '../src/ui/unify-scene.js?v=86';
 import { createInitialDraft } from '../src/engine/game-state.js?v=82';
 import {
   applyCompanyToAliasDraft, shuffleAliasTeams, hasOnlyGenericAliasPlayers
-} from '../src/controllers/setup-actions.js?v=86';
+} from '../src/controllers/setup-actions.js?v=87';
 import { createAppSettings } from '../src/services/app-settings.js?v=86';
 import { createContentProvider, ONLINE_CACHE_STORAGE_KEY } from '../src/services/content-provider.js?v=82';
-import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=86';
+import { createEntitlementService, UNIFY_PLANS } from '../src/services/entitlements.js?v=87';
 import { createWakeLockManager } from '../src/services/wake-lock.js?v=82';
-import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=82';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=82';
+import { encodeCustomDeck, decodeCustomDeck } from '../src/services/deck-share.js?v=87';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from '../src/controllers/party-games-controller.js?v=87';
 import { createCardDeck } from '../src/services/card-deck.js?v=82';
 import { UNIFY_GAMES, findGameByOpenAction, findGameByView, resolveWorldPosForView, isUnifyPartyView } from '../src/games/registry.js?v=86';
 import { isCapacitorNative, bindNativeBackButton } from '../src/services/native-bridge.js?v=82';
 import { createWordPool } from '../src/services/word-pool.js?v=82';
 import { WORDS } from '../words.js?v=82';
-import { renderHomeView } from '../src/ui/home-view.js?v=86';
-import { renderSetupView } from '../src/ui/setup-view.js?v=86';
-import { renderWordsView } from '../src/ui/words-view.js?v=86';
+import { renderHomeView } from '../src/ui/home-view.js?v=87';
+import { renderSetupView } from '../src/ui/setup-view.js?v=87';
+import { renderWordsView } from '../src/ui/words-view.js?v=87';
 import {
   renderUnifyHubView,
   renderTodSetupView,
   renderTodPlayView,
   renderNeverSetupView,
   renderNeverPlayView
-} from '../src/ui/unify-view.js?v=86';
+} from '../src/ui/unify-view.js?v=87';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -232,7 +232,7 @@ test('Alias default roster and header back navigation are neutral and Unify-conn
 
   const domSrc = await fs.readFile(path.join(ROOT_DIR, 'src/ui/dom.js'), 'utf8');
   assert.match(domSrc, /data-action="back-unify"/);
-  assert.match(domSrc, /‹ Unify/);
+  assert.match(domSrc, /‹ К играм/);
 });
 
 test('createUnifySceneEngine handles 2D Lakeside world transition and Never Have I Ever hitboxes cleanly', () => {
@@ -288,7 +288,7 @@ test('ToD & Never views expose clear rules summaries and inherit mood colors for
   for (const html of [renderTodSetupView({ tod: todState }), renderTodPlayView({ tod: todState })]) {
     assert.match(html, /data-action="open-tod-info"/);
     assert.match(html, /id="tod-info-dialog"/);
-    assert.match(html, /Правила «Правда или действие»/);
+    assert.match(html, /class="guide-kicker">Правда или действие</);
     assert.match(html, /Штрафной фант/);
     assert.match(html, /class="unify-mini-btn is-icon-only unify-sound-btn"/);
   }
@@ -296,7 +296,7 @@ test('ToD & Never views expose clear rules summaries and inherit mood colors for
   for (const html of [renderNeverSetupView({ never: neverState }), renderNeverPlayView({ never: neverState })]) {
     assert.match(html, /data-action="open-never-info"/);
     assert.match(html, /id="never-info-dialog"/);
-    assert.match(html, /Правила «Я никогда не…»/);
+    assert.match(html, /class="guide-kicker">Я никогда не…</);
     assert.match(html, /никогда этого не делали/);
     assert.match(html, /class="unify-mini-btn is-icon-only unify-sound-btn"/);
   }
@@ -401,7 +401,7 @@ test('Custom deck share codes encode/decode Cyrillic cards safely and deduplicat
   const todDeck = createTodDeck({ storage });
   todDeck.addCustomCard({ heat: 'party', kind: 'truth', text: 'Какой самый неловкий подарок ты получал?' });
   const code = encodeCustomDeck({ game: 'tod', cards: todDeck.getCustomCards() });
-  assert.ok(code.startsWith('UNIFY1:'));
+  assert.ok(code.startsWith('UNIFY1:'), 'Same wire format as 1.3: old readers must accept new exports');
 
   const wrongGame = decodeCustomDeck(code, { expectedGame: 'never' });
   assert.equal(wrongGame.ok, false);
@@ -423,7 +423,7 @@ test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Da
   const hubHtml = renderUnifyHubView({
     companyPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
   });
-  assert.match(hubHtml, /О проекте Unify/);
+  assert.match(hubHtml, /Об Игролампе/);
   assert.match(hubHtml, /Игровой хаб для живой компании/);
   assert.match(hubHtml, /class="unify-company-bar"[^>]*data-action="open-company"/);
   assert.match(hubHtml, /Саша, Катя/);
@@ -523,7 +523,7 @@ test('Store release readiness: privacy policy link, reset data confirm, native A
   assert.match(confirmHtml, /data-action="cancel-reset-app-data"/);
 
   const privacyHtml = await fs.readFile(path.join(ROOT_DIR, 'privacy.html'), 'utf8');
-  assert.match(privacyHtml, /Политика конфиденциальности Unify/);
+  assert.match(privacyHtml, /Политика конфиденциальности Игролампы/);
   assert.match(privacyHtml, /Privacy Policy Summary/);
 
   // Capacitor native back button bridge behavior

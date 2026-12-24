@@ -1,5 +1,5 @@
 /**
- * Exports Unify's curated local decks (ToD 164 + Never 150 + Alias words)
+ * Exports Игролампа's curated local decks (ToD 164 + Never 150 + Alias words)
  * into an idempotent backend/seed.sql file for Cloudflare D1.
  */
 import fs from 'node:fs/promises';
@@ -20,7 +20,7 @@ function sqlStr(value) {
 
 async function run() {
   const now = Date.now();
-  const lines = ['-- Auto-generated idempotent seed for Unify D1'];
+  const lines = ['-- Auto-generated idempotent seed for Игролампа D1'];
   let todCount = 0;
   let neverCount = 0;
   let aliasCount = 0;

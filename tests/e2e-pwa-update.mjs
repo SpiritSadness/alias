@@ -22,7 +22,7 @@ if(base===current){
  }
  future.set('sw.js',Buffer.from(advance(base.sw).replace(/^const INTEGRITY = .*; \/\/ generated/m,'const INTEGRITY = '+JSON.stringify(hashes)+'; // generated')));
 }
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
 let released=false,broken=false,corruptServed=0;
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1'),name=u.pathname.slice(1)||'index.html';
  const b=(released?future:original).get(name);
@@ -33,7 +33,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 let browser;const errors=[];
 try{
- browser=await chromium.launch({executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
+ browser=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true,args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
  const ctx=await browser.newContext({locale:'ru-RU',reducedMotion:'reduce',viewport:{width:393,height:873}});
  await ctx.addInitScript(()=>{if(localStorage.getItem('fixture-initialized'))return;localStorage.setItem('fixture-initialized','yes');localStorage.setItem('unify-offline-choice-v1','1');localStorage.setItem('unify-family-choice-v1','1');
  if(!localStorage.getItem('unify-company-v1'))localStorage.setItem('unify-company-v1','[{"name":"Игрок А"},{"name":"Игрок Б"}]')});

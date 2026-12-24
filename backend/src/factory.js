@@ -1,5 +1,5 @@
 /**
- * Two-pass anti-conveyor card factory for Unify:
+ * Two-pass anti-conveyor card factory for Игролампа:
  *   Pass 1 (Generator): creates varied candidate cards guided by a least-used (angle, topic, tone) slot
  *                       and explicit forbidden opening phrases from recent DB cards.
  *   Code Filter: strips duplicates, near-duplicates (Jaccard), yes/no, A/B, and banned clichés for free.
@@ -88,7 +88,7 @@ async function callChatCompletion({ baseUrl, apiKey, model, prompt, temperature 
       model,
       temperature,
       messages: [
-        { role: 'system', content: 'Ты строгий редактор карточек для офлайн-сборника игр Unify. Отвечай только валидным JSON.' },
+        { role: 'system', content: 'Ты строгий редактор карточек для офлайн-сборника игр «Игролампа». Отвечай только валидным JSON.' },
         { role: 'user', content: prompt }
       ]
     })

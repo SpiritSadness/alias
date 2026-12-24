@@ -1,3 +1,4 @@
+import { renderGameGuide } from './game-guides.js?v=87';
 import { renderPreferences } from '../../preferences.js?v=86';
 
 export const PX_STAR = '<svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="5" y="1" width="2" height="10" fill="#ffe16b"/><rect x="1" y="5" width="10" height="2" fill="#ffe16b"/><rect x="3" y="3" width="6" height="6" fill="#ffbf36"/><rect x="5" y="4" width="2" height="4" fill="#fff8cf"/></svg>';
@@ -91,7 +92,7 @@ export function roundName(game, number = game?.roundNumber || 1) {
 
 export function renderHeader(view, centerTitle = '') {
   const left = view === 'home'
-    ? '<button class="sd-icon-btn unify-back-pill" type="button" data-action="back-unify" aria-label="Вернуться в Unify">‹ Unify</button>'
+    ? '<button class="sd-icon-btn unify-back-pill" type="button" data-action="back-unify" aria-label="К играм: вернуться в главное меню">‹ К играм</button>'
     : '<button class="sd-icon-btn" type="button" data-action="back" aria-label="Назад">←</button>';
   const center = centerTitle
     ? `<div class="sd-wood top-plaque">${esc(centerTitle)}</div>`
@@ -118,17 +119,11 @@ export function renderInfoDialogShell(installHtml = '', totalWords = 5431) {
   return `<dialog class="sd-panel sheet-dialog info-dialog" id="info-dialog" aria-labelledby="info-title">
     ${PIXEL_SNOW_CAP}
     <div class="sheet-heading">
-      <h2 id="info-title">Правила Alias</h2>
+      <h2 id="info-title" tabindex="-1" autofocus>Как играть в Alias</h2>
       <button class="sd-icon-btn sd-icon-sm" type="button" data-action="close-dialog" aria-label="Закрыть правила">×</button>
     </div>
-    <div class="info-list">
-      <p><b>Как играть:</b> объясняйте слова с карточек без однокоренных и перевода. Угадали — свайп вправо или зелёная кнопка (+1 очко); пропустили — свайп влево (в Классике −1).</p>
-      <p><b>Форматы:</b> <i>Команды</i> — объясняете своим; <i>Пары</i> — загадывающий меняется по кругу, очко угадавшему; <i>Дуэль</i> — команды загадывают друг другу.</p>
-      <p><b>Перехваты и задания:</b> на отметках 25%, 50% и 75% цели в командной игре включается <i>Общий перехват</i> (5 карточек без таймера для всех команд сразу). В «Своих правилах» перехваты можно выключить или добавить <i>Задания на ход</i> — 30 весёлых условий (через ход или всегда: шёпотом, жестами, одним словом и др.).</p>
-      <p><b>Последнее слово и серия:</b> после сигнала текущее слово можно дообъяснить, а спорные слова исправить в итогах хода. <i>Серия</i> подсвечивает угаданные подряд слова без пропусков (доп. очков не даёт).</p>
-      <p class="field-note">Все команды доигрывают круг поровну; при равном счёте — Решающее слово или Ещё круг. Данные хранятся офлайн на устройстве.</p>
-    </div>
-    <div id="install-panel">${installHtml}</div>
+    ${renderGameGuide('alias')}
+    <details class="guide-install"><summary>Установка на телефон</summary><div id="install-panel">${installHtml}</div></details>
     <button class="sd-btn button-full" type="button" data-action="close-dialog">Закрыть</button>
   </dialog>`;
 }

@@ -65,9 +65,9 @@ export function encodeCustomDeck({ game, cards } = {}) {
  */
 export function decodeCustomDeck(rawCode, { expectedGame = null } = {}) {
   const text = String(rawCode || '').trim();
-  if (!text) return { ok: false, error: 'Вставьте код колоды UNIFY1:…' };
+  if (!text) return { ok: false, error: 'Вставьте код колоды' };
   const idx = text.indexOf(SHARE_PREFIX);
-  if (idx < 0) return { ok: false, error: 'Код должен начинаться с UNIFY1:' };
+  if (idx < 0) return { ok: false, error: 'Не удалось распознать код колоды' };
 
   const token = text.slice(idx + SHARE_PREFIX.length).split(/\s+/)[0];
   if (!token || !/^[A-Za-z0-9_-]+$/.test(token)) {

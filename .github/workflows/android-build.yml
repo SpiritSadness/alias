@@ -59,7 +59,7 @@ jobs:
       - name: Upload debug QA artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: unify-debug-${{ github.sha }}
+          name: igrolampa-debug-${{ github.sha }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
@@ -103,7 +103,7 @@ jobs:
       - name: Upload signed candidate and manifest (not a store publication)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: unify-verified-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: igrolampa-verified-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: verified-release/
           if-no-files-found: error
           retention-days: 30

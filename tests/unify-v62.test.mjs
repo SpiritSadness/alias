@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppSettings } from '../src/services/app-settings.js?v=62';
-import { createPartyGamesController } from '../src/controllers/party-games-controller.js?v=62';
+import { createPartyGamesController } from '../src/controllers/party-games-controller.js?v=87';
 import { createTodDeck } from '../src/services/tod-deck.js?v=62';
 import { createNeverDeck } from '../src/services/never-deck.js?v=62';
 import { TOD_PROMPTS } from '../src/data/tod-prompts.js?v=57';
 import { NEVER_PROMPTS } from '../src/data/never-prompts.js?v=46';
-import { renderWordsView } from '../src/ui/words-view.js?v=62';
+import { renderWordsView } from '../src/ui/words-view.js?v=87';
 import { createWordPool } from '../src/services/word-pool.js?v=62';
 import { WORDS } from '../words.js?v=41';
 const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k) }; };

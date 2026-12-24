@@ -2755,7 +2755,7 @@ dialog::backdrop {
   font-weight: 700;
 }
 
-/* ===== UNIFY HUB & TRUTH OR DARE BESPOKE STYLES ===== */
+/* ===== PARTY HUB & TRUTH OR DARE BESPOKE STYLES ===== */
 .sd-icon-btn.unify-back-pill {
   width: auto;
   padding: 0 11px;
@@ -2806,14 +2806,28 @@ dialog::backdrop {
   --unify-panel-border: #d95a72;
 }
 
-.app-shell.is-world-transitioning > *,
-.unify-shell.is-transitioning .unify-header,
-.unify-shell.is-transitioning .unify-stage-content,
-.unify-shell.is-transitioning .unify-hero {
-  opacity: 0;
+/* A single compositor-friendly veil covers the viewport, including the
+   foreground effects canvas. Only a settled scene appears on either side. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 99;
   pointer-events: none;
-  transform: translateY(10px);
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  background: #102b2d;
+  opacity: 0;
+}
+body.scene-switching::after {
+  transition: opacity 140ms ease-in-out;
+}
+body.scene-covered::after { opacity: 1; }
+.app-shell.is-world-transitioning { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  body.scene-switching::after { transition: none; opacity: 0; }
+}
+:root[data-calm-motion=true] body.scene-switching::after {
+  transition: none;
+  opacity: 0;
 }
 
 .unify-stage-content {
@@ -3005,8 +3019,8 @@ dialog::backdrop {
   font-size: 27px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.24em;
-  text-indent: 0.24em;
+  letter-spacing: 0.04em;
+  text-indent: 0.04em;
   background: linear-gradient(180deg, #fffdf2 0%, #ffe08a 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -4498,19 +4512,19 @@ dialog.install-dialog .field-note {
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
 
-  .unify-hub-panel { padding: 14px 10px 16px; }
-  .unify-hub-head { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; margin: 0 0 14px; }
+  .unify-hub-panel { padding: 10px 9px 11px; border-width: 2px;box-shadow:inset 0 2px 0 #cb844a,inset 0 -2px 0 #321508,0 4px 0 rgba(10,6,18,.58); }
+  .unify-hub-head { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 6px; margin: 0 0 8px; }
   .unify-hub-heading { font-size: 14px; text-align: center; letter-spacing: 0.06em; }
   .unify-dock-tools { gap: 8px; }
   .unify-dock-icon svg { width: 21px; height: 21px; }
-  .unify-game-cards { gap: 12px; }
-  .unify-launch-card { min-height: 84px; padding: 12px 10px; }
-  .unify-launch-left { gap: 12px; }
-  .unify-game-emblem { width: 46px; height: 46px; }
+  .unify-game-cards { gap: 7px; }
+  .unify-launch-card { min-height: 70px; padding: 7px 10px; border-width:2px;box-shadow:inset 0 1px 0 #fff7de,inset 0 -1px 0 #c69a5b,0 2px 0 var(--wood-dark); }
+  .unify-launch-left { gap: 10px; }
+  .unify-game-emblem { width: 38px; height: 38px; flex:none; }
   .unify-game-emblem svg { width: 25px; height: 25px; }
-  .unify-launch-info strong { font-size: 19px; line-height: 1.22; }
-  .unify-launch-info span { font-size: 14px; line-height: 1.35; }
-  .unify-company-bar { min-height: 68px; margin-top: 14px; padding: 12px 10px; }
+  .unify-launch-info strong { font-size: 1.125rem; line-height: 1.22; overflow-wrap:anywhere; }
+  .unify-launch-info span { font-size: .875rem; line-height: 1.3; overflow-wrap:anywhere; }
+  .unify-company-bar { min-height: 54px; margin-top: 9px; padding: 6px 10px; }
   .unify-company-copy strong { font-size: 16px; line-height: 1.3; }
   .unify-company-copy span { font-size: 13px; line-height: 1.35; }
 
@@ -4864,23 +4878,26 @@ dialog.install-dialog .field-note {
    and a persistent action outside that region. Hidden pages cannot take focus. */
 #unify-settings-dialog {
   box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(32rem, calc(100vw - 1rem - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
-  height:min(55rem,calc(100dvh - max(1.25rem,env(safe-area-inset-top,0px)) - max(1.25rem,env(safe-area-inset-bottom,0px))));
-  max-width:none; max-height:none; padding:0; overflow:hidden; border:2px solid #97714c;
-  top:max(1.25rem,env(safe-area-inset-top,0px)); bottom:max(1.25rem,env(safe-area-inset-bottom,0px)); left:env(safe-area-inset-left,0px); right:env(safe-area-inset-right,0px);
-  color:#fff1d8; background:linear-gradient(155deg,#30212acc,#251821f7 50%,#20151c); box-shadow:inset 0 0 0 3px #20161c,0 6px 0 #120e14;
+  --settings-top:max(12px,env(safe-area-inset-top,0px));
+  --settings-rail:max(clamp(12px,9dvh,80px),env(safe-area-inset-bottom,0px));
+  --settings-room:calc(100dvh - var(--settings-top) - var(--settings-rail));
+  height:fit-content; max-width:none; max-height:var(--settings-room);
+  margin:auto auto 0; padding:0; overflow:hidden; border:2px solid #97714c;
+  top:var(--settings-top); bottom:var(--settings-rail); left:env(safe-area-inset-left,0px); right:env(safe-area-inset-right,0px);
+  color:#fff1d8; background:linear-gradient(155deg,#30212a,#251821 50%,#20151c); box-shadow:inset 0 0 0 3px #20161c,0 6px 0 #120e14;
 }
 #unify-settings-dialog [hidden]{display:none!important}
-.settings-frame{box-sizing:border-box;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.65rem;padding:clamp(.65rem,3vw,1.1rem);min-width:0}
+.settings-frame{box-sizing:border-box;max-height:calc(var(--settings-room) - 4px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.65rem;padding:clamp(.65rem,3vw,1.1rem);min-width:0}
 .settings-heading{display:flex;align-items:center;gap:.75rem;min-height:48px;padding:0 0 .45rem;border-bottom:1px solid #886a4d}
 .settings-heading h2{color:#ffebc5;font:700 1.55rem/1.1 var(--font-display);margin:0;overflow-wrap:anywhere}
 .settings-mark,.settings-back,.settings-glyph{display:grid;place-items:center;flex:none;color:#edbf7d;background:#3a2a27;border:1px solid #8a704b}
 .settings-mark{width:38px;height:38px}.settings-mark svg{width:27px;height:27px}
 .settings-back,.settings-done,.settings-tile{font-family:var(--font-display);cursor:pointer}
 .settings-back{width:48px;height:48px;font-size:2rem;line-height:1}.settings-scroll{min-width:0;overflow:auto;overscroll-behavior:contain;scroll-padding:.3rem}
-.settings-home{min-height:100%;display:flex;flex-direction:column;gap:.55rem}
-.settings-art{flex:1;display:grid;place-items:center;min-height:4rem;padding:.2rem 0}.settings-art svg{width:min(53%,11.5rem);max-height:8.5rem}
+.settings-home{display:flex;flex-direction:column;gap:.55rem}
+.settings-art{display:grid;place-items:center;padding:.1rem 0}.settings-art svg{width:auto;max-width:60%;height:68px}
 .settings-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
-.settings-tile{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:space-between;align-items:center;gap:.6rem .25rem;padding:clamp(.55rem,2.7vw,.9rem);min-width:0;min-height:clamp(6rem,15dvh,8.5rem);text-align:left;color:#f8eaca;background:linear-gradient(140deg,#49332f,#302228);border:1px solid #8a6a4e;box-shadow:inset 0 1px #cab18b18,0 2px #160f14}
+.settings-tile{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:space-between;align-items:center;gap:.6rem .25rem;padding:clamp(.55rem,2.7vw,.9rem);min-width:0;min-height:6rem;text-align:left;color:#f8eaca;background:linear-gradient(140deg,#49332f,#302228);border:1px solid #8a6a4e;box-shadow:inset 0 1px #cab18b18,0 2px #160f14}
 .settings-tile strong{font:700 1.1rem/1.13 var(--font-display);overflow-wrap:anywhere}.settings-arrow{color:#d8b274;font-weight:bold}
 .settings-glyph{grid-column:span 2;width:2.55rem;height:2.5rem}.settings-glyph svg{width:70%;height:70%}
 [data-section=audio] .settings-glyph{color:#91c9c9;background:#263137;border-color:#58777c}
@@ -4897,7 +4914,7 @@ dialog.install-dialog .field-note {
 #unify-settings-dialog :focus-visible{outline:2px solid #ffe3a2;outline-offset:-3px}
 #unify-settings-dialog .settings-heading h2:focus{outline:0}
 #unify-settings-dialog button,#unify-settings-dialog summary,#unify-settings-dialog p{overflow-wrap:anywhere}
-@media(max-height:420px){.settings-art{display:none}.settings-tile{min-height:4.5rem}.settings-tiles{margin:auto 0}.settings-glyph{width:1.8rem;height:1.8rem}}
+@media(max-height:420px){#unify-settings-dialog{--settings-rail:max(8px,env(safe-area-inset-bottom,0px));--settings-top:max(8px,env(safe-area-inset-top,0px));}.settings-art{display:none}.settings-tile{min-height:4.5rem}.settings-tiles{margin:auto 0}.settings-glyph{width:1.8rem;height:1.8rem}}
 
 #unify-settings-dialog .unify-volume-row > span{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.45rem}
 #unify-settings-dialog .unify-volume-row strong{min-width:0;overflow-wrap:anywhere;font-weight:600}
@@ -4970,7 +4987,101 @@ dialog.install-dialog .field-note {
 :root[data-large-cards=true] .reading-copy{font-size:1.24em;overflow-wrap:anywhere}
 .settings-title-group{min-width:0}
 .settings-trail{display:block;color:#dcc3a2;font-size:.82rem;font-weight:500;line-height:1.35}
-.signal-preview{display:block;width:100%;margin:.65rem 0 .25rem;padding:.45rem .7rem;min-height:48px;color:#422b1f;background:linear-gradient(#ffe4a8,#e8b66d);border:1px solid #d5a361;font:700 1rem/1.3 var(--font-display);cursor:pointer}
+/* Auxiliary audition belongs to the signal slider, not to the main action rail. */
+#unify-settings-dialog .settings-signal-row{margin:.25rem 0 .55rem;padding:.4rem .3rem .1rem;border-bottom:1px solid #705446}
+.settings-signal-controls{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:.45rem}
+#unify-settings-dialog .settings-signal-controls .unify-volume-row{padding:0;margin:0;border:0}
+.signal-preview{display:grid;place-items:center;width:48px;height:48px;padding:0;min-height:48px;color:#f4d296;background:#49332f;border:1px solid #9c8058;cursor:pointer}
+.signal-preview svg{width:19px;height:19px}
 .signal-preview:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .signal-preview:disabled{opacity:.72}
 #unify-settings-dialog:has(.settings-trail:not([hidden])){background:linear-gradient(155deg,#30212a,#251821 50%,#20151c)}
+
+/* The catalogue stays compact while all game and company targets retain at
+   least 48px of usable space. Wrapping labels may grow naturally, including
+   long player names and accessibility text; no clipped fixed-height rows. */
+@media (max-width: 600px), (pointer: coarse) and (max-width: 960px) {
+  .unify-hub-dock { padding-inline: 3px; }
+  .unify-hub-panel { padding: 8px; }
+  .unify-hub-head { margin-bottom: 6px; gap: 5px; }
+  .unify-game-cards { gap: 5px; }
+  .unify-game-cards > .unify-launch-card { min-height: 60px; padding: 5px 8px; gap: 5px; }
+  .unify-launch-left { gap: 8px; }
+  .unify-game-emblem { width: 36px; height: 36px; }
+  .unify-launch-info { gap: 1px; }
+  .unify-launch-info strong { font-size: 1.02rem; line-height: 1.18; }
+  .unify-launch-info span { font-size: .79rem; line-height: 1.25; }
+  .unify-company-bar { min-height: 52px; margin-top: 7px; padding: 6px 8px; }
+  .unify-company-copy strong { font-size: .94rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .unify-company-copy span { font-size: .77rem; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+  .unify-company-copy { overflow-wrap: anywhere; }
+  .unify-offline-note { font-size: .72rem; margin-block: 5px 0; }
+}
+
+/* Move the Alias sign inside surplus scenery, not the bottom action rail. */
+@media (orientation:portrait) and (max-width:600px) and (min-height:640px) {
+  .home-stage > .sign-wrap{margin-block-start:25px;}
+}
+.game-guide{margin:.75rem 0 1rem;text-align:start;min-width:0;}
+.game-guide .guide-steps{list-style:decimal;padding-inline-start:1.75rem;margin:.5rem 0;}
+.guide-steps > li{padding-inline-start:.3rem;margin-block:.6rem;line-height:1.35;overflow-wrap:anywhere;}
+.guide-steps > li::marker{font-weight:bold;font-variant-numeric:tabular-nums;}
+.guide-steps strong,.guide-steps span{display:block;}
+.guide-steps strong{margin-block-end:.12rem;}
+.guide-extra{border-block:1px solid currentColor;margin:.9rem 0 .45rem;}
+.guide-extra summary{display:list-item;cursor:pointer;min-height:48px;box-sizing:border-box;padding:.75rem .4rem;font-weight:bold;}
+.guide-extra summary:focus-visible{outline:2px solid currentColor;outline-offset:-3px;}
+.guide-extra dl{margin:0 .4rem .8rem;line-height:1.4;}
+.guide-extra dt{font-weight:bold;margin-top:.7rem;}
+.guide-extra dd{margin:0;overflow-wrap:anywhere;}
+.guide-kicker{font-size:.875rem;margin:0 0 .2rem;}
+.guide-title{font:700 1.35rem/1.2 var(--font-display),sans-serif;color:#ffe49c;margin:0;}
+.guide-install:has(#install-panel:empty){display:none;}
+.guide-install>summary{min-height:48px;box-sizing:border-box;padding:.75rem .4rem;cursor:pointer;}
+.guide-install{margin:-.45rem 0 .6rem;}
+#info-dialog .sheet-heading{align-items:flex-start;}
+/* Only this modal freezes its background. No permanent body-scroll lock;
+   safe-area and visual viewport are resolved while it is actually open. */
+@media(max-width:600px){
+  html.roster-open{overflow:hidden;}
+  html.roster-open body{overflow:hidden;}
+  html.roster-open :is(.app-shell,.unify-shell,.danetki-shell){min-height:var(--roster-frame);}
+  html.roster-open :is(.winter-canvas,.fx-canvas){height:var(--roster-frame);}
+  html.roster-open #company-dialog[open]{
+    --gap-top:max(var(--roster-sheet-offset),env(safe-area-inset-top,0px));
+    position:fixed;inset:auto 0 auto;top:calc(var(--roster-visible-top) + var(--gap-top));margin:0 auto;
+    --usable:calc(min(var(--roster-visible),100dvh) - var(--gap-top) - max(8px,env(safe-area-inset-bottom,0px)));
+    max-block-size:var(--usable);
+    block-size:min(calc(26rem + max(0px,var(--roster-frame) - 100dvh)),var(--usable));
+    display:flex;flex-direction:column;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;
+  }
+  /* While an IME is present, keep the same footer rail just above its top.
+     Without an IME, never stretch this dialog across the whole screen. */
+  html.roster-keyboard #company-dialog[open]{block-size:var(--usable);}
+  #company-dialog .unify-list-rows{min-block-size:48px;max-block-size:none;overflow-y:auto;flex:1 1 0;overscroll-behavior:contain;}
+  #company-dialog .unify-edit-row{flex:none;}
+  #company-dialog .tod-modal-actions,#company-dialog h3,#company-dialog .unify-company-lead{flex:none;}
+  html.roster-short #company-dialog .unify-company-lead{display:none;}
+  #company-title:focus{outline:none;}
+}
+
+/* One breathing gap AFTER the real system inset. */
+:root{--play-nav-gap:clamp(16px,2.7dvh,26px)}
+@media(orientation:landscape) and (max-height:520px){:root{--play-nav-gap:clamp(8px,2.8dvh,14px)}}
+@media(max-width:600px),(pointer:coarse) and (max-width:960px){
+  .app-shell>.topbar,.unify-shell:has(.party-nav),.unify-shell:has(.unify-header),.danetki-shell.dan-shell{
+    padding-top:calc(env(safe-area-inset-top,0px) + var(--play-nav-gap));
+  }
+}
+
+/* Paint only the hub; keep the actual menu, hit targets, crest and overlays
+   in HTML. The illustration stays fixed during list, dialog and IME updates. */
+#hub-backdrop{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:linear-gradient(#282237,#4a3940 56%,#28202d)}
+#hub-backdrop[hidden],#hub-backdrop img[hidden]{display:none}
+#hub-backdrop img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%;image-rendering:pixelated}
+@media(orientation:landscape){#hub-backdrop img{object-position:50% 27%}}
+
+/* A keyboard only reduces the editable area, not the scene camera. */
+html.roster-open #hub-backdrop{height:var(--roster-frame);bottom:auto}
+html.roster-open #hub-backdrop img{object-position:50% var(--roster-art-focus)}
+.unify-game-cards .unify-game-emblem svg{width:24px;height:24px;}

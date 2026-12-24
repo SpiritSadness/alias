@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {findChromeExecutable,startDistServer} from './e2e-smoke.mjs';
 const {server,url}=await startDistServer();let browser;const remote=[],errors=[];
 try{
- browser=await chromium.launch({executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
+ browser=await chromium.launch({chromiumSandbox:true,executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
  async function context(){
   const c=await browser.newContext({viewport:{width:393,height:873},locale:'ru-RU',reducedMotion:'reduce',serviceWorkers:'block'});
   await c.route('**/*',r=>{if(new URL(r.request().url()).origin===new URL(url).origin)return r.continue();remote.push(r.request().url());return r.abort()});
@@ -99,7 +99,7 @@ try{
    await p.evaluate(()=>window.fault=null);await click(p,game+'-add-custom');
    await p.getByText('Своя карточка добавлена').first().waitFor();assert.equal((await rows()).filter(c=>c.text===text).length,1);
   }
-  const exportCode=await p.evaluate(async game=>(await import('./src/services/deck-share.js?v=47')).encodeCustomDeck({game,cards:[game==='tod'?{text:'Imported sentinel',heat:'party',kind:'truth'}:{text:'Imported sentinel',vibe:'company'}]}),game);
+  const exportCode=await p.evaluate(async game=>(await import('./src/services/deck-share.js?v=87')).encodeCustomDeck({game,cards:[game==='tod'?{text:'Imported sentinel',heat:'party',kind:'truth'}:{text:'Imported sentinel',vibe:'company'}]}),game);
   await click(p,game+'-toggle-import');const field=p.getByRole('textbox',{name:'Код колоды для импорта',exact:true});await field.fill(exportCode);
   await p.evaluate(f=>window.fault=f,{key,kind:'silent'});await click(p,game+'-import-custom');await p.getByText(/^Запись не подтверждена/).first().waitFor();
   assert.equal(await field.inputValue(),exportCode);assert.equal((await rows()).some(c=>c.text==='Imported sentinel'),false);

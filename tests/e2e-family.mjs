@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {startDistServer,findChromeExecutable} from './e2e-smoke.mjs';
 const {server,url}=await startDistServer(); let browser;
 try {
-  browser=await chromium.launch({executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
+  browser=await chromium.launch({chromiumSandbox:true,executablePath:findChromeExecutable(),args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
   const ctx=await browser.newContext({viewport:{width:393,height:873},isMobile:true,hasTouch:true,locale:'ru-RU',reducedMotion:'reduce',serviceWorkers:'block'});
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin ? r.continue() : r.abort());
   await ctx.addInitScript(()=>{
@@ -50,13 +50,13 @@ try {
   await click('pause-timer');
   const before=await state(); const scores=before.teams.map(t=>t.score);
   assert.equal(before.word.category,'adult');
-  await click('back');await click('back');await page.getByRole('button',{name:'Вернуться в Unify'}).click();await family();await click('open-alias');
+  await click('back');await click('back');await page.getByRole('button',{name:'К играм: вернуться в главное меню'}).click();await family();await click('open-alias');
   await click('resume-game');await shown('#family-held-note');assert.equal(await page.locator('[data-action=correct]').count(),0);
   assert.equal(await page.locator('#app').getByText(before.word.text,{exact:true}).count(),0);
   await page.evaluate(()=>{sessionStorage.familyTestBoot='yes'});await page.reload();await shown('#family-held-note');
   assert.deepEqual(await page.evaluate(()=>window.familyPaint),[]);assert.equal(await page.locator('[data-action=correct]').count(),0);
   const held=await state();assert.equal(held.gameId,before.gameId);assert.deepEqual(held.teams.map(t=>t.score),scores);assert.equal(held.word.family,before.word.family);
-  await page.getByRole('button',{name:'Вернуться в Unify'}).click();await family();await click('open-alias');await click('resume-game');await shown('[data-action=resume-timer]');
+  await page.getByRole('button',{name:'К играм: вернуться в главное меню'}).click();await family();await click('open-alias');await click('resume-game');await shown('[data-action=resume-timer]');
   await click('resume-timer');await shown('[data-action=correct]');assert.equal((await state()).gameId,before.gameId);
   assert.deepEqual((await state()).teams.map(t=>t.score),scores);
   // A second same-origin window exercises the native cross-window storage event.

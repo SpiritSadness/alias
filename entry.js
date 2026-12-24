@@ -3,7 +3,7 @@ if (window.self !== window.top) {
   const panel = document.createElement('main');
   panel.className = 'panel embedded-notice';
   const title = document.createElement('h1');
-  title.textContent = 'Откройте Unify отдельно';
+  title.textContent = 'Откройте «Игролампу» отдельно';
   const link = document.createElement('a');
   link.className = 'button button-primary';
   link.textContent = 'Открыть игру ↗';
@@ -13,7 +13,7 @@ if (window.self !== window.top) {
   panel.append(title,link);
   document.querySelector('#app').replaceChildren(panel);
 } else {
-  import('./app.js?v=86').catch(error => {
+  import('./app.js?v=87').catch(error => {
     console.error(error);
     document.querySelector('#app').textContent = 'Не удалось загрузить игру. Обновите страницу.';
   });

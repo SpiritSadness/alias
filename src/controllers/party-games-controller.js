@@ -1,9 +1,10 @@
+import { showCompanyDialog } from '../ui/company-viewport.js?v=87';
 import { visibleCustomCards } from '../services/family-policy.js?v=82';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
 import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=82';
 import { addCompanySeat, buildCompanySeats, defaultCompany, normalizeCompany } from '../services/company-roster.js?v=82';
 import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=82';
-import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=82';
+import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=87';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
 const COMPANY_PROMPTED_STORAGE_KEY = 'unify-company-prompted-v1';
@@ -194,8 +195,7 @@ export function createPartyGamesController({
     }
     render(true);
     const dlg = getRoot()?.querySelector('#company-dialog');
-    dlg?.showModal?.();
-    dlg?.querySelector('input[data-company-idx="0"]')?.focus?.();
+    showCompanyDialog(dlg);
     return true;
   }
 
@@ -501,7 +501,7 @@ export function createPartyGamesController({
       const heat = button.dataset.heat;
       if (!['chill', 'party', 'hot'].includes(heat)) return true;
       if (getHideAdult() && heat === 'hot') {
-        showToast('Раздел 18+ скрыт в настройках Unify');
+        showToast('Раздел 18+ скрыт в настройках игры');
         return true;
       }
       tod.heat = heat;
@@ -629,9 +629,7 @@ export function createPartyGamesController({
       }
       render(true);
       const dlg = root?.querySelector('#company-dialog');
-      dlg?.showModal?.();
-      const firstEmpty = dlg?.querySelector('input[data-company-idx]:not([value]), input[data-company-idx][value=""]');
-      (firstEmpty || dlg?.querySelector('input[data-company-idx="0"]'))?.focus?.();
+      showCompanyDialog(dlg);
       return true;
     }
     if (action === 'company-done') {
@@ -647,6 +645,7 @@ export function createPartyGamesController({
         onOnboardingComplete(nextTarget);
       } else {
         render(true);
+        root?.querySelector('[data-action="open-company"]')?.focus?.({preventScroll:true});
         if (names.length) showToast(`Компания обновлена: ${names.length}`);
       }
       return true;
@@ -709,8 +708,7 @@ export function createPartyGamesController({
       saveCompanyPlayers();
       render(true);
       const dlg = root?.querySelector('#company-dialog');
-      dlg?.showModal?.();
-      dlg?.querySelector(`input[data-company-idx="${companyPlayers.length - 1}"]`)?.focus?.();
+      showCompanyDialog(dlg, {revealLast: true});
       return true;
     }
     if (action === 'company-remove-player') {
@@ -725,14 +723,14 @@ export function createPartyGamesController({
       tod.chosenIdx = activeIdx >= 0 ? activeIdx : Math.min(idx, Math.max(0, companyPlayers.length - 1));
       saveCompanyPlayers();
       render(true);
-      root?.querySelector('#company-dialog')?.showModal?.();
+      showCompanyDialog(root?.querySelector('#company-dialog'));
       return true;
     }
     if (action === 'never-set-vibe') {
       const vibe = button.dataset.vibe;
       if (!['company', 'life', 'spicy', 'all'].includes(vibe)) return true;
       if (getHideAdult() && vibe === 'spicy') {
-        showToast('Раздел 18+ скрыт в настройках Unify');
+        showToast('Раздел 18+ скрыт в настройках игры');
         return true;
       }
       never.vibe = vibe;

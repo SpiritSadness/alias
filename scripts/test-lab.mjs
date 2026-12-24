@@ -40,7 +40,7 @@ async function gate() {
 }
 
 const labels = {
-  'open-unify-info': 'Открываю информацию о Unify', 'close-dialog': 'Закрываю диалог',
+  'open-unify-info': 'Открываю информацию об Игролампе', 'close-dialog': 'Закрываю диалог',
   'open-unify-settings': 'Открываю настройки', 'open-tod': 'Открываю «Правду или действие»',
   'tod-toggle-timer': 'Включаю ручной таймер', 'tod-start-table': 'Начинаю игру по кругу',
   'tod-skip-spin': 'Перехожу к выбору задания', 'tod-pick': 'Выбираю «Правду»',
@@ -57,7 +57,7 @@ const labels = {
 };
 
 function actionLabel(method, selector, value) {
-  if (method === 'goto') return 'Загружаю свежую сборку Unify';
+  if (method === 'goto') return 'Загружаю свежую сборку Игролампы';
   if (method === 'fill') return `Ввожу имя: ${value}`;
   if (selector === '#tod-timer-chip') return 'Запускаю / приостанавливаю таймер 5:00';
   if (selector.includes('hideAdult')) return 'Включаю режим «Без 18+»';
