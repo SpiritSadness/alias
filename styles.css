@@ -4940,13 +4940,25 @@ dialog.install-dialog .field-note {
   #company-dialog .unify-list-rows{max-block-size:clamp(6rem,40dvh,20rem);overscroll-behavior:contain;}
 }
 
+/* Read-only service sheets share the settings baseline. Their content may
+   grow upward; only the actual safe viewport determines the outer rail.
+   Company/custom editors and destructive confirmations retain their own
+   keyboard/interaction placement contracts. */
+:root {
+  --service-sheet-top:max(12px,env(safe-area-inset-top,0px));
+  --service-sheet-rail:max(clamp(12px,9dvh,80px),env(safe-area-inset-bottom,0px));
+  --service-sheet-room:calc(100dvh - var(--service-sheet-top) - var(--service-sheet-rail));
+}
+@media(max-height:420px) {
+  :root {--service-sheet-top:max(8px,env(safe-area-inset-top,0px));--service-sheet-rail:max(8px,env(safe-area-inset-bottom,0px));}
+}
 /* Unify settings / design B. One identifiable destination, one scrolling region,
    and a persistent action outside that region. Hidden pages cannot take focus. */
 #unify-settings-dialog {
   box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(32rem, calc(100vw - 1rem - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
-  --settings-top:max(12px,env(safe-area-inset-top,0px));
-  --settings-rail:max(clamp(12px,9dvh,80px),env(safe-area-inset-bottom,0px));
-  --settings-room:calc(100dvh - var(--settings-top) - var(--settings-rail));
+  --settings-top:var(--service-sheet-top);
+  --settings-rail:var(--service-sheet-rail);
+  --settings-room:var(--service-sheet-room);
   height:fit-content; max-width:none; max-height:var(--settings-room);
   margin:auto auto 0; padding:0; overflow:hidden; border:2px solid #97714c;
   top:var(--settings-top); bottom:var(--settings-rail); left:env(safe-area-inset-left,0px); right:env(safe-area-inset-right,0px);
@@ -4980,7 +4992,7 @@ dialog.install-dialog .field-note {
 #unify-settings-dialog :focus-visible{outline:2px solid #ffe3a2;outline-offset:-3px}
 #unify-settings-dialog .settings-heading h2:focus{outline:0}
 #unify-settings-dialog button,#unify-settings-dialog summary,#unify-settings-dialog p{overflow-wrap:anywhere}
-@media(max-height:420px){#unify-settings-dialog{--settings-rail:max(8px,env(safe-area-inset-bottom,0px));--settings-top:max(8px,env(safe-area-inset-top,0px));}.settings-art{display:none}.settings-tile{min-height:4.5rem}.settings-tiles{margin:auto 0}.settings-glyph{width:1.8rem;height:1.8rem}}
+@media(max-height:420px){.settings-art{display:none}.settings-tile{min-height:4.5rem}.settings-tiles{margin:auto 0}.settings-glyph{width:1.8rem;height:1.8rem}}
 
 #unify-settings-dialog .unify-volume-row > span{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.45rem}
 #unify-settings-dialog .unify-volume-row strong{min-width:0;overflow-wrap:anywhere;font-weight:600}
@@ -5782,3 +5794,55 @@ dialog.never-narrator-dialog {
 .app-shell.setup-safe-large .setup-wizard .stardew-tabs{grid-template-columns:repeat(2,minmax(0,1fr));}
 .app-shell.setup-safe-large .setup-wizard .stardew-tabs>.tab-item:first-child{grid-column:1/-1;}
 .app-shell.setup-safe-large .setup-wizard .stardew-tabs>.tab-item{overflow-wrap:break-word;hyphens:none;text-wrap:normal;}
+
+/* Service information, not prompts or editable dialogs: all use the same
+   bottom rail as Settings. Preserve each game's distinctive panel styling. */
+:is(#unify-info-dialog,#unify-privacy-dialog,#tod-info-dialog,#never-info-dialog,#info-dialog,#extra-info-dialog,#dan-dialog:has(.game-guide)) {
+  position:fixed;inset:var(--service-sheet-top) env(safe-area-inset-right,0px) var(--service-sheet-rail) env(safe-area-inset-left,0px);
+  box-sizing:border-box;margin:auto auto 0;height:fit-content;
+  max-block-size:var(--service-sheet-room);overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior:contain;
+}
+dialog:is(#unify-info-dialog,#unify-privacy-dialog) {
+  width:min(32rem,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+  max-inline-size:none;border-width:2px;
+  padding:clamp(.65rem,3vw,1.1rem) clamp(10px,3vw,18px);
+  background:linear-gradient(155deg,#30212a,#251821 50%,#20151c);
+  border-color:#97714c;box-shadow:inset 0 0 0 3px #20161c,0 6px 0 #120e14;
+}
+:is(#unify-info-dialog,#unify-privacy-dialog)[open],
+:is(#tod-info-dialog,#never-info-dialog,#extra-info-dialog)[open] {
+  display:flex;flex-direction:column;overflow:hidden;
+}
+:is(#unify-info-dialog,#unify-privacy-dialog) :is(.unify-service-scroll,.unify-privacy-content),
+:is(#tod-info-dialog,#never-info-dialog) .game-guide,#extra-info-dialog .extra-rules {
+  flex:0 1 auto;min-block-size:0;min-inline-size:0;max-block-size:none;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  overflow-wrap:break-word;scroll-padding:.3rem;
+}
+:is(#unify-info-dialog,#unify-privacy-dialog) > :is(h2,h3),
+:is(#tod-info-dialog,#never-info-dialog,#extra-info-dialog) > :is(h3,p),
+:is(#unify-info-dialog,#unify-privacy-dialog,#tod-info-dialog,#never-info-dialog) > button,
+#extra-info-dialog .extra-dialog-footer {flex:none;min-inline-size:0;overflow-wrap:break-word;}
+:is(#unify-info-dialog,#unify-privacy-dialog) > :is(h2,h3) {
+  font:700 1.55rem/1.1 var(--font-display);color:#ffebc5;
+  padding-bottom:.45rem;border-bottom:1px solid #886a4d;
+}
+:is(#unify-info-dialog,#unify-privacy-dialog) > button[data-action=close-dialog] {
+  width:100%;height:auto;min-block-size:48px;box-sizing:border-box;
+  padding:.55rem .8rem;font:700 1.13rem/1.2 var(--font-display);
+  color:#3e2418;background:linear-gradient(#f7da99,#edb769);
+  border:1px solid #e8ba74;border-top:2px solid #ffe6ae;box-shadow:0 3px #80562e;
+}
+#unify-info-dialog .unify-about-list {font-size:.9375rem;line-height:1.45;}
+#unify-info-dialog .unify-privacy-link {display:inline-flex;align-items:center;min-block-size:48px;font-size:.875rem;}
+#unify-info-dialog #unify-install-panel :is(p,.install-hint) {font-size:.875rem;line-height:1.4;overflow-wrap:break-word;}
+#unify-info-dialog #unify-install-panel :is(.install-link,.install-dismiss) {min-block-size:48px;}
+#unify-privacy-dialog .unify-privacy-content {font-size:.9375rem;line-height:1.5;}
+#unify-privacy-dialog .unify-privacy-content :is(h2,h3){font:700 1.05rem/1.3 var(--font-display);color:#ffe49c;}
+#unify-privacy-dialog .unify-privacy-content :is(p,li){margin:.5rem 0;}
+#unify-privacy-dialog .unify-privacy-content code{overflow-wrap:anywhere;}
+#dan-dialog:has(.game-guide)[open] {overflow:hidden;}
+#dan-dialog:has(.game-guide) .dan-dialog-card {display:flex;flex-direction:column;max-block-size:calc(var(--service-sheet-room) - 4px);}
+#dan-dialog:has(.game-guide) .game-guide {flex:0 1 auto;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;}
+#dan-dialog:has(.game-guide) .dan-dialog-card > :is(h2,.dan-dialog-tag,.dan-dialog-actions) {flex:none;}
