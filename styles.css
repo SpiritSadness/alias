@@ -5672,6 +5672,10 @@ dialog.never-narrator-dialog {
   flex:1 1 max-content;min-inline-size:0;max-inline-size:100%;
   word-break:normal;overflow-wrap:break-word;
 }
+/* The centered mobile grid must not use a single unbroken card as its
+   intrinsic track width. Ordinary prose still wraps at word boundaries. */
+.tod-prompt-text {grid-template-columns:minmax(0,1fr);}
+.tod-prompt-text>.reading-copy {min-inline-size:0;max-inline-size:100%;}
 .tod-prompt-text,.tod-prompt-text .reading-copy {
   word-break:normal;overflow-wrap:break-word;text-wrap:pretty;
 }

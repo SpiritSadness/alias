@@ -53,15 +53,20 @@ try{
  for(const [w,h,zoom]of [[320,568,100],[393,873,100],[320,568,200],[393,873,200],[844,390,100],[844,390,200]]){
   const ctx=await browser.newContext({viewport:{width:w,height:h},isMobile:true,hasTouch:true,locale:'ru-RU',reducedMotion:'reduce',serviceWorkers:'block'});
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin?r.continue():r.abort());
-  await ctx.addInitScript(card=>{
+  // Keep the real deck picker, but leave exactly one fresh card so the
+  // long-token path cannot be skipped by a lucky random draw.
+  const longToken='Сверхдлинноепользовательскоесловобезпробеловкотороенепомещается';
+  await ctx.addInitScript(({card,longToken,seen})=>{
+    localStorage.setItem('unify-never-seen-v1',JSON.stringify(seen));
     localStorage.setItem('unify-company-v1',JSON.stringify(['Александра','Екатерина-Виктория','Владислав-Алексей'].map(name=>({name}))));
     localStorage.setItem('unify-company-prompted-v1','1');
     localStorage.setItem('unify-offline-choice-v1','1');
     localStorage.setItem('unify-app-settings-v1','{"guardExit":true}');
-    localStorage.setItem('unify-never-custom-v1',JSON.stringify([{id:'typo-n1',vibe:'company',text:'переслушивал голосовое сообщение, чтобы восстановить последовательность событий'},{id:'typo-n2',vibe:'company',text:'Сверхдлинноепользовательскоесловобезпробеловкотороенепомещается'}]));
+    localStorage.setItem('unify-never-custom-v1',JSON.stringify([{id:'typo-n1',vibe:'company',text:'переслушивал голосовое сообщение, чтобы восстановить последовательность событий'},{id:'typo-n2',vibe:'company',text:longToken}]));
     localStorage.setItem('unify-custom-tod-v1',JSON.stringify([{id:'typo-t1',heat:'party',kind:'truth',text:'Вспомни необыкновенное приключение, которое навсегда запомнилось друзьям.'}]));
     localStorage.setItem('unify-danetki-v1',JSON.stringify({version:1,history:[],current:card,hints:0}));
-  },w===320&&zoom===200?'dan-clay-line':'dan-last-to-win');
+  },{card:w===320&&zoom===200?'dan-clay-line':'dan-last-to-win',longToken,
+      seen:[...Object.values(NEVER_PROMPTS).flat().map(x=>x.id),'typo-n1']});
   const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(7500);p.on('pageerror',e=>errors.push(String(e)));
   const a=(key,f='')=>p.locator('[data-action="'+key+'"]'+f+':visible').first(),hit=async (key,f='')=>a(key,f).tap();
   const close=async()=>{await p.keyboard.press('Escape');await p.locator('dialog[open]').waitFor({state:'hidden'});};
@@ -121,13 +126,27 @@ try{
     cards.push({tag,game,total:strings.length,results:sweep});
     for(const x of sweep)if(x.overflows.length||x.words.some(v=>v.avoid))failures.push({tag,game,text:x.text,overflows:x.overflows,avoidable:x.words.filter(v=>v.avoid)});
   }
-  await matrix('tod',todText);
+  // Custom Truth or Dare prompts use the same centered grid.
+  await matrix('tod',[...todText,longToken]);
   await hit('tod-back-setup');await p.locator('#unfinished-task-dialog[open]').waitFor();await p.locator('#unfinished-task-dialog button[value=leave]').tap();await a('tod-start-table').waitFor();await hit('back-unify');
   await hit('open-never');await sample('never-setup','.unify-shell');
   await hit('open-never-info');await p.locator('#never-info-dialog details summary').tap();await sample('never-rules','#never-info-dialog[open]');await close();
   await hit('never-open-custom');await sample('never-custom','#never-custom-dialog[open]');await close();
-  await hit('never-start');await sample('never-reading','.unify-shell');await matrix('never',neverText);
-  await hit('never-hands-inc');await hit('never-pick-victim');await sample('never-narrator','#never-narrator-dialog[open]');await hit('never-narrator-toggle');await hit('never-narrator-confirm');await sample('never-result','.unify-shell');await hit('never-back-setup');await hit('back-unify');
+  await hit('never-start');
+  const activePrompt=p.locator('.is-never .reading-copy');
+  async function checkLongPrompt(state){
+    assert.equal(await activePrompt.textContent(),'…'+longToken,state+': the real deck must show the long custom card');
+    await sample(state,'.unify-shell');
+    const box=await activePrompt.evaluate(copy=>{
+      const text=copy.getBoundingClientRect(),line=copy.parentElement.getBoundingClientRect();
+      return {text:[text.left,text.right],line:[line.left,line.right]};
+    });
+    assert.ok(box.text[0]>=box.line[0]-1&&box.text[1]<=box.line[1]+1,
+      state+': keep the full prompt inside its card '+JSON.stringify(box));
+  }
+  await checkLongPrompt('never-reading');await matrix('never',neverText);
+  await hit('never-hands-inc');await hit('never-pick-victim');await sample('never-narrator','#never-narrator-dialog[open]');await hit('never-narrator-toggle');await hit('never-narrator-confirm');
+  await checkLongPrompt('never-result');await hit('never-back-setup');await hit('back-unify');
   await hit('open-danetki');await p.locator('#dan-case-title').waitFor();
   await sample('dan-reading','.dan-shell');await hit('dan-hint');await p.locator('.dan-hints li').nth(0).waitFor();await hit('dan-hint');await p.locator('.dan-hints li').nth(1).waitFor();await sample('dan-hints','.dan-shell');
   await hit('dan-rules');await p.locator('#dan-dialog details summary').tap();await sample('dan-rules','#dan-dialog[open]');await close();
