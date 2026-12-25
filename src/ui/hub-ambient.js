@@ -1,5 +1,7 @@
 // Living pixel details in the original paintings' 180 × 380 design coordinates.
 // No artwork is scaled independently, replaced or moved.
+import {WINTER_EDITION} from '../services/season.js?v=97';
+import {paintSnowField} from './snow-field.js?v=97';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const cycle = (t, speed, offset = 0) => (t * speed + offset) % 1;
 const pulse = (t, phase = 0) => (Math.sin(t * 1.35 + phase) + 1) / 2;
@@ -69,7 +71,7 @@ const scenes = {
     steam(ctx,t,36,132);
   },
   cafe(ctx,t) {
-    cafeRain(ctx,t);
+    if(!WINTER_EDITION)cafeRain(ctx,t);
     warm(ctx,t,[[36,96,3,3]]);
     ripples(ctx,t,[[115,154,12],[137,160,20],[151,169,18]],'#c8a9a0');
   },
@@ -89,8 +91,8 @@ const scenes = {
     steam(ctx,t,107,137);
   },
   winterVillage(ctx,t) {
-    // Snow above rooftops, away from the wordmark and navigation.
-    for(let i=0;i<9;i++){
+    // Classic village flakes are replaced by the seasonal full field.
+    if(!WINTER_EDITION)for(let i=0;i<9;i++){
       const p=cycle(t,.11+i%3*.013,i*.147);
       const x=(i%2?124:24)+((i*11)%25)+Math.round(Math.sin(p*5+i)*2);
       pixel(ctx,i%3?'#dce4f1':'#fff4d5',x,76+Math.floor(p*29),1,1,.57*fade(p));
@@ -102,6 +104,7 @@ const scenes = {
 export function drawHubAmbient(ctx, scene, seconds) {
   ctx.clearRect(0,0,180,380);
   scenes[scene]?.(ctx,seconds);
+  if(WINTER_EDITION){const zones={cabin:[[10,58,87,52,10]],cafe:[[0,0,180,158,24]],campfire:[[0,0,180,162,20]],veranda:[[20,68,135,58,13]],winterVillage:[[0,0,180,163,25]]};paintSnowField(ctx,seconds,zones[scene]||[],{seed:7});}
   ctx.globalAlpha=1;
 }
 export function createHubAmbient(layer) {
@@ -129,7 +132,7 @@ export function createHubAmbient(layer) {
     timer=null;canvas.hidden=true;
   }
   function schedule(){
-    frameScheduled=layer.dataset.scene==='cafe';
+    frameScheduled=WINTER_EDITION||layer.dataset.scene==='cafe';
     timer=frameScheduled?win.requestAnimationFrame(()=>tick()):win.setTimeout(()=>tick(),84);
   }
   function tick(force=false){
@@ -140,7 +143,7 @@ export function createHubAmbient(layer) {
     // skip excess frames on fast displays). A logical pixel moves about
     // one step per frame instead of making a two/three-pixel jump at 25Hz.
     // Other paintings retain their original 84ms timer.
-    if(!force&&layer.dataset.scene==='cafe'&&now-last<14){schedule();return;}
+    if(!force&&(WINTER_EDITION||layer.dataset.scene==='cafe')&&now-last<14){schedule();return;}
     elapsed+=Math.min(.2,Math.max(0,(now-last)/1000));
     last=now;
     drawHubAmbient(ctx,layer.dataset.scene,elapsed);

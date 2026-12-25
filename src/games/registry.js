@@ -2,6 +2,8 @@
  * Declarative registry of games inside the Unify hub.
  * Adding a new game only requires registering its entry action, views, and world position.
  */
+import {EXTRA_META} from './extra/meta.js?v=97';
+
 export const HUB_WORLD_POS = Object.freeze({ x: 0, y: 0 });
 
 export const UNIFY_GAMES = Object.freeze([
@@ -30,7 +32,8 @@ export const UNIFY_GAMES = Object.freeze([
     worldPos: Object.freeze({ x: 0, y: 1 })
   }),
   Object.freeze({id:'danetki', title:'Данетки', openAction:'open-danetki', entryView:'danetki',
-    views:Object.freeze(['danetki']), worldPos:Object.freeze({x:0,y:-1})})
+    views:Object.freeze(['danetki']), worldPos:Object.freeze({x:0,y:-1})}),
+  ...EXTRA_META.map(meta=>Object.freeze({id:meta.id,title:meta.title,openAction:meta.openAction,entryView:meta.view,views:Object.freeze([meta.view]),worldPos:meta.world}))
 ]);
 
 export function findGameByOpenAction(action) {

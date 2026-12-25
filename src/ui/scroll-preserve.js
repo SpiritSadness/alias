@@ -1,4 +1,4 @@
-const SCROLL_SELECTORS = ['.wizard-panel', '.wizard-scroll', '.library-panel', '.word-review-list', '.alias-review-content', '.category-options', '.dan-dossier', '.dan-paper'];
+const SCROLL_SELECTORS = ['.unify-game-cards','.extra-body','.wizard-panel', '.wizard-scroll', '.library-panel', '.word-review-list', '.alias-review-content', '.category-options', '.dan-dossier', '.dan-paper'];
 const DETAILS_SELECTORS = ['.setup-more', '.review-box', '.last-history', '.round-history'];
 
 /** Compute a stable screen identifier so same-screen re-renders preserve scroll while navigation resets to top. */

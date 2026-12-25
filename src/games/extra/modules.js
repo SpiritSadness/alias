@@ -1,0 +1,9 @@
+import five from './five.js?v=97';
+import spy from './spy.js?v=97';
+import croc from './croc.js?v=97';
+import who from './who.js?v=97';
+import truths from './truths.js?v=97';
+import twenty from './twenty.js?v=97';
+import assoc from './assoc.js?v=97';
+import choice from './choice.js?v=97';
+export const EXTRA_MODULES=Object.freeze([five,spy,croc,who,truths,twenty,assoc,choice]);

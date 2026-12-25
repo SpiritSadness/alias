@@ -274,6 +274,7 @@ const HUB_GAME_ICONS = Object.freeze({
   "danetki": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" focusable=\"false\" shape-rendering=\"crispEdges\" ><path fill-rule=\"evenodd\" d=\"M4 1H9V2H11V4H12V9H11V10L15 14L13 16L9 12H4V11H2V9H1V4H2V2H4ZM4 4V5H3V8H4V9H8V8H10V5H9V4Z\" fill=\"#f6d5a0\"/><path d=\"M4 2H8V3H4ZM2 4H3V7H2Z\" fill=\"#fff0c4\"/><path d=\"M12 12L14 14L13 15L11 13Z\" fill=\"#dca56d\"/></svg>"
 });
 
+import {EXTRA_META} from '../games/extra/meta.js?v=97';
 export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164, neverCardsTotal = 150, companyPlayers = [], onboarding = false, soundEnabled = true, isOnline = false, settings = {}, plusCatalog = [], resetDataConfirm = false, installHtml = '', transitioning = false } = {}) {
   const trCls = transitioning ? ' is-transitioning' : '';
   const company = formatCompanySummary(companyPlayers);
@@ -339,6 +340,7 @@ export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164
             <span class="unify-launch-left"><span class="unify-game-emblem" aria-hidden="true">${HUB_GAME_ICONS.danetki}</span>
             <span class="unify-launch-info"><strong>Данетки</strong><span>Загадки для компании</span></span></span>
             <span class="unify-launch-arrow" aria-hidden="true">${ICONS.next}</span></button>
+          ${EXTRA_META.map(meta=>`<button class="unify-launch-card extra-launch-card" type="button" data-action="${meta.openAction}" style="--extra-wood:${meta.wood}"><span class="unify-launch-left"><span class="unify-game-emblem" aria-hidden="true"><img src="${meta.icon}" alt=""/></span><span class="unify-launch-info"><strong>${esc(meta.title)}</strong><span>${esc(meta.subtitle)}</span></span></span><span class="unify-launch-arrow" aria-hidden="true">${ICONS.next}</span></button>`).join('')}
         </div>
         <button class="unify-company-bar" type="button" data-action="open-company" title="Настроить общую компанию друзей для всех игр">
           <span class="unify-company-left">

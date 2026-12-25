@@ -1,4 +1,4 @@
-import { createUnifySceneEngine, paintAliasPath } from './unify-scene.js?v=95';
+import { createUnifySceneEngine, paintAliasPath } from './unify-scene.js?v=97';
 
 /**
  * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:

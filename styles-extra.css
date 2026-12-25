@@ -1,0 +1,123 @@
+/* Extra games preserve the existing warm wood and parchment vocabulary.
+   The twelve-game catalogue stays an internally scrolling shelf. */
+.unify-hub-panel:has(.extra-launch-card) {
+  display:flex;flex-direction:column;min-height:0;
+}
+.unify-hub-panel:has(.extra-launch-card) .unify-game-cards {
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  min-height:0;max-height:clamp(150px,40dvh,345px);padding-bottom:5px;
+  scrollbar-width:thin;scrollbar-color:#dba960 #4b2310;
+  container:hub-games / inline-size;
+}
+.unify-hub-panel:has(.extra-launch-card) .unify-launch-card{flex:none;min-height:48px;}
+.unify-hub-panel:has(.extra-launch-card) .unify-company-bar{flex:none;}
+.extra-launch-card .unify-game-emblem{background:var(--extra-wood);border-color:#3a261c;}
+.extra-launch-card .unify-game-emblem img{width:26px;height:26px;image-rendering:pixelated;display:block;}
+.extra-launch-card .unify-launch-info{min-width:0;}
+.extra-launch-card .unify-launch-info :is(strong,span){overflow-wrap:break-word;word-break:normal;}
+/* At the extreme narrow/large-text combination only, reclaim decorative
+   arrow spacing, not readable font size or the 48px button touch target.
+   320px with 200% text must fit «Ассоциации» as a single whole word. */
+@container hub-games (max-width:9.5rem){
+  .unify-launch-card{gap:3px;padding-inline:7px;}
+  .unify-launch-left{gap:5px;}
+  .unify-launch-arrow{width:14px;}
+  .unify-launch-arrow svg{width:14px;height:14px;}
+}
+@media(max-height:700px){
+  .unify-hub-panel:has(.extra-launch-card) .unify-game-cards{max-height:clamp(105px,34dvh,290px);}
+  .unify-shell:has(.extra-launch-card) .is-hub-sky{min-height:42px;}
+}
+@media(orientation:landscape) and (max-height:460px){
+  .unify-hub-panel:has(.extra-launch-card) .unify-game-cards{max-height:155px;}
+}
+/* Dedicated background and route share exactly the crop of the hub plate.
+   The route canvas has no pan, camera scaling or independently moving UI. */
+#extra-backdrop,#extra-route-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#19262c;}
+#extra-backdrop[hidden],#extra-route-canvas[hidden],#extra-backdrop :is(img,canvas)[hidden]{display:none;}
+#extra-backdrop :is(img,canvas),#extra-route-canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%;image-rendering:pixelated;}
+#extra-backdrop canvas{position:absolute;inset:0;}
+#extra-route-canvas{z-index:1;}
+@media(orientation:landscape){#extra-backdrop :is(img,canvas),#extra-route-canvas{object-position:50% 27%;}}
+html[data-startup=pending] :is(#extra-backdrop,#extra-route-canvas),html[data-startup=error] :is(#extra-backdrop,#extra-route-canvas){visibility:hidden!important;}
+html.roster-open #extra-backdrop{height:var(--roster-frame);bottom:auto;}
+html.roster-open #extra-backdrop :is(img,canvas){object-position:50% var(--roster-art-focus);}
+/* A stable card body and fixed rail: the panel does not grow and leap as
+   a word, a secret, a vote list or a result appears. */
+.app-shell:has(>.extra-shell){height:var(--extra-view-height,100dvh);min-height:0;max-height:var(--extra-view-height,100dvh);}
+.unify-shell.extra-shell{
+  --unify-wood:var(--extra-wood);--unify-wood-dark:#231d20;--unify-wood-rim:var(--extra-tone);
+  --unify-panel-border:var(--extra-tone);color:#fff4df;flex:1 1 0;min-height:0;
+  height:var(--extra-view-height,100dvh);max-height:var(--extra-view-height,100dvh);
+  padding-inline:var(--game-nav-edge);padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  overflow:hidden;gap:8px;
+}
+.extra-stage{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;}
+.extra-panel{
+  position:relative;display:flex;flex-direction:column;flex:0 1 54dvh;height:clamp(290px,54dvh,490px);
+  max-height:100%;min-height:0;min-width:0;padding:16px 14px 14px;gap:10px;
+  border:3px solid #2a201c;box-shadow:inset 0 0 0 2px var(--extra-tone),inset 0 0 0 5px #4e3932,0 6px 0 #181519bb;
+  background:linear-gradient(180deg,var(--extra-wood),#241e2a 65%,#211925);color:#fff5df;
+}
+.extra-nail{position:absolute;width:6px;height:6px;border:2px solid var(--extra-tone);pointer-events:none;}
+.extra-nail.n-tl{top:7px;left:7px}.extra-nail.n-tr{top:7px;right:7px}.extra-nail.n-bl{bottom:7px;left:7px}.extra-nail.n-br{bottom:7px;right:7px}
+.extra-panel-heading{flex:none;display:flex;align-items:center;gap:9px;min-width:0;border-bottom:1px solid #f9dbab44;padding:3px 4px 8px;}
+.extra-panel-heading img{flex:none;image-rendering:pixelated;}
+.extra-panel-heading div{min-width:0;}
+.extra-panel-heading h1{font:700 clamp(1.05rem,3.8vw,1.35rem)/1.16 var(--font-display);margin:0;color:#ffeab3;text-wrap:balance;overflow-wrap:break-word;}
+.extra-kicker{display:block;font:.72rem/1.2 var(--font-display);color:#e0cba6;letter-spacing:.03em;margin-bottom:3px;}
+.extra-body{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:2px 3px;display:flex;flex-direction:column;justify-content:safe center;gap:10px;scrollbar-width:thin;scrollbar-color:var(--extra-tone) transparent;}
+.extra-body>*{flex:none;min-width:0;max-width:100%;}
+.extra-body :is(h1,h2,h3,p){margin:0;text-wrap:pretty;overflow-wrap:break-word;}
+.extra-footer{display:flex;min-width:0;flex:none;flex-flow:row wrap;gap:8px;align-items:stretch;padding:0 3px;}
+.extra-footer:empty{display:none;}
+.extra-footer>*{flex:1 1 0;min-width:0;}
+.extra-primary,.extra-secondary,.extra-danger,.extra-choice{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:48px;min-width:48px;
+  border:2px solid #3d261c;border-radius:0;padding:9px 12px;color:#392418;background:#eed49b;
+  box-shadow:inset 0 2px #fff5d5,inset 0 -2px #b58a54,0 3px #241915;
+  font:700 .94rem/1.15 var(--font-display);text-align:center;white-space:normal;overflow-wrap:break-word;cursor:pointer;
+}
+.extra-primary{background:linear-gradient(#ffe49e,#eca94f);color:#40240e;box-shadow:inset 0 2px #ffefc2,inset 0 -2px #a46a37,0 3px #241915;}
+.extra-secondary{background:linear-gradient(#543d36,#322630);color:#ffe7bd;border-color:#967c56;box-shadow:inset 0 2px #caab8044,0 3px #151018;}
+.extra-danger{background:#71353b;color:#ffe5d9;border-color:#a65d61;box-shadow:inset 0 2px #e9a1a044,0 3px #351719;}
+.extra-choice{display:flex;flex-direction:column;align-items:flex-start;color:#492d1b;text-align:left;background:linear-gradient(#f8e6bf,#dec28c);width:100%;}
+.extra-choice:is(.selected,.active,[aria-pressed=true],[aria-selected=true]),.extra-secondary:is(.selected,.active,[aria-pressed=true]){outline:2px solid var(--extra-tone);outline-offset:-3px;background:#ffe5a7;color:#38251f;}
+.extra-primary:active,.extra-secondary:active,.extra-danger:active,.extra-choice:active{filter:brightness(.91);}
+.extra-shell button:disabled{opacity:.57;cursor:not-allowed;}
+.extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;}
+.extra-grid>*{min-width:0;}
+.extra-card{
+  padding:15px 12px;text-align:center;min-height:84px;display:grid;place-content:center;gap:7px;
+  background:linear-gradient(#fff0cc,#e7c98d);color:#382415;border:3px solid #87603a;box-shadow:inset 0 0 0 2px #ffe8ad,0 4px #251914;
+  font:700 clamp(1.12rem,4.5vw,1.65rem)/1.25 var(--font-display);overflow-wrap:break-word;text-wrap:balance;
+}
+.extra-lead{font:500 .94rem/1.42 var(--font-body);color:#ede0c9;text-align:center;}
+.extra-stat{padding:10px;border:1px solid #dcb98766;text-align:center;color:#fff4cf;background:#1a17243d;}
+.extra-field{display:flex;flex-direction:column;gap:4px;min-width:0;font:600 .85rem/1.3 var(--font-body);color:#ffebbe;}
+.extra-body :is(input,textarea,select){min-height:48px;min-width:0;width:100%;max-width:100%;background:#fbecd1;color:#3b261e;border:2px solid #9c6845;border-radius:0;padding:8px;font:inherit;}
+.extra-body textarea{resize:vertical;min-height:66px;}
+.extra-body :is(input[type=checkbox],input[type=radio]){width:22px;min-width:22px;min-height:22px;accent-color:var(--extra-tone);}
+.extra-card{grid-template-columns:minmax(0,1fr);min-width:0;overflow-wrap:anywhere;place-content:center;justify-items:center}
+.extra-card .extra-card-title{color:inherit;font:inherit;min-width:0;max-width:100%;overflow-wrap:anywhere}
+html[data-large-cards=true] .extra-card{font-size:clamp(1.38rem,5.58vw,2.045rem)}
+.extra-stat{display:grid;place-items:center;gap:4px;overflow-wrap:anywhere}
+.extra-stat strong,.extra-stat [data-extra-clock]{font:700 1.5rem/1.1 var(--font-display);overflow-wrap:anywhere;min-width:0;max-width:100%}
+.extra-timer [data-extra-clock]{font-size:2rem;font-variant-numeric:tabular-nums}
+.extra-footer>.extra-grid{flex-basis:100%}.extra-footer .extra-grid>:last-child:nth-child(odd){grid-column:1/-1}
+.extra-picks{border:0;margin:0;padding:0;min-inline-size:0}.extra-picks .extra-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.extra-picks .extra-choice{align-items:center;text-align:center}
+.extra-reset-link{border:0;padding:3px 4px;min-height:48px;color:#e0cba6;background:transparent;font:700 .72rem/1.15 var(--font-display);text-align:right;max-width:38%;overflow-wrap:anywhere;margin-left:auto;text-decoration:underline;text-underline-offset:2px}
+.extra-panel-heading>img{width:32px;height:32px}.extra-dialog h3{margin:0 0 9px}.extra-dialog-footer{display:flex;gap:8px}.extra-dialog-footer>*{flex:1 1 0;min-width:0}.extra-rules{overflow-y:auto;max-height:45dvh}.extra-rules li{margin-block:8px;line-height:1.45}
+@media(max-height:700px){.extra-panel{flex-basis:72dvh;height:clamp(240px,72dvh,490px);padding:11px 12px;gap:8px}}
+@media(max-height:460px){.unify-shell.extra-shell{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));gap:5px}.extra-panel{flex:1 1 0;height:auto;padding:10px;gap:6px}.extra-panel-heading{padding:0 3px 5px}.extra-card{min-height:62px;padding:8px}}
+.app-shell.extra-very-short .extra-shell{padding-block:max(5px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-bottom,0px));gap:3px}.app-shell.extra-very-short .extra-panel{gap:4px;padding:8px}.app-shell.extra-very-short .extra-panel-heading img,.app-shell.extra-very-short .extra-kicker,.app-shell.extra-very-short .extra-reset-link{display:none}.app-shell.extra-very-short .extra-panel-heading h1{font-size:1.05rem}.app-shell.extra-very-short .extra-body{min-height:52px;justify-content:flex-start}.app-shell.extra-very-short .extra-footer{gap:4px}
+@media(max-height:285px){.app-shell:has(>.extra-shell){max-height:none;height:auto;min-height:100dvh}.unify-shell.extra-shell{height:auto;max-height:none;min-height:100dvh;overflow:visible}.extra-stage{min-height:0;flex:none}.extra-panel{overflow:visible;height:auto;max-height:none;flex:none}.extra-body{overflow:visible}}
+.app-shell.extra-keyboard-compact .extra-panel{padding-block:8px;gap:6px;}
+.app-shell.extra-keyboard-compact .extra-body{min-height:52px;}
+/* Ordinary Russian words should wrap at spaces, without artificial split
+   syllables caused by balanced button text. Only a genuinely overlong
+   hand-entered word uses the emergency anywhere break. */
+.extra-primary,.extra-secondary,.extra-danger,.extra-choice{
+  hyphens:none;text-wrap:normal;overflow-wrap:anywhere;word-break:normal;
+}
+.extra-card,.extra-body :is(h1,h2,h3,p,li,legend){hyphens:none;}

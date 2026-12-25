@@ -1,6 +1,6 @@
 import { renderGameGuide } from './game-guides.js?v=93';
 import { esc } from './dom.js?v=93';
-import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=95';
+import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=97';
 
 // A decorative 248×112 pixel office. The case and all clues are real HTML below.
 // Keep all artwork local: no raster downloads, hidden answer text, or SVG scripts.

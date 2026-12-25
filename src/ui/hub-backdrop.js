@@ -1,4 +1,5 @@
-import { createHubAmbient } from './hub-ambient.js?v=95';
+import {WINTER_EDITION} from '../services/season.js?v=97';
+import { createHubAmbient } from './hub-ambient.js?v=97';
 // These literal paths are packed with the app and integrity-pinned by the SW.
 const scenes = Object.freeze({
   cabin: './assets/hub/hub-01-dom-v2.webp',
@@ -31,7 +32,7 @@ export function createHubBackdrop(layer, choose) {
         };
         // One local image, one bounded load. Never replace fallback late.
         const timeout = setTimeout(() => finish(false), 2500);
-        img.src = scenes[chosen];
+        img.src = WINTER_EDITION?`./assets/hub-winter/${chosen}.webp`:scenes[chosen];
         img.decode().then(() => finish(true), () => finish(false));
       });
     }

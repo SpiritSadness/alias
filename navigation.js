@@ -1,10 +1,11 @@
+import {EXTRA_META} from './src/games/extra/meta.js?v=97';
 export function createNavigation(initialView, onChange, closeOverlay, onRoot, initialStep = 0, options = {}) {
   let current = initialView;
   let currentStep = initialStep;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isGestureBlocked = typeof options?.isGestureBlocked === 'function' ? options.isGestureBlocked : () => false;
 
-  const VALID_SCREENS = ['unify', 'home', 'setup', 'game', 'stats', 'words', 'tod-setup', 'tod-play', 'never-setup', 'never-play','danetki'];
+  const VALID_SCREENS = ['unify', 'home', 'setup', 'game', 'stats', 'words', 'tod-setup', 'tod-play', 'never-setup', 'never-play','danetki',...EXTRA_META.map(meta=>meta.view)];
 
   const set = (screen, replace = false, step = currentStep) => {
     history[replace ? 'replaceState' : 'pushState'](
