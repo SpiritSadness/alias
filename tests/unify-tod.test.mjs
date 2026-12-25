@@ -321,7 +321,7 @@ test('AppSettings, Entitlements, WakeLock, and Family Mode filter work cleanly a
     hapticsEnabled: true,
     hideAdult: false,
     offlineOnly: false,
-    masterVolume: 80, buttonVolume: 25, effectsVolume: 60, ...(MENU_MUSIC_TRACKS.length ? {musicEnabled:true,musicVolume:40} : {})
+    masterVolume: 70, buttonVolume: 25, effectsVolume: 55, ...(MENU_MUSIC_TRACKS.length ? {musicEnabled:true,musicVolume:40} : {})
   });
   settings.toggle('hideAdult');
   settings.set('hapticsEnabled', false);

@@ -27,7 +27,7 @@ test('audio levels persist independently, clamp safely, and preserve legacy sett
   }
   assert.equal(a.get().masterVolume, 100);
   assert.equal(a.get().buttonVolume, 0);
-  assert.equal(a.get().effectsVolume, 60);
+  assert.equal(a.get().effectsVolume, 55);
   // Old action keys must be inert; only an ordinary new setting write prunes retired fields.
   a.set('ambientEnabled',true); a.set('ambientVolume',37);
   assert.equal(JSON.parse(storage.getItem('unify-app-settings-v1')).ambientVolume,0);

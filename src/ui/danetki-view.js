@@ -1,7 +1,7 @@
 import { renderGameGuide } from './game-guides.js?v=93';
-import { esc } from './dom.js?v=93';
+import { esc } from './dom.js?v=98';
 import {WINTER_EDITION} from '../services/season.js?v=97';
-import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=97';
+import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=98';
 
 // A decorative 248×112 pixel office. The case and all clues are real HTML below.
 // Keep all artwork local: no raster downloads, hidden answer text, or SVG scripts.

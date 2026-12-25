@@ -5,7 +5,7 @@ try { soundEnabled = localStorage.getItem('alias-sound') !== 'off'; } catch { /*
 let audioContext;
 let masterGain;
 let buttonGain, effectsGain;
-let volumes = { masterVolume: 80, buttonVolume: 25, effectsVolume: 60 };
+let volumes = { masterVolume: 70, buttonVolume: 25, effectsVolume: 55 };
 const ACTIVE_MASTER_GAIN = 2.4;
 const uiSound = createUiSoundPlayer({
   available: () => soundEnabled && volumes.masterVolume > 0 && volumes.buttonVolume > 0 &&

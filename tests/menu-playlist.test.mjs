@@ -26,3 +26,52 @@ test('Rapid off/on or background/foreground during a pending play retries a beni
  m.play=()=>{attempts++;return attempts===1?new Promise((resolve,r)=>{reject=r;}):(m.paused=false,Promise.resolve());};
  p.set({menu:true});p.unlock();assert.equal(attempts,1);p.set({visible:false});p.set({visible:true});reject(Error('AbortError'));await settle();await settle();assert.equal(attempts,2);assert.ok(!m.paused&&m.volume>0);
 });
+
+function mixer({tracks=Array.from({length:6},(_,i)=>track(i+1)),random=()=>0.42}={}){
+ let time=0,id=0;const frames=new Map(),media=[];
+ const p=createMenuPlaylist({tracks,random,makeMedia:()=>{const m=new FakeMedia();m.currentTime=0;media.push(m);return m;},
+   now:()=>time,frame:fn=>{frames.set(++id,fn);return id;},cancelFrame:n=>frames.delete(n)});
+ const step=(ms=100)=>{time+=ms;const q=[...frames.values()];frames.clear();q.forEach(fn=>fn());};
+ const settleMs=async(ms=1800)=>{await settle();for(let i=0;i<ms;i+=100){step();await settle();}};
+ return {p,media,step,settleMs,frames};
+}
+test('Default hub audio ramps softly, real-world crossfade is continuous and same-scene updates do not restart',async()=>{
+ const {p,media,step,settleMs}=mixer();p.set({scene:'hub'});assert.equal(media.length,0);p.unlock();await settle();
+ assert.equal(media[0].volume,0);step(200);assert.ok(media[0].volume>0&&media[0].volume<.1274);
+ await settleMs();assert.ok(Math.abs(media[0].volume-.1274)<1e-9);
+ const old=media[0];old.currentTime=55;p.set({scene:'alias'});await settle();
+ assert.equal(media.length,2);const incoming=media[1];assert.notEqual(incoming.src,old.src);assert.equal(incoming.volume,0);
+ for(let i=0;i<16;i++){step(100);assert.ok(old.volume+incoming.volume>0);assert.ok(old.volume+incoming.volume<=.1274+1e-9);}
+ await settle();assert.ok(old.paused&&!incoming.paused);assert.ok(Math.abs(incoming.volume-.091728)<1e-9);
+ const plays=incoming.playCount;incoming.currentTime=21;
+ for(let i=0;i<20;i++){p.set({scene:'alias'});p.unlock();step(50);}
+ assert.equal(incoming.playCount,plays);assert.equal(incoming.currentTime,21);
+ p.set({quiet:true});await settleMs();assert.ok(Math.abs(incoming.volume-.05096)<1e-9);
+ p.set({quiet:false});await settleMs();assert.ok(Math.abs(incoming.volume-.091728)<1e-9);
+ p.set({scene:'hub'});await settleMs();assert.equal(media.length,2);assert.equal(old.currentTime,55);
+ assert.ok(!old.paused&&incoming.paused);
+});
+test('Rapid world changes keep at most two voices and only the latest target, reversible back and mute never leak',async()=>{
+ const {p,media,step,settleMs}=mixer();p.set({scene:'hub'});p.unlock();await settleMs();
+ const hub=media[0];p.set({scene:'alias'});await settle();step(400);
+ p.set({scene:'hub'});await settleMs();assert.ok(!hub.paused&&media[1].paused);assert.equal(hub.playCount,1);
+ p.set({scene:'alias'});await settle();step(300);
+ p.set({scene:'never'});p.set({scene:'danetki'});p.set({scene:'five'});
+ for(let i=0;i<36;i++){step(100);await settle();assert.ok(media.length<=2);assert.ok(media.reduce((sum,m)=>sum+m.volume,0)>0);assert.ok(media.reduce((sum,m)=>sum+m.volume,0)<=.1274+1e-9);}
+ assert.equal(media.filter(m=>!m.paused).length,1);
+ const live=media.find(m=>!m.paused);p.set({scene:'five'});await settleMs();assert.equal(media.find(m=>!m.paused),live);
+ p.set({scene:'spy'});await settle();step(200);p.set({sound:false});await settleMs();assert.ok(media.every(m=>m.paused&&m.volume===0));
+ p.set({sound:true});await settleMs();assert.equal(media.filter(m=>!m.paused).length,1);
+ p.set({visible:false});assert.ok(media.every(m=>m.paused&&m.volume===0));p.set({visible:true});await settleMs();
+ assert.equal(media.filter(m=>!m.paused).length,1);p.stop();assert.ok(media.every(m=>m.paused&&m.volume===0));
+});
+test('Delayed decoder from cancelled world never becomes audible, newest scene resumes without extra slot',async()=>{
+ const media=[];let finish;
+ const p=createMenuPlaylist({tracks:[track(1),track(2),track(3)],frame:null,random:()=>0,makeMedia:()=>{
+   const m=new FakeMedia();media.push(m);if(media.length===2)m.play=()=>new Promise(r=>{finish=()=>{m.paused=false;r();};});return m;
+ }});
+ p.set({scene:'hub'});p.unlock();await settle();const first=media[0];p.set({scene:'alias'});assert.equal(media.length,2);
+ p.set({scene:'hub'});assert.ok(!first.paused);
+ finish();await settle();await settle();assert.ok(media[1].paused&&media[1].volume===0&&!first.paused);
+ p.set({scene:'danetki'});p.set({visible:false});finish();await settle();assert.ok(media.every(x=>x.paused&&x.volume===0));
+});

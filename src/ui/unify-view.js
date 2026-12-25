@@ -1,9 +1,9 @@
 import { MENU_MUSIC_TRACKS } from '../services/menu-music-tracks.js?v=93';
 import { renderGameGuide } from './game-guides.js?v=93';
 import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=95';
-import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=86';
+import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=98';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
-import { esc } from './dom.js?v=93';
+import { esc } from './dom.js?v=98';
 import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=82';
 
 const ICONS = {
@@ -168,10 +168,15 @@ export function renderUnifyInfoDialog(installHtml = '', native = Boolean(globalT
       <p>12 игр для компании на одном телефоне. Имена можно ввести один раз для всех игр.</p>
       <p>Регистрация не нужна. ${native ? 'Встроенные игры работают без интернета.' : 'Для игры без сети сначала откройте Игролампу с интернетом и дождитесь загрузки.'}</p>
       <details class="unify-about-offline"><summary>Как играть без интернета</summary><p>Выберите игру как обычно. Чтобы загрузить дополнительные карточки в «Правде или действии» и «Я никогда не…», нужен интернет.</p></details>
-      <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></p>
+      <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" data-action="open-privacy">Политика конфиденциальности</a></p>
     </div>
     <div id="unify-install-panel">${installHtml}</div>
     <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Закрыть</button>
+  </dialog>
+  <dialog class="unify-dialog unify-service-dialog" id="unify-privacy-dialog" aria-labelledby="unify-privacy-title">
+    <h3 id="unify-privacy-title" tabindex="-1" autofocus>Политика конфиденциальности</h3>
+    <article class="unify-privacy-content unify-service-scroll" style="overflow:auto;max-height:62dvh;overscroll-behavior:contain" aria-live="polite"></article>
+    <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Назад</button>
   </dialog>`;
 }
 
@@ -203,7 +208,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
     { type:'detail', key:'guardExit', page:'exit', title:'Подтверждать выход' }
   ]},
   { id:'audio', title:'Звук', controls:[
-    ...(MENU_MUSIC_TRACKS.length ? [{ type:'toggle', key:'musicEnabled', title:'Музыка в меню' }] : []),
+    ...(MENU_MUSIC_TRACKS.length ? [{ type:'toggle', key:'musicEnabled', title:'Фоновая музыка' }] : []),
     { type:'volume', key:'masterVolume', title:'Общая громкость' },
     { type:'volume', key:'effectsVolume', title:'Игра и таймер' },
     { type:'volume', key:'buttonVolume', title:'Нажатия' },
