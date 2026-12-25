@@ -1,5 +1,5 @@
-import {esc} from './dom.js?v=93';
-import {renderCompanyModal,renderSoundMiniBtn,renderUnifySettingsDialog} from './unify-view.js?v=97';
+import {esc} from './dom.js?v=98';
+import {renderCompanyModal,renderSoundMiniBtn,renderUnifySettingsDialog} from './unify-view.js?v=98';
 import {extraMeta} from '../games/extra/meta.js?v=97';
 const backIcon='<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 2h3v2H8v2H5v4h3v2h3v2H8v-2H5v-2H2V6h3V4h3z"/></svg>';
 const peopleIcon='<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 2h4v4H6zm-4 3h3v4H2zm9 0h3v4h-3zM4 8h8v6H4zM0 10h3v4H0zm13 0h3v4h-3z"/></svg>';

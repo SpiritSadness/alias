@@ -1,4 +1,4 @@
-import { esc } from '../../ui/dom.js?v=93';
+import { esc } from '../../ui/dom.js?v=98';
 import targets from '../../data/extra/twenty.js?v=97';
 const targetIds=targets.map(x=>x.id),targetById=new Map(targets.map(x=>[x.id,x.text]));
 const players=ctx=>{const seen=new Set();return (ctx?.players||[]).filter(p=>typeof p?.id==='string'&&p.id&&!seen.has(p.id)&&seen.add(p.id));};

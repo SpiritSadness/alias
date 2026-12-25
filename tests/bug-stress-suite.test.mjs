@@ -675,7 +675,7 @@ test('preferences WebAudio limits output, routes volume channels, and never star
 
     playSound('go');
     assert.equal(created.gains[1].gain.value, 0.25 ** 2);
-    assert.equal(created.gains[2].gain.value, 0.6 ** 2);
+    assert.equal(created.gains[2].gain.value, 0.55 ** 2);
     const noteGains = created.gains.slice(3).map(g => g.gain.events.find(e => e[0] === 'lin')?.[1] || 0);
     assert.ok(noteGains.length >= 3);
     assert.ok(Math.max(...noteGains) >= 0.25, 'Countdown go sound should use boosted mobile note gain');

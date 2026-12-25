@@ -1,4 +1,4 @@
-import { esc } from '../../ui/dom.js?v=93';
+import { esc } from '../../ui/dom.js?v=98';
 
 // The three facts are spoken aloud. Only the hidden number and an aggregate
 // count live in the current round; no personal stories or individual votes.

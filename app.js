@@ -1,9 +1,9 @@
-import { createMenuPlaylist } from './src/services/menu-playlist.js?v=93';
+import { createMenuPlaylist } from './src/services/menu-playlist.js?v=98';
 import { MENU_MUSIC_TRACKS } from './src/services/menu-music-tracks.js?v=93';
 import { finishStartup } from './startup.js?v=90';
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
 import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=92';
-import { renderDanetkiView } from './src/ui/danetki-view.js?v=97';
+import { renderDanetkiView } from './src/ui/danetki-view.js?v=98';
 import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=95';
 import { readHistoryFile } from './history.js?v=82';
 import { createAliasFamilyGuard } from './src/services/family-policy.js?v=82';
@@ -20,7 +20,7 @@ import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=93';
 import {
   togglePreference, resetLivePreferences, unlockAudio, playSound, playUiSound, playSceneSound, isSoundEnabled,
   setAudioVolumes, syncAudioVisibility
-} from './preferences.js?v=93';
+} from './preferences.js?v=98';
 import { teamColor, selectedCategories, isAliasWord } from './game-rules.js?v=82';
 import {
   pauseGame, readCheckpoint, restoreGame, gameIdentity
@@ -39,21 +39,21 @@ import {
 } from './src/engine/turn-engine.js?v=93';
 import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=93';
 import { createWordPool } from './src/services/word-pool.js?v=82';
-import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=86';
+import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=98';
 import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content-provider.js?v=82';
 import { createEntitlementService } from './src/services/entitlements.js?v=97';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=97';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=98';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=93';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=97';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=98';
 import { findGameByOpenAction, findGameByView, resolveWorldPosForView } from './src/games/registry.js?v=97';
 import {extraIdForView,isExtraView,EXTRA_META} from './src/games/extra/meta.js?v=97';
-import {EXTRA_MODULES} from './src/games/extra/modules.js?v=97';
+import {EXTRA_MODULES} from './src/games/extra/modules.js?v=98';
 import {createExtraRuntime,EXTRA_STORAGE_PREFIX} from './src/games/extra/runtime.js?v=97';
 import {buildCompanySeats} from './src/services/company-roster.js?v=82';
 import {createExtraWorld,EXTRA_ROUTE_DURATION} from './src/ui/extra-world.js?v=97';
-import {renderExtraView,updateExtraClock,bindExtraViewport,collectExtraFields,restoreExtraFields} from './src/ui/extra-view.js?v=97';
+import {renderExtraView,updateExtraClock,bindExtraViewport,collectExtraFields,restoreExtraFields} from './src/ui/extra-view.js?v=98';
 import {WINTER_EDITION} from './src/services/season.js?v=97';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
@@ -61,23 +61,23 @@ import { createGameStore } from './src/services/game-store.js?v=93';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=97';
-import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=93';
-import { renderHomeView } from './src/ui/home-view.js?v=93';
-import { renderStatsView } from './src/ui/stats-view.js?v=93';
-import { renderWordsView } from './src/ui/words-view.js?v=93';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=97';
+} from './src/controllers/setup-actions.js?v=98';
+import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=98';
+import { renderHomeView } from './src/ui/home-view.js?v=98';
+import { renderStatsView } from './src/ui/stats-view.js?v=98';
+import { renderWordsView } from './src/ui/words-view.js?v=98';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=98';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
   COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
-} from './src/ui/game-view.js?v=95';
+} from './src/ui/game-view.js?v=98';
 import {
   SETTINGS_TITLES, renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=97';
+} from './src/ui/unify-view.js?v=98';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=97';
-import { openDefinitionDialog } from './src/ui/dialogs.js?v=93';
+import { openDefinitionDialog } from './src/ui/dialogs.js?v=98';
 import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=97';
 import {
   triggerHaptic, animateScreenEnter,

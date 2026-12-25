@@ -6,7 +6,7 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
   now = () => performance.now(), frame = globalThis.requestAnimationFrame?.bind(globalThis),
   cancelFrame = globalThis.cancelAnimationFrame?.bind(globalThis), crossfadeMs = 1450} = {}) {
   const unique = [...new Map(tracks.filter(t => t && t.license === 'CC0-1.0' && localRecording.test(t.src)).map(t=>[t.src,t])).values()];
-  const state = {scene:null,visible:true,enabled:true,sound:true,master:80,music:35,quiet:false};
+  const state = {scene:null,visible:true,enabled:true,sound:true,master:70,music:40,quiet:false};
   const slots=[], sceneTracks=new Map(), positions=new Map(), failed=new Set();
   let bag=[], last=null, allowed=false, blocked=false, fade=null;
   const wanted = () => Boolean(unique.length && allowed && state.scene && state.visible && state.enabled && state.sound && state.master && state.music);
@@ -105,6 +105,7 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
     Promise.resolve(playing).then(()=>{
       if(s.pending!==attempt)return;
       s.pending=null;
+      s.softStart=true;
       if(attempt.cancelled||!wanted()||desired()?.src!==t.src){
         silence(s);
         if(s.retired){s.track=null;s.retired=false;}
@@ -128,7 +129,8 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
     const existing=slots.find(s=>!s.retired&&s.track?.src===track.src);
     if(existing&&running(existing)){
       const two=slots.some(s=>s!==existing&&running(s)&&s.media.volume>0);
-      mix(existing,volume(),two?crossfadeMs:300);return;
+      const duration=two?crossfadeMs:(existing.softStart?650:300);existing.softStart=false;
+      mix(existing,volume(),duration);return;
     }
     if(blocked)return;
     if(existing?.pending)return;
@@ -151,7 +153,7 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
       if(changed)reconcile();
     },
     // Must be called from a real user gesture, never during startup.
-    unlock(){const retry=!allowed||blocked||failed.size===unique.length;allowed=true;blocked=false;if(failed.size===unique.length){failed.clear();bag=[];}if(retry)reconcile();},
+    unlock(){allowed=true;blocked=false;if(failed.size===unique.length){failed.clear();bag=[];}reconcile();},
     get available(){return unique.length>0;},
     stop(){state.scene=null;silenceAll();}
   };

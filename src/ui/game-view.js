@@ -23,7 +23,7 @@ import {
   roundName,
   renderHeader,
   teamIcon
-} from './dom.js?v=93';
+} from './dom.js?v=98';
 
 export function currentStreak(game) {
   const actions = game?.actions;

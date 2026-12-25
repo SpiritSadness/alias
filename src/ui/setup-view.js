@@ -3,8 +3,8 @@ import { selectedCategories, teamColor } from '../../game-rules.js?v=82';
 import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=82';
 import { SETUP_STEPS } from '../engine/game-state.js?v=93';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=93';
-import { renderCompanyModal } from './unify-view.js?v=97';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=98';
+import { renderCompanyModal } from './unify-view.js?v=98';
 
 export function categoryLabel(draft) {
   const selected = selectedCategories(draft);

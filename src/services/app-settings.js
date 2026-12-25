@@ -21,9 +21,9 @@ export const DEFAULT_APP_SETTINGS = Object.freeze({
   hapticsEnabled: true,
   hideAdult: false,
   offlineOnly: false,
-  masterVolume: 80,
+  masterVolume: 70,
   buttonVolume: 25,
-  effectsVolume: 60,
+  effectsVolume: 55,
   ...(MENU_MUSIC_TRACKS.length ? {musicEnabled:true,musicVolume:40} : {})
 });
 
@@ -47,7 +47,7 @@ function sanitizeSettings(raw) {
 }
 
 /**
- * Persistent product-level preferences (family 18+ filter, keep-awake, haptics, independent menu music).
+ * Persistent product-level preferences (family 18+ filter, keep-awake, haptics, independent background music).
  */
 export function createAppSettings({ storage = null } = {}) {
   let state = { ...DEFAULT_APP_SETTINGS };

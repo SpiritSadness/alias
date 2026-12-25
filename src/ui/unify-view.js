@@ -1,9 +1,9 @@
 import { MENU_MUSIC_TRACKS } from '../services/menu-music-tracks.js?v=93';
 import { renderGameGuide } from './game-guides.js?v=93';
 import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=95';
-import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=86';
+import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=98';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
-import { esc } from './dom.js?v=93';
+import { esc } from './dom.js?v=98';
 import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=82';
 
 const ICONS = {
@@ -175,7 +175,7 @@ export function renderUnifyInfoDialog(installHtml = '', native = Boolean(globalT
   </dialog>
   <dialog class="unify-dialog unify-service-dialog" id="unify-privacy-dialog" aria-labelledby="unify-privacy-title">
     <h3 id="unify-privacy-title" tabindex="-1" autofocus>Политика конфиденциальности</h3>
-    <article class="unify-privacy-content" style="overflow:auto;max-height:62dvh;overscroll-behavior:contain" aria-live="polite"></article>
+    <article class="unify-privacy-content unify-service-scroll" style="overflow:auto;max-height:62dvh;overscroll-behavior:contain" aria-live="polite"></article>
     <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Назад</button>
   </dialog>`;
 }
