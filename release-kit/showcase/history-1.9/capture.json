@@ -1,0 +1,43 @@
+{
+  "source": "bff0b9ea79e7a162d9ce1b10a9c95665ba1806a1",
+  "tree": "c5182479f00dfd7f78ba0a28408eb3475a43dc55",
+  "publicSource": "bff0b9ea79e7a162d9ce1b10a9c95665ba1806a1",
+  "appVersion": "1.9",
+  "versionCode": 10,
+  "webGeneration": 96,
+  "viewportCss": {
+    "width": 393,
+    "height": 873
+  },
+  "deviceScaleFactor": 2,
+  "data": "New actual capture after recovery of verified public 1.9, generic test profiles, local cards, zero external requests. Not reconstructed from the old composite screenshots.",
+  "images": [
+    {
+      "file": "hub.png",
+      "scene": "hub",
+      "sha256": "78c5cc30ee0ea31483ee43cdbf9d2ef5b7f6b50ef0cca13284c454e9f736358b",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "never.png",
+      "scene": "never",
+      "sha256": "8b7376894564a881df0fef033482e4da699dff42287d55c2ea92e2ad911a2fc5",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    }
+  ],
+  "comparison": {
+    "file": "hub-comparison.jpg",
+    "sha256": "8f0f70181dfa38d7262635d05afa982476cc8391a835b91dc32249262dbe65b3",
+    "sources": [
+      "hub.png",
+      "../01-hub.png"
+    ],
+    "description": "Labeled crop and rescale of newly captured actual menu screens, not a raw capture or artwork mockup.",
+    "winterSource": "c309ac89e61d7ff47769703a35e589e73bad920f",
+    "winterScreenshotSHA256": "e32d3e158c7c0f092e5ee7c14fb95b27d15be4da51c018e514bc5ee894c7f212"
+  }
+}

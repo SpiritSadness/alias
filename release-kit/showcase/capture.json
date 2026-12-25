@@ -1,0 +1,148 @@
+{
+  "source": "c309ac89e61d7ff47769703a35e589e73bad920f",
+  "tree": "4e86fa45b6d4e2bdb45022c38cc3f62094f9a270",
+  "appVersion": "2.0",
+  "versionCode": 11,
+  "webGeneration": 97,
+  "season": "winter",
+  "viewportCss": {
+    "width": 393,
+    "height": 873
+  },
+  "deviceScaleFactor": 2,
+  "runtimeManifest": {
+    "files": 211,
+    "bytes": 19175856,
+    "sha256": "ea41d79f640df65d34199d150a16b1c01e3056f158d64a5e85a39e2690307f7e",
+    "format": "Sorted relative dist/ paths, lowercase SHA-256, two spaces, path, LF"
+  },
+  "data": "Fresh profiles, generic player labels, seeded sample draw order; offline built-in cards, zero external requests; reduced-motion capture; private roles, hidden answers and personal votes not displayed. Reconstructed candidate, not the lost original tree.",
+  "images": [
+    {
+      "file": "01-hub.png",
+      "scene": "hub",
+      "stage": "catalogue-top",
+      "sha256": "e32d3e158c7c0f092e5ee7c14fb95b27d15be4da51c018e514bc5ee894c7f212",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "02-hub-more.png",
+      "scene": "hub",
+      "stage": "catalogue-bottom",
+      "sha256": "9d57b2dfa9e6af271c33b5f43dc9b73b1a74403b6649a2555af98f258a2eb557",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "03-alias.png",
+      "scene": "alias",
+      "stage": "playing",
+      "sha256": "692c216287b62cc0042664c60038ffc4343aa76fcf5b605166d15b8344079da6",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "04-truth-or-dare.png",
+      "scene": "tod",
+      "stage": "truth",
+      "sha256": "da6eb79d261813939602d174393c664e1744153317be356330069dad7cc7c439",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "05-never-have-i-ever.png",
+      "scene": "never",
+      "stage": "card",
+      "sha256": "403e9eb03419c9187741724ed0987ff3d18de90df78922ca0e4e68bd56a8ca1b",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "06-danetki.png",
+      "scene": "danetki",
+      "stage": "case",
+      "sha256": "bc2254224be9e06186e1ae1e3b20bbb95c2161d28772a53b2755ad59f50f9010",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "07-five.png",
+      "scene": "five",
+      "stage": "read",
+      "sha256": "6f82ecd6b2d46ed869f456849e8c5c389ec916ac71463e087357a33f338d8742",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "08-spy.png",
+      "scene": "spy",
+      "stage": "talk",
+      "sha256": "39f095144deb2b7a3efeea05d7c1bbdd9dc218d958562ba28eb4aa046a06635a",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "09-croc.png",
+      "scene": "croc",
+      "stage": "countdown",
+      "sha256": "dd6cb599593d8ed107cb473faf698518a16c9916e3b82e04610849488e5dc377",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "10-who.png",
+      "scene": "who",
+      "stage": "question",
+      "sha256": "84c3ba70067668b1520f0e8a075cee9248f8f465ded090d4c4f6057917bbd8e4",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "11-truths.png",
+      "scene": "truths",
+      "stage": "tell",
+      "sha256": "188664071fb187c2b62260eec0628ebf930d7131cefd93db25e81eefa30df732",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "12-twenty.png",
+      "scene": "twenty",
+      "stage": "questions",
+      "sha256": "a39dbcf1cd4e30034bce462d6f90efde9aff14457ccf5426b3e8f95d2ddbf7ff",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "13-assoc.png",
+      "scene": "assoc",
+      "stage": "writing",
+      "sha256": "ebb4d1f82c5a3b4573aa1c15bb71a5ccc569e2e4e5c14abdd1f1d785ecbcf04f",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    },
+    {
+      "file": "14-choice.png",
+      "scene": "choice",
+      "stage": "play",
+      "sha256": "5ed5745b9660abd8501a3b2d2039af7b1ab28b8f93891c183c208dd0f52e3d22",
+      "width": 786,
+      "height": 1746,
+      "externalRequests": 0
+    }
+  ]
+}

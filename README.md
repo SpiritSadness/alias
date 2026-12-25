@@ -1,60 +1,83 @@
-# Игролампа: Игры для компании
+# Игролампа
+
+**Двенадцать игр для компании на одном телефоне. Зимнее обновление.**
 
 <p align="center">
-  <img src="release-kit/feature-graphic-1024x500.png" alt="Игролампа. Игры для компании. Один телефон — игры офлайн" width="920">
+  <a href="https://spiritsadness.github.io/alias/"><img src="release-kit/brand/play-now.svg" width="210" height="48" alt="Играть сейчас"></a>
 </p>
 
-<p align="center"><b>Игровой вечер начинается здесь.</b><br>Четыре игры на одном телефоне, уютные пиксельные миры и встроенные колоды.</p>
+<p align="center">
+  <a href="docs/updates.md">Что нового</a> ·
+  <a href="release-kit/showcase/README.md">Все игровые экраны</a>
+  <br><sub>2.0 — зимний кандидат в повторной проверке; кнопка открывает доступную веб-версию 1.9.</sub>
+</p>
 
-<p align="center"><a href="https://spiritsadness.github.io/alias/">Играть в браузере</a> · <a href="docs/gameplay.md">Правила</a> · <a href="CHANGELOG.md">История версий</a> · <a href="privacy.html">Конфиденциальность</a></p>
+<p align="center">
+  <img src="release-kit/feature-graphic-1024x500.png" alt="Игролампа — игры для компании. Один телефон — игры офлайн" width="920">
+</p>
 
-## Игры
+<p align="center">
+  <a href="https://github.com/SpiritSadness/alias/actions/workflows/android-build.yml?query=branch%3Amain"><img src="https://github.com/SpiritSadness/alias/actions/workflows/android-build.yml/badge.svg?branch=main&event=push" alt="Статус автоматической проверки основной ветки"></a>
+  <br><sub>Веб v97 · Android 2.0 кандидат для тестирования, не магазин.</sub>
+</p>
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <a href="release-kit/screenshots-raw/03-alias-play.png"><img src="release-kit/screenshots-raw/03-alias-play.png" width="210" alt="Alias: карточка со словом, таймер и счёт команд"></a><br>
-      <b>Alias</b><br>Объясняйте слова и угадывайте на время.<br><sub>4 164 слова · команды, пары и дуэли</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="release-kit/screenshots-raw/05-tod-card.png"><img src="release-kit/screenshots-raw/05-tod-card.png" width="210" alt="Правда или действие: вопрос игроку у камина"></a><br>
-      <b>Правда или действие</b><br>Выбирайте вопрос или задание.<br><sub>164 карточки · выбор игрока · таймер</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <a href="release-kit/screenshots-raw/06-never-play.png"><img src="release-kit/screenshots-raw/06-never-play.png" width="210" alt="Я никогда не: карточка, счётчик признаний и выбор рассказчика"></a><br>
-      <b>Я никогда не…</b><br>Узнавайте неожиданные истории друзей.<br><sub>150 карточек · случайный рассказчик</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="release-kit/screenshots-raw/07-danetki.png"><img src="release-kit/screenshots-raw/07-danetki.png" width="210" alt="Данетки: детективное дело, подсказки и кнопка разгадки"></a><br>
-      <b>Данетки</b><br>Раскрывайте загадки вопросами «да» и «нет».<br><sub>30 дел · подсказки · ведущий</sub>
-    </td>
-  </tr>
-</table>
+## Зимние посиделки
 
-<sub>Кадры актуальной веб-сборки из тестового профиля, а не дизайнерские макеты. Нажмите на изображение, чтобы увеличить.</sub>
+Один телефон, одна компания, двенадцать разных способов провести вечер. За окном снег, на станции ждёт поезд, в театре горят огни. Восемь новых игр работают целиком без сети, привычные четыре остаются в каталоге.
 
-## Что объединяет игры
+<p align="center">
+  <a href="release-kit/showcase/01-hub.png"><img src="release-kit/showcase/01-hub.png" width="286" alt="Зимнее главное меню, первые игры и кнопка общей компании"></a>
+</p>
 
-- **Одна компания.** Введите имена один раз и переключайтесь между играми.
-- **Офлайн.** Встроенные колоды доступны без сети; Данетки полностью локальные. Для остальных карточных режимов доступна дополнительная онлайн-база. Отключить сетевую выдачу можно в настройках.
-- **Под настроение.** Семейный режим скрывает темы 18+, звук и анимации настраиваются.
-- **Уютные сцены.** Пять сменных фонов общего меню и отдельный пиксельный мир каждой игры.
+[Посмотреть остальные плитки](release-kit/showcase/02-hub-more.png) · [Что изменилось в 2.0](docs/updates.md)
 
-[Посмотреть главное меню](release-kit/screenshots-raw/01-hub.png) · [Все скриншоты](release-kit/screenshots-raw) · [Оформление и бренд](release-kit/brand/README.md)
+## Выбирайте игру
 
-## Где играть
+**На время и смекалку**
 
-| Платформа | Как открыть |
-| --- | --- |
-| Веб | [Открыть Игролампу](https://spiritsadness.github.io/alias/) в браузере. |
-| PWA | Установить веб-приложение через меню поддерживаемого браузера. |
-| Android | Устанавливаемый APK на Capacitor. Проверенные версии и статус распространения — в [истории выпусков](CHANGELOG.md). |
+- [Alias](release-kit/showcase/03-alias.png) — объясняйте слова своей команде на время.
+- [5 секунд](release-kit/showcase/07-five.png) — успейте назвать три вещи.
+- [Ассоциации](release-kit/showcase/13-assoc.png) — продолжайте цепочку слов без повторов.
+- [Крокодил](release-kit/showcase/09-croc.png) — показывайте сценку без слов.
 
-## Разработка
+**На внимание и разгадку**
 
-Игровая логика и интерфейс на HTML, CSS и JavaScript; Android-оболочка на Capacitor. Собрать веб-версию можно без Android SDK, облачной учётной записи или рабочих ключей. Нужны Node.js 24, npm и Python 3 (для локального сервера):
+- [Данетки](release-kit/showcase/06-danetki.png) — раскройте загадку вопросами «да» и «нет».
+- [Шпион](release-kit/showcase/08-spy.png) — найдите того, кто не знает место.
+- [20 вопросов](release-kit/showcase/12-twenty.png) — угадайте загаданное ведущим.
+- [Две правды и ложь](release-kit/showcase/11-truths.png) — услышьте три факта и найдите выдумку.
+
+**Для разговоров и весёлых открытий**
+
+- [Правда или действие](release-kit/showcase/04-truth-or-dare.png) — отвечайте на вопросы и выбирайте задания.
+- [Я никогда не…](release-kit/showcase/05-never-have-i-ever.png) — узнавайте истории друзей.
+- [Кто из нас?](release-kit/showcase/10-who.png) — тайно голосуйте за участника компании.
+- [Что бы ты выбрал?](release-kit/showcase/14-choice.png) — обсуждайте два необычных варианта.
+
+<p align="center">
+  <a href="release-kit/showcase/03-alias.png"><img src="release-kit/showcase/03-alias.png" width="286" alt="Alias: слово, счёт команды и таймер в снежной деревне"></a>
+  <a href="release-kit/showcase/07-five.png"><img src="release-kit/showcase/07-five.png" width="286" alt="5 секунд: тема для трёх ответов на зимней станции"></a>
+</p>
+<p align="center">
+  <a href="release-kit/showcase/08-spy.png"><img src="release-kit/showcase/08-spy.png" width="286" alt="Шпион: общий этап после раздачи скрытых ролей в зимнем радиоузле"></a>
+  <a href="release-kit/showcase/14-choice.png"><img src="release-kit/showcase/14-choice.png" width="286" alt="Что бы ты выбрал: два варианта и зимняя развилка троп"></a>
+</p>
+
+<sub>Настоящие экраны восстановленного веб-кандидата v97 (393×873 CSS px), локальные карты, без личных данных. [Увеличить все кадры и проверить происхождение](release-kit/showcase/README.md).</sub>
+
+## Удобства для вашей компании
+
+Список участников общий для всех игр; в новых играх секреты скрываются при передаче телефона и возвращении из фона. Имена и сохранённые партии остаются на устройстве. Включайте крупный текст карточек, спокойные анимации, семейный фильтр и удобную громкость. В «Двух правдах и лжи» личные факты достаточно произнести вслух.
+
+Откройте [Игролампу в браузере](https://spiritsadness.github.io/alias/) и выберите игру. Для первого веб-запуска без сети сначала откройте приложение онлайн и дождитесь сохранения файлов. Встроенные колоды доступны офлайн; дополнительные карточки прежних игр могут загружаться с сервера. Для ручного офлайна есть настройка «Без загрузки карточек».
+
+[Политика конфиденциальности](https://spiritsadness.github.io/alias/privacy.html) · [Правила и сохранения](docs/gameplay.md) · [Новые игры](docs/eight-game-contract.md)
+
+Android-сборки предназначены для тестирования. Подпись, доставка и установка на физическом телефоне проверяются отдельно. Пока нет утверждённого канала для приватных обращений, приложение не готово для подачи в магазин.
+
+## Разработчикам
+
+HTML, CSS и JavaScript, Android-оболочка на Capacitor. Для локальной веб-сборки нужны Node.js 24, npm и Python 3; Android SDK и рабочие ключи не требуются.
 
 ```bash
 npm ci
@@ -63,16 +86,11 @@ npm run build
 python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
 ```
 
-Откройте <http://127.0.0.1:4173/>. Для игры без обращений к облачной базе включите «Только офлайн»; автоматизированный smoke-тест вместо живого API использует локальные ответы.
+[Открыть локальную сборку](http://127.0.0.1:4173/).
 
-| Документация | Что внутри |
-| --- | --- |
-| [Карта разработки и приёмки](docs/engineering.md) | Структура кода, сборка и проверки. |
-| [Правила игр и сохранения](docs/gameplay.md) | Режимы, локальные данные и семейный фильтр. |
-| [Настройки](docs/settings.md) | Звук, доступность и поведение интерфейса. |
-| [Инженерный handoff](AGENTS.md) | Договорённости по совместимости и качеству. |
-| [Контракт бэкенда](backend/README.md) | Онлайн-карточки и офлайн-переход. |
-| [Регламент Android-релиза](release-kit/RELEASE-GATE.md) | Автоматическая проверка, подпись, контроль файлов. |
-| [CHANGELOG](CHANGELOG.md) | История версий, фактические сборки и известные ограничения. |
+- [Инженерная карта и тесты](docs/engineering.md) · [Модульный контракт новых игр](docs/eight-game-contract.md)
+- [Зимние миры](docs/extra-worlds-art.md) · [Картины меню](docs/hub-winter-art.md) · [Настройки](docs/settings.md)
+- [Бэкенд](backend/README.md) · [Договорённости по совместимости](AGENTS.md) · [Регламент Android-релиза](release-kit/RELEASE-GATE.md)
+- [Дневник обновлений](docs/updates.md) · [Технический CHANGELOG](CHANGELOG.md) · [Актуализация витрины](docs/showcase-maintenance.md)
 
-Словарные данные Alias имеют [собственные условия использования](word-data-notice.txt). Это не лицензия на весь код и графику проекта.
+[Лицензии сторонних материалов](docs/third-party.md): словарные данные, шрифты, музыка и звуковые эффекты имеют собственные условия. Они не предоставляют лицензию на весь проект.

@@ -40,7 +40,7 @@
     "test:header-contract": "node tests/e2e-game-header-contract.mjs",
     "test:ui-sounds": "node tests/e2e-ui-sounds.mjs",
     "test:typography": "node tests/e2e-alias-typography.mjs && node tests/e2e-party-typography.mjs",
-    "test:extra": "node tests/e2e-extra-group-a.mjs && node tests/e2e-extra-group-b.mjs && node tests/e2e-hub-winter-crops.mjs && node tests/e2e-extra-routes.mjs"
+    "test:extra": "node tests/e2e-extra-group-a.mjs && node tests/e2e-extra-group-b.mjs && node tests/e2e-hub-winter-crops.mjs && node tests/e2e-extra-routes.mjs && node tests/e2e-extra-extreme.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

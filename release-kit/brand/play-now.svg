@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="48" viewBox="0 0 210 48" role="img" aria-labelledby="title">
+  <title id="title">Играть сейчас</title>
+  <defs><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe9ac"/><stop offset="1" stop-color="#edaa4e"/></linearGradient></defs>
+  <path fill="#342019" d="M0 5h210v43H0z"/>
+  <path fill="#5b361c" d="M0 0h210v44H0z"/>
+  <path fill="url(#gold)" d="M4 4h202v36H4z"/>
+  <path fill="#fff3cf" d="M4 4h202v2H4z"/>
+  <path fill="#4a2a12" d="M24 13v19l15-9.5z"/>
+  <text x="121" y="29.5" text-anchor="middle" fill="#45260f" font-family="system-ui,Arial,sans-serif" font-size="17" font-weight="700">Играть сейчас</text>
+</svg>
