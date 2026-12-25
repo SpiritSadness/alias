@@ -169,7 +169,7 @@ export function renderUnifyInfoDialog(installHtml = '', native = Boolean(globalT
       <p>12 игр для компании на одном телефоне. Имена можно ввести один раз для всех игр.</p>
       <p>Регистрация не нужна. ${native ? 'Встроенные игры работают без интернета.' : 'Для игры без сети сначала откройте Игролампу с интернетом и дождитесь загрузки.'}</p>
       <details class="unify-about-offline"><summary>Как играть без интернета</summary><p>Выберите игру как обычно. Чтобы загрузить дополнительные карточки в «Правде или действии» и «Я никогда не…», нужен интернет.</p></details>
-      <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" data-action="open-privacy">Политика конфиденциальности</a></p>
+      <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" data-action="open-privacy">Политика приватности</a></p>
     </div>
     <div id="unify-install-panel">${installHtml}</div>
     </div>

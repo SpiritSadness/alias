@@ -37,7 +37,7 @@ try{
   await p.goto(url);await p.waitForFunction(()=>document.documentElement.dataset.startup==='ready');
   if(zoom!==1)await p.addStyleTag({content:'html{font-size:200%!important}'});
   await click('open-unify-info');const about=p.locator('#unify-info-dialog[open]');
-  await check('about','#unify-info-dialog[open]',before?[]:['Об Игролампе','Политика конфиденциальности','Закрыть']);
+  await check('about','#unify-info-dialog[open]',before?[]:['Об Игролампе','Политика приватности','Закрыть']);
   if(!before){
    assert.equal(await about.locator('details[open]').count(),0);
    const main=await about.innerText();
@@ -45,7 +45,7 @@ try{
    assert.equal(main.includes('дождитесь загрузки'),!native);
    await about.getByText('Как играть без интернета',{exact:true}).click();
    await about.getByText(/Чтобы загрузить дополнительные карточки/).waitFor();
-   assert.equal(await about.getByRole('link',{name:'Политика конфиденциальности'}).getAttribute('href'),'./privacy.html');
+   assert.equal(await about.getByRole('link',{name:'Политика приватности'}).getAttribute('href'),'./privacy.html');
   }
   await about.locator('[data-action=close-dialog]:visible').click();
   await click('open-alias');await click('new-game');await p.locator('[data-action=setup-step][data-step="2"]').click();
