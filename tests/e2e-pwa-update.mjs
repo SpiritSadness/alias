@@ -44,6 +44,11 @@ try{
  const waitHelp=str=>p.waitForFunction(t=>document.querySelector('#update-notice')?.textContent.includes(t),str);
  async function readyPage(p){await p.goto(url);await p.locator('.unify-launch-card').first().waitFor();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);}
  await readyPage(p);
+ // The first installation may claim an already-open network document. A
+ // controlled navigation is the installed predecessor's actual offline kit,
+ // with an explicit client pin before staging a second complete kit. Never
+ // guess the provenance of an unversioned audio URL across two kits.
+ await p.reload();await p.locator('.unify-launch-card').first().waitFor();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const b=await ctx.newPage();await readyPage(b);await p.bringToFront();
  const upd=async expected=>{
   // A page timer cannot diagnose a stalled renderer. Bound that case from Node as well.
