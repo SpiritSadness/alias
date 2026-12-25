@@ -65,8 +65,8 @@ function cafeRain(ctx,t) {
   }
 }
 const scenes = {
-  cabin(ctx,t) {
-    ripples(ctx,t,[[16,107,21],[49,110,23],[79,107,19]],'#b7d1cd');
+  cabin(ctx,t,winter) {
+    if(!winter)ripples(ctx,t,[[16,107,21],[49,110,23],[79,107,19]],'#b7d1cd');
     warm(ctx,t,[[150,56,10,1],[153,58,5,2]]);
     steam(ctx,t,36,132);
   },
@@ -75,8 +75,8 @@ const scenes = {
     warm(ctx,t,[[36,96,3,3]]);
     if(!winter)ripples(ctx,t,[[115,154,12],[137,160,20],[151,169,18]],'#c8a9a0');
   },
-  campfire(ctx,t) {
-    ripples(ctx,t,[[35,117,25],[74,123,24],[120,120,18]],'#bcc4c4');
+  campfire(ctx,t,winter) {
+    if(!winter)ripples(ctx,t,[[35,117,25],[74,123,24],[120,120,18]],'#bcc4c4');
     warm(ctx,t,[[109,144,3,6],[106,150,6,2]]);
     for(let i=0;i<4;i++){
       const p=cycle(t,.28+i*.025,i*.237);
@@ -84,10 +84,10 @@ const scenes = {
         143-Math.floor(p*28),1,1,.62*fade(p));
     }
   },
-  veranda(ctx,t) {
+  veranda(ctx,t,winter) {
     const bulbs=[22,44,145,160].map(x=>[x,59+Math.round(10*Math.sin(Math.PI*(x-12)/157)),1,2]);
     warm(ctx,t,bulbs);
-    ripples(ctx,t,[[66,122,16],[91,123,17]],'#dab9a2');
+    if(!winter)ripples(ctx,t,[[66,122,16],[91,123,17]],'#dab9a2');
     steam(ctx,t,107,137);
   },
   winterVillage(ctx,t,winter) {
@@ -104,7 +104,7 @@ const scenes = {
 export function drawHubAmbient(ctx, scene, seconds,{winter=WINTER_EDITION}={}) {
   ctx.clearRect(0,0,180,380);
   scenes[scene]?.(ctx,seconds,winter);
-  if(winter){const zones={cabin:[[14,57,87,54,10]],cafe:[[0,0,180,158,24]],campfire:[[0,0,180,162,20]],veranda:[[20,68,135,58,13]],winterVillage:[[0,0,180,163,25]]};const mask=scene==='cabin'?(x,y)=>!(x>=44&&x<47)&&!(x>=72&&x<75):null;paintSnowField(ctx,seconds,zones[scene]||[],{seed:7,mask});}
+  if(winter){const zones={cabin:[[14,57,87,54,10]],cafe:[[0,0,180,158,24]],campfire:[[0,0,180,162,20]],veranda:[[20,68,135,58,13]],winterVillage:[[0,0,180,163,25]]};const mask=scene==='cabin'?(x,y)=>!(x>=44&&x<47)&&!(x>=74&&x<77)&&!(y>=81&&y<83):null;paintSnowField(ctx,seconds,zones[scene]||[],{seed:7,mask});}
   ctx.globalAlpha=1;
 }
 export function createHubAmbient(layer) {

@@ -41,7 +41,7 @@ import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=93';
 import { createWordPool } from './src/services/word-pool.js?v=82';
 import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=86';
 import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content-provider.js?v=82';
-import { createEntitlementService } from './src/services/entitlements.js?v=87';
+import { createEntitlementService } from './src/services/entitlements.js?v=97';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
 import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=97';
@@ -347,7 +347,11 @@ function transitionExtraTo(nextView,beforeArrive,allowNoJourney=false){
   if(fromId)concealExtra();
   if(toId&&!extraRuntime.has(toId))return;
   const targetPos=targetWorldForView(nextView),reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||appSettings.get().calmMotion||document.hidden;
-  const wantJourney=!reduced&&!allowNoJourney,routeId=toId||fromId;
+  // Browser history may jump directly between games. Scenic journeys are
+  // authored only between the actually selected hub and one destination.
+  const hubJourney=(view==='unify'&&Boolean(toId))||(nextView==='unify'&&Boolean(fromId));
+  if(!hubJourney&&!toId){commitScene(nextView,targetPos,beforeArrive);return;}
+  const wantJourney=hubJourney&&!reduced&&!allowNoJourney,routeId=toId||fromId;
   if(routeId&&!extraWorld.isReady(routeId,wantJourney)){
     cancelExtraPendingArt();const request={source:view,target:nextView,hint:null};extraPendingArt=request;
     request.hint=setTimeout(()=>{if(extraPendingArt===request)showToast('Открываем игру…');},220);
@@ -358,7 +362,7 @@ function transitionExtraTo(nextView,beforeArrive,allowNoJourney=false){
       transitionExtraTo(nextView,beforeArrive,!extraWorld.isReady(routeId,wantJourney));
     });return;
   }
-  if(reduced||allowNoJourney||(fromId&&toId)) {commitScene(nextView,targetPos,beforeArrive);return;}
+  if(!hubJourney||reduced||allowNoJourney||(fromId&&toId)) {commitScene(nextView,targetPos,beforeArrive);return;}
   const kind=toId||fromId,change={extra:true,nextView,targetPos,beforeArrive,kind,timer:null,handoffRaf:0,applied:false,keyboardFocus:root.contains(document.activeElement)&&Boolean(document.activeElement?.matches?.(':focus-visible'))};
   const complete=()=>{if(pendingScene===change)finishSceneImmediately({reveal:true});};
   const started=extraWorld.travel({fromId,toId,returning:!toId,duration:EXTRA_ROUTE_DURATION,onProgress:p=>{

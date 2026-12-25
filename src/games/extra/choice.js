@@ -1,7 +1,7 @@
 import {esc} from '../../ui/dom.js?v=93';
 import cards from '../../data/extra/choice.js?v=97';
 const cardById=new Map(cards.map(c=>[c.id,c]));
-const topics={all:'Все темы',fantasy:'Фантазия',adventure:'Приключения',everyday:'На каждый день',funny:'С улыбкой'};
+const topics={all:'Все темы',funny:'С улыбкой',adventure:'Приключения',fantasy:'Фантазия'};
 const categories=Object.keys(topics),options=['a','b'];
 const ids=ctx=>[...new Set((ctx?.players||[]).map(p=>p?.id).filter(x=>typeof x==='string'&&x))];
 const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&new Set(a).size===a.length&&a.every(id=>b.includes(id));
@@ -16,7 +16,9 @@ function validate(s,ctx){
  if(s.used.length>pool.length||new Set(s.used).size!==s.used.length||s.used.some(id=>!pool.includes(id)))return false;
  if(s.phase==='setup')return s.total===0&&s.order.length===0&&s.cardId===null&&s.used.length===0&&s.selected===null;
  if(s.phase==='finished')return s.total>0&&s.order.length===0&&s.cardId===null&&s.used.length===0&&s.selected===null;
- return s.phase==='play'&&s.total>=1&&ids(ctx).length>=2&&same(s.order,ids(ctx))&&pool.includes(s.cardId)&&s.used.includes(s.cardId)&&(s.selected===null||options.includes(s.selected));
+ const active=s.total>=1&&ids(ctx).length>=2&&same(s.order,ids(ctx))&&pool.includes(s.cardId)&&s.used.includes(s.cardId);
+ if(s.phase==='result')return active&&s.selected===null&&s.used.length===pool.length;
+ return s.phase==='play'&&active&&(s.selected===null||options.includes(s.selected));
 }
 function draw(s,ctx){
  const pool=scoped(s.category);let used=s.used,candidates=pool.filter(x=>!used.includes(x)&&x!==s.cardId);
@@ -35,7 +37,14 @@ function reduce(s,a={},ctx){
  }
  if(s.phase==='play'){
   if(a.type==='pick'&&options.includes(a.value))return {...s,selected:s.selected===a.value?null:a.value};
-  if(a.type==='next'&&s.total<100000&&String(a.value??s.cardId)===s.cardId)return draw(s,ctx);
+  if(a.type==='next'&&s.total<100000&&String(a.value??s.cardId)===s.cardId){
+   if(s.used.length===scoped(s.category).length)return {...s,phase:'result',selected:null};
+   return draw(s,ctx);
+  }
+  if(a.type==='finish')return {...base(s.category),phase:'finished',total:s.total};
+ }
+ if(s.phase==='result'){
+  if(a.type==='new-cycle'&&s.total<100000)return draw({...s,used:[]},ctx);
   if(a.type==='finish')return {...base(s.category),phase:'finished',total:s.total};
  }
  if(s.phase==='finished'&&a.type==='restart')return base(s.category);
@@ -49,7 +58,8 @@ function view(s,ctx){
   const card=cardById.get(s.cardId);
   return {title:'Что бы ты выбрал?',body:'<p class="extra-stat">Карточка '+s.total+'</p><div class="extra-grid" style="grid-template-columns:minmax(0,1fr)">'+btn('pick',card.a,'extra-choice extra-card',{value:'a',pressed:s.selected==='a'})+'<p class="extra-stat">или</p>'+btn('pick',card.b,'extra-choice extra-card',{value:'b',pressed:s.selected==='b'})+'</div>',footer:'<div class="extra-grid">'+btn('next','Следующий вопрос','extra-primary',{value:s.cardId,disabled:s.total===100000})+btn('finish','Закончить')+'</div>'};
  }
+ if(s.phase==='result')return {title:'Все карточки сыграны',body:'<p class="extra-lead">В этой теме больше нет новых вопросов.</p><div class="extra-card">Карточек: '+s.total+'</div><p>В новом цикле прежние вопросы могут встретиться снова.</p>',footer:btn('new-cycle','Новый цикл','extra-primary',{disabled:s.total===100000})+btn('finish','Закончить')};
  return {title:'Итог игры',body:'<div class="extra-card">Карточек: '+s.total+'</div><p>Здесь нет правильных и неправильных ответов.</p>',footer:btn('restart','Сыграть снова','extra-primary')};
 }
-function render(state,ctx){const s=validate(state,ctx)?state:create(ctx);return {step:s.phase,...view(s,ctx)};}
+function render(state,ctx){const s=validate(state,ctx)?state:create(ctx);return {step:s.phase==='result'?'cycle':s.phase,...view(s,ctx)};}
 export default {id:'choice',title:'Что бы ты выбрал?',subtitle:'Два необычных варианта',minPlayers:2,rules:['Прочитайте оба необычных варианта вслух. Каждый выбирает, какой предпочёл бы, и объясняет свой ответ.','На телефоне можно отметить вариант, но это не голосование и очки не начисляются.','Когда обсудите, переходите к следующему вопросу или закончите.'],create,reduce,render,validate,conceal};

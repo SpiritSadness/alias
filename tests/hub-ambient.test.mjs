@@ -78,6 +78,6 @@ test('cafe rain covers the entire exposed sky and air column over time',()=>{
 // remains under its original regression above (no reduced assertions).
 test('winter field moves everywhere outdoors and only within clipped indoor zones',()=>{
  const fields={};
- for(const scene of scenes){const changed=new Set();const bins=new Set();for(let i=0;i<=480;i++){const out=[];const ctx={clearRect(){},fillRect(x,y,w,h){out.push([x,y,w,h,this.fillStyle,this.globalAlpha]);assert.ok(x>=0&&y>=0&&x+w<=180&&y+h<=380);if(['#f4f1e7','#cedee6'].includes(this.fillStyle)){bins.add(Math.floor(x/15)+'/'+Math.floor(y/15));assert.ok(scene!=='cabin'||x>=14&&x<101&&y>=57&&y<111);}}};drawHubAmbient(ctx,scene,i*.04,{winter:true});changed.add(JSON.stringify(out));}assert.ok(changed.size>250,scene);fields[scene]=bins;}
+ for(const scene of scenes){const changed=new Set();const bins=new Set();for(let i=0;i<=480;i++){const out=[];const ctx={clearRect(){},fillRect(x,y,w,h){out.push([x,y,w,h,this.fillStyle,this.globalAlpha]);assert.ok(x>=0&&y>=0&&x+w<=180&&y+h<=380);if(['#f4f1e7','#cedee6'].includes(this.fillStyle)){bins.add(Math.floor(x/15)+'/'+Math.floor(y/15));assert.ok(scene!=='cabin'||x>=14&&x<101&&y>=57&&y<111&&!(x>=44&&x<47)&&!(x>=74&&x<77)&&!(y>=81&&y<83));}}};drawHubAmbient(ctx,scene,i*.04,{winter:true});changed.add(JSON.stringify(out));}assert.ok(changed.size>250,scene);fields[scene]=bins;}
  for(const scene of ['cafe','campfire','winterVillage'])for(let x=0;x<12;x++)for(let y=0;y<10;y++)assert.ok(fields[scene].has(x+'/'+y),scene+' gap '+x+'/'+y);
 });

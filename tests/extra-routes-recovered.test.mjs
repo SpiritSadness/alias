@@ -1,0 +1,7 @@
+import {test} from 'node:test';import assert from'node:assert/strict';import fs from'node:fs/promises';import {extraRouteFrame,EXTRA_ROUTE_DURATION} from '../src/ui/extra-world.js';import {EXTRA_META} from '../src/games/extra/meta.js';
+const profiles=JSON.parse(await fs.readFile(new URL('../assets/extra/routes/route-layers.json',import.meta.url)));
+test('all eight authored routes have distinct moving landmarks, exclusive source handoff, and reversible exact endpoints',()=>{
+ assert.equal(EXTRA_ROUTE_DURATION,1750);const vectors=new Set();for(const {id} of EXTRA_META){const s=profiles[id];assert.equal(s.layers.length,4);vectors.add(JSON.stringify(s.layers.map(l=>[l.dx,l.dy,l.scale,l.range])));const profile={hubRange:s.hubRange,motion:s.layers,palette:s.palette};for(let k=0;k<=1000;k++){const p=k/1000,a=extraRouteFrame(p,false,profile),b=extraRouteFrame(1-p,true,profile);assert.ok(Math.abs(a.q-b.q)<1e-10);for(const field of ['hub','base','weather','outdoorSnow'])assert.ok(Math.abs(a[field]-b[field])<1e-10);assert.ok(a.opacity.slice(1).every(o=>o<.001)||a.hub<.05,id+' mixed recognizable structures');for(const v of [...a.arrival,...a.opacity])assert.ok(v>=0&&v<=1);}
+ const start=extraRouteFrame(0,false,profile),end=extraRouteFrame(1,false,profile);assert.equal(start.hub,1);assert.equal(end.hub,0);assert.equal(end.exact,true);assert.ok(end.arrival.every(x=>x===1));assert.ok(s.layers.slice(1).some(l=>l.dx||l.dy||l.scale!==1));}
+ assert.equal(vectors.size,8,'No generic replacement journey');
+});

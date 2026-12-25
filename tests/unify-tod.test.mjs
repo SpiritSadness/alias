@@ -428,7 +428,7 @@ test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Da
     companyPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
   });
   assert.match(hubHtml, /Об Игролампе/);
-  assert.match(hubHtml, /Четыре игры для компании на одном телефоне/);
+  assert.match(hubHtml, /12 игр для компании на одном телефоне/);
   assert.match(hubHtml, /class="unify-company-bar"[^>]*data-action="open-company"/);
   assert.match(hubHtml, /Саша, Катя/);
   assert.match(hubHtml, /2 игрока · Изменить/);

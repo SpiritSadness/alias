@@ -41,7 +41,7 @@ try{
   if(!before){
    assert.equal(await about.locator('details[open]').count(),0);
    const main=await about.innerText();
-   assert.match(main,/Четыре игры для компании/);assert.doesNotMatch(main,/честный офлайн|игровой хаб|не вбивая|назойливых/i);
+   assert.match(main,/12 игр для компании/);assert.doesNotMatch(main,/честный офлайн|игровой хаб|не вбивая|назойливых/i);
    assert.equal(main.includes('дождитесь загрузки'),!native);
    await about.getByText('Как играть без интернета',{exact:true}).click();
    await about.getByText(/Чтобы загрузить дополнительные карточки/).waitFor();
