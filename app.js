@@ -3,7 +3,7 @@ import { MENU_MUSIC_TRACKS } from './src/services/menu-music-tracks.js?v=93';
 import { finishStartup } from './startup.js?v=90';
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
 import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=92';
-import { renderDanetkiView } from './src/ui/danetki-view.js?v=98';
+import { renderDanetkiView } from './src/ui/danetki-view.js?v=99';
 import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=95';
 import { readHistoryFile } from './history.js?v=82';
 import { createAliasFamilyGuard } from './src/services/family-policy.js?v=82';
@@ -44,16 +44,16 @@ import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content
 import { createEntitlementService } from './src/services/entitlements.js?v=97';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=98';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=99';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=93';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=98';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=99';
 import { findGameByOpenAction, findGameByView, resolveWorldPosForView } from './src/games/registry.js?v=97';
 import {extraIdForView,isExtraView,EXTRA_META} from './src/games/extra/meta.js?v=97';
 import {EXTRA_MODULES} from './src/games/extra/modules.js?v=98';
 import {createExtraRuntime,EXTRA_STORAGE_PREFIX} from './src/games/extra/runtime.js?v=97';
 import {buildCompanySeats} from './src/services/company-roster.js?v=82';
 import {createExtraWorld,EXTRA_ROUTE_DURATION} from './src/ui/extra-world.js?v=97';
-import {renderExtraView,updateExtraClock,bindExtraViewport,collectExtraFields,restoreExtraFields} from './src/ui/extra-view.js?v=98';
+import {renderExtraView,updateExtraClock,bindExtraViewport,collectExtraFields,restoreExtraFields} from './src/ui/extra-view.js?v=99';
 import {WINTER_EDITION} from './src/services/season.js?v=97';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
@@ -61,12 +61,12 @@ import { createGameStore } from './src/services/game-store.js?v=93';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=98';
+} from './src/controllers/setup-actions.js?v=99';
 import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=98';
 import { renderHomeView } from './src/ui/home-view.js?v=98';
 import { renderStatsView } from './src/ui/stats-view.js?v=98';
 import { renderWordsView } from './src/ui/words-view.js?v=98';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=98';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=99';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
