@@ -5838,7 +5838,9 @@ dialog:is(#unify-info-dialog,#unify-privacy-dialog) {
 #unify-info-dialog .unify-privacy-link {display:inline-block;align-content:center;max-inline-size:100%;min-block-size:48px;font-size:.875rem;overflow-wrap:anywhere;}
 #unify-info-dialog #unify-install-panel :is(p,.install-hint) {font-size:.875rem;line-height:1.4;overflow-wrap:break-word;}
 #unify-info-dialog #unify-install-panel :is(.install-link,.install-dismiss) {min-block-size:48px;}
+#unify-privacy-dialog > h3 {margin:0 0 .45rem;font-size:1.3rem;}
 #unify-privacy-dialog .unify-privacy-content {font-size:.9375rem;line-height:1.5;}
+#unify-privacy-dialog .unify-privacy-content h1 {margin:.3rem 0 .65rem;font:700 1.12rem/1.3 var(--font-display);overflow-wrap:break-word;}
 #unify-privacy-dialog .unify-privacy-content :is(h2,h3){font:700 1.05rem/1.3 var(--font-display);color:#ffe49c;}
 #unify-privacy-dialog .unify-privacy-content :is(p,li){margin:.5rem 0;}
 #unify-privacy-dialog .unify-privacy-content code{overflow-wrap:anywhere;}
