@@ -21,7 +21,7 @@ const visible=(m,safe)=>{
  assert.ok(m.scroll.h>=36&&m.nav.h>=48&&m.start.h>=48&&m.docWidth<=m.width+1&&m.Y<=1,JSON.stringify(m));
 };
 try {
- for(const [w,h,zoom,safe] of [[320,568,100,0],[360,780,100,24],[393,873,100,24],[700,350,100,0],[320,640,200,0],[393,873,200,24]]){
+ for(const [w,h,zoom,safe] of [[320,568,100,0],[360,780,100,24],[393,873,100,24],[700,350,100,0],[320,568,200,0],[320,640,200,0],[393,873,200,24]]){
   const ctx=await browser.newContext({viewport:{width:w,height:h},isMobile:true,hasTouch:true,locale:'ru-RU',serviceWorkers:'block',reducedMotion:'reduce'});
   await ctx.route('**/*',r=>{
     const ru=new URL(r.request().url());if(ru.origin!==new URL(url).origin)return r.abort();
@@ -37,7 +37,9 @@ try {
   await tap('open-alias');await page.locator('#company-dialog[open]').waitFor();await tap('company-skip');await tap('new-game');await tap('setup-next');await settle();
   const initial=await read(page),coords=initial.buttons.map(b=>[b.x+b.w/2,b.y+b.h/2]);
   const snap=async label=>{if(dir){await settle();await page.screenshot({path:`${dir}/${w}x${h}-${zoom}-${label}.png`});}};
-  visible(initial,safe);await snap('classic');
+  visible(initial,safe);
+  if(!before && w===320 && h===568 && zoom===200) assert.ok(initial.scroll.h>=48,'Rule settings need a usable viewport above the fixed rail');
+  await snap('classic');
   let maximum=0;
   for(const [i,name] of [[1,'custom'],[0,'classic'],[1,'custom'],[0,'classic'],[1,'custom']]){
     if(before){await tap('set-mode',name);}

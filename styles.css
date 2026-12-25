@@ -5759,3 +5759,14 @@ dialog.never-narrator-dialog {
 .app-shell.setup-very-short:has(>.setup-wizard) .setup-wizard > .board-wrap.is-rules { flex:none; }
 .app-shell.setup-very-short:has(>.setup-wizard) .is-rules .wizard-panel { flex:none; }
 .app-shell.setup-very-short:has(>.setup-wizard) .is-rules .wizard-scroll { flex:none; }
+
+/* On a short phone with large system text, keep the two rule presets in
+   one row. Both complete labels and their descriptions remain visible; only
+   the decorative padding changes. Reserve room for the scrollable options. */
+@media (max-height:650px) {
+  @container alias-setup (max-width:12rem) {
+    .setup-wizard .rules-mode-rail .mode-grid { display:grid; gap:4px; margin-bottom:4px; }
+    .setup-wizard .rules-mode-rail .mode-card { padding:3px 4px; line-height:1.15; }
+    .setup-wizard .rules-mode-rail .setup-section-title { margin-bottom:4px; }
+  }
+}
