@@ -163,7 +163,8 @@ export function renderTodCustomModal({ heat = 'party', customCards = [], draftKi
 
 export function renderUnifyInfoDialog(installHtml = '', native = Boolean(globalThis.window?.Capacitor?.isNativePlatform?.())) {
   return `<dialog class="unify-dialog" id="unify-info-dialog" aria-labelledby="unify-info-title">
-    <h3 id="unify-info-title" style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">Об Игролампе</h3>
+    <h3 id="unify-info-title" tabindex="-1" autofocus style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">Об Игролампе</h3>
+    <div class="unify-service-scroll">
     <div class="unify-about-list">
       <p>12 игр для компании на одном телефоне. Имена можно ввести один раз для всех игр.</p>
       <p>Регистрация не нужна. ${native ? 'Встроенные игры работают без интернета.' : 'Для игры без сети сначала откройте Игролампу с интернетом и дождитесь загрузки.'}</p>
@@ -171,6 +172,7 @@ export function renderUnifyInfoDialog(installHtml = '', native = Boolean(globalT
       <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" data-action="open-privacy">Политика конфиденциальности</a></p>
     </div>
     <div id="unify-install-panel">${installHtml}</div>
+    </div>
     <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Закрыть</button>
   </dialog>
   <dialog class="unify-dialog unify-service-dialog" id="unify-privacy-dialog" aria-labelledby="unify-privacy-title">
