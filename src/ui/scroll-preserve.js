@@ -1,4 +1,4 @@
-const SCROLL_SELECTORS = ['.unify-game-cards','.extra-stage','.extra-body','.wizard-panel', '.wizard-scroll', '.library-panel', '.word-review-list', '.alias-review-content', '.category-options', '.dan-dossier', '.dan-paper'];
+const SCROLL_SELECTORS = ['.unify-game-cards','.extra-stage','.extra-body','.setup-wizard','.wizard-panel', '.wizard-scroll', '.library-panel', '.word-review-list', '.alias-review-content', '.category-options', '.dan-dossier', '.dan-paper'];
 const DETAILS_SELECTORS = ['.setup-more', '.review-box', '.last-history', '.round-history'];
 
 /** Compute a stable screen identifier so same-screen re-renders preserve scroll while navigation resets to top. */
@@ -15,7 +15,11 @@ export function captureUiViewport(root, win = globalThis.window) {
   const containers = {};
   for (const sel of SCROLL_SELECTORS) {
     const el = root.querySelector?.(sel);
-    if (el) containers[sel] = { top: el.scrollTop || 0, left: el.scrollLeft || 0 };
+    if (el) {
+      const limit=Math.max(0,el.scrollHeight-el.clientHeight);
+      containers[sel] = {top:el.scrollTop||0,left:el.scrollLeft||0};
+      if(sel==='.extra-stage'&&limit>4&&limit-el.scrollTop<3)containers[sel].bottomAnchored=true;
+    }
   }
   const openDetails = {};
   for (const sel of DETAILS_SELECTORS) {
@@ -44,7 +48,7 @@ export function restoreUiViewport(root, snapshot, { sameScreen = false, revealSe
   for (const [sel, pos] of Object.entries(snapshot.containers || {})) {
     const el = root.querySelector?.(sel);
     if (el) {
-      el.scrollTop = pos.top;
+      el.scrollTop = pos.bottomAnchored ? Math.max(0,el.scrollHeight-el.clientHeight) : pos.top;
       el.scrollLeft = pos.left;
     }
   }

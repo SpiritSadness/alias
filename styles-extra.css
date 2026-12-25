@@ -126,15 +126,15 @@ html[data-large-cards=true] .extra-card{font-size:clamp(1.38rem,5.58vw,2.045rem)
    text), the fixed body/rail cannot show every word and hit target at once.
    Keep the shared header and one complete, internally scrolling table;
    never shrink fonts, hide an action, or split a normal button word. */
-.app-shell.extra-large-narrow .extra-stage{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;justify-content:flex-start;flex:1 1 0;min-height:0;padding-bottom:7px;scrollbar-width:thin;scrollbar-color:var(--extra-tone) transparent;}
-.app-shell.extra-large-narrow .extra-panel{flex:0 0 auto;height:auto;max-height:none;min-height:0;overflow:visible;gap:10px;padding:12px 10px 15px;}
+.app-shell.extra-large-narrow .extra-stage{display:block;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;justify-content:flex-start;flex:1 1 0;min-height:0;padding-bottom:7px;scrollbar-width:thin;scrollbar-color:var(--extra-tone) transparent;}
+.app-shell.extra-large-narrow .extra-panel{display:block;flex:0 0 auto;height:auto;max-height:none;min-height:0;overflow:visible;gap:10px;padding:12px 10px 15px;}
 .app-shell.extra-large-narrow .extra-panel-heading{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:8px;padding:2px 3px 8px;}
 .app-shell.extra-large-narrow .extra-panel-heading>img{display:block;width:32px;height:32px;}
 .app-shell.extra-large-narrow .extra-panel-heading>div{min-width:0;}
 .app-shell.extra-large-narrow .extra-kicker{display:block;overflow-wrap:break-word;hyphens:none;}
 .app-shell.extra-large-narrow .extra-panel-heading h1{overflow-wrap:break-word;text-wrap:normal;hyphens:none;}
 .app-shell.extra-large-narrow .extra-reset-link{display:block;grid-column:1/-1;justify-self:end;max-width:100%;margin-left:0;min-height:48px;overflow-wrap:break-word;white-space:normal;text-align:right;}
-.app-shell.extra-large-narrow .extra-body{flex:0 0 auto;min-height:112px;max-height:none;overflow:visible;justify-content:flex-start;}
+.app-shell.extra-large-narrow .extra-body{flex:none;height:auto;min-height:112px;max-height:none;overflow:visible;justify-content:flex-start;margin-block:10px;}
 .app-shell.extra-large-narrow .extra-footer,.app-shell.extra-large-narrow .extra-dialog-footer{display:grid;grid-template-columns:minmax(0,1fr);}
 .app-shell.extra-large-narrow .extra-grid{grid-template-columns:minmax(0,1fr);}
 .app-shell.extra-large-narrow .extra-picks .extra-grid{grid-template-columns:repeat(3,minmax(0,1fr));}

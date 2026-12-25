@@ -5156,6 +5156,8 @@ html.roster-open #hub-backdrop :is(img,canvas){object-position:50% var(--roster-
    thumb-reachable section/action rail. Short pages reveal the scenery above;
    long pages never displace the tabs or the safe bottom touch area. */
 .app-shell:has(>.setup-wizard) {
+  --setup-safe-top:env(safe-area-inset-top,0px);
+  --setup-safe-bottom:env(safe-area-inset-bottom,0px);
   min-height: 0;
   height: 100dvh;
   max-height: 100dvh;
@@ -5770,3 +5772,13 @@ dialog.never-narrator-dialog {
     .setup-wizard .rules-mode-rail .setup-section-title { margin-bottom:4px; }
   }
 }
+
+/* If narrow large-type AND real system safe-area insets leave less than a
+   readable setup body, use the same accessible whole-card scrolling mode
+   consistently for all three tabs. No ordinary rail or font is changed. */
+.app-shell.setup-safe-large:has(>.setup-wizard) .setup-wizard{display:block;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;}
+.app-shell.setup-safe-large .setup-wizard>.board-wrap,.app-shell.setup-safe-large .wizard-panel,.app-shell.setup-safe-large .wizard-scroll{display:block;height:auto;max-height:none;min-height:0;overflow:visible;}
+.app-shell.setup-safe-large .setup-wizard .mode-grid,.app-shell.setup-safe-large .setup-wizard .rules-mode-rail .mode-grid{display:grid;grid-template-columns:minmax(0,1fr);}
+.app-shell.setup-safe-large .setup-wizard .stardew-tabs{grid-template-columns:repeat(2,minmax(0,1fr));}
+.app-shell.setup-safe-large .setup-wizard .stardew-tabs>.tab-item:first-child{grid-column:1/-1;}
+.app-shell.setup-safe-large .setup-wizard .stardew-tabs>.tab-item{overflow-wrap:break-word;hyphens:none;text-wrap:normal;}

@@ -660,7 +660,7 @@ function bindActiveInteractiveElements() {
     let revealFrame = 0;
     const revealEditedField = () => {
       const field = document.activeElement;
-      const scroller = field?.closest('.wizard-scroll');
+      const scroller = field?.closest(root.classList.contains('setup-very-short')?'.setup-wizard':'.wizard-scroll');
       if (scroller) {
         const a = field.getBoundingClientRect(), b = scroller.getBoundingClientRect();
         if (a.bottom > b.bottom - 4) scroller.scrollTop += a.bottom - b.bottom + 4;
@@ -670,7 +670,11 @@ function bindActiveInteractiveElements() {
     const updateSetupViewport = () => {
       const height = vv && Math.abs((vv.scale || 1) - 1) < .02 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
       root.style.setProperty('height', `${Math.floor(height)}px`);
-      root.classList.toggle('setup-very-short', height < 300);
+      const style=getComputedStyle(root),rem=Number.parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
+      const safe=(Number.parseFloat(style.getPropertyValue('--setup-safe-top'))||0)+(Number.parseFloat(style.getPropertyValue('--setup-safe-bottom'))||0);
+      const safeLarge=root.clientWidth/rem<11.5&&height<600&&safe>=16;
+      root.classList.toggle('setup-safe-large',safeLarge);
+      root.classList.toggle('setup-very-short', height < 300||safeLarge);
       root.classList.toggle('setup-compact-roster', height < 500 && Number(draft.setupStep || 0) === 0);
       cancelAnimationFrame(revealFrame);
       // Resize notifications can precede the WebView's final layout. Read the
@@ -689,7 +693,7 @@ function bindActiveInteractiveElements() {
       // compact layout and flash the ordinary padding for a frame.
       if (view !== 'setup') {
         root.style.removeProperty('height');
-        root.classList.remove('setup-very-short', 'setup-compact-roster');
+        root.classList.remove('setup-very-short', 'setup-compact-roster','setup-safe-large');
       }
     });
   }
