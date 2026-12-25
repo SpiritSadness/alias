@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { startDistServer, findChromeExecutable } from './e2e-smoke.mjs';
+import {WINTER_EDITION} from '../src/services/season.js';
+const selectedArt=WINTER_EDITION?'**/assets/hub-winter/*.webp':'**/assets/hub/*.webp';
 
 const { server, url } = await startDistServer();
 let browser;
@@ -35,7 +37,7 @@ try {
       requestAnimationFrame(sample);
     });
     let requests=0;
-    await context.route('**/assets/hub/*.webp',async route=>{
+    await context.route(selectedArt,async route=>{
       requests++;
       await new Promise(resolve=>setTimeout(resolve,delay));
       if(failure) await route.abort(); else await route.continue();
@@ -65,7 +67,9 @@ try {
   }
   // Direct game restore must prepare the same artwork before accepting input.
   const restored = await browser.newContext({viewport:{width:393,height:873},isMobile:true,hasTouch:true,locale:'ru-RU',serviceWorkers:'block',reducedMotion:'reduce'});
-  await restored.route('**/assets/hub/*.webp',async route=>{
+  let restoredRequests=0;
+  await restored.route(selectedArt,async route=>{
+    restoredRequests++;
     await new Promise(resolve=>setTimeout(resolve,700));await route.continue();
   });
   const gamePage=await restored.newPage();
@@ -76,6 +80,7 @@ try {
   await gamePage.locator('[data-action=back-unify]:visible').first().click();
   await gamePage.waitForFunction(()=>!document.querySelector('#hub-backdrop').hidden);
   assert.equal(await gamePage.locator('#hub-backdrop').getAttribute('data-art-ready'),'decoded');
+  assert.equal(restoredRequests,1,'Direct restored game must really request the selected seasonal plate exactly once');
   await restored.close();
   console.log('PASS direct game restore preloads hub before the first return');
 
