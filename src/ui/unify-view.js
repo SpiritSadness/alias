@@ -177,7 +177,7 @@ export function renderUnifyInfoDialog(installHtml = '', native = Boolean(globalT
   </dialog>
   <dialog class="unify-dialog unify-service-dialog" id="unify-privacy-dialog" aria-labelledby="unify-privacy-title">
     <h3 id="unify-privacy-title" tabindex="-1" autofocus>Политика конфиденциальности</h3>
-    <article class="unify-privacy-content unify-service-scroll" style="overflow:auto;max-height:62dvh;overscroll-behavior:contain" aria-live="polite"></article>
+    <article class="unify-privacy-content unify-service-scroll" aria-live="polite"></article>
     <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Назад</button>
   </dialog>`;
 }
