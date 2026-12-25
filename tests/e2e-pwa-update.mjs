@@ -22,7 +22,7 @@ if(base===current){
  }
  future.set('sw.js',Buffer.from(advance(base.sw).replace(/^const INTEGRITY = .*; \/\/ generated/m,'const INTEGRITY = '+JSON.stringify(hashes)+'; // generated')));
 }
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.ogg':'audio/ogg','.wav':'audio/wav','.txt':'text/plain'};
 let released=false,broken=false,corruptServed=0;
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1'),name=u.pathname.slice(1)||'index.html';
  const b=(released?future:original).get(name);
@@ -71,10 +71,21 @@ try{
  await apply();await waitHelp('Сначала завершите');assert.equal(await version(),ver);
  await click('pause-timer');await p.locator('[data-action=resume-timer]').waitFor();
  const old=await turn();
+ // The latest scene mixer must have a real decoded recording (not a failed
+ // audio MIME or mocked player), so this exercises the incumbent decoder
+ // lifecycle during update. Historical predecessors may not play in-game.
+ const activeAudio=()=>[...document.querySelectorAll('audio[data-menu-music]')].find(a=>!a.paused&&!a.error&&a.readyState>=2&&a.currentTime>.1&&a.volume>0)?.currentSrc;
+ let recording;
+ if(base===current){await p.waitForFunction(activeAudio);recording=await p.evaluate(activeAudio);}
  await p.evaluate(()=>{window.originalTxn=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(){throw new DOMException('synthetic','InvalidStateError')}});
  await apply();await waitHelp('Обновление отложено');assert.equal(await version(),ver);
  assert.equal(await p.locator('#app').evaluate(e=>e.inert),false);
  await p.evaluate(()=>{IDBDatabase.prototype.transaction=window.originalTxn});
+ if(recording){
+   // Refusal must release both decoders and softly recover the same recording,
+   // not clear settings, leave the player muted or restart a different scene.
+   await p.waitForFunction(src=>[...document.querySelectorAll('audio[data-menu-music]')].some(a=>a.currentSrc===src&&!a.paused&&!a.error&&a.readyState>=2&&a.volume>0),recording);
+ }
  // Everything required for explicit update is in the two already verified builds.
  await ctx.setOffline(true);await apply();await p.waitForFunction(v=>document.querySelector('meta[name=unify-build]')?.content===v,next,{timeout:15000});
  await p.locator('[data-action=resume-timer]').waitFor();const restored=await turn();

@@ -1,4 +1,4 @@
-import { createMenuPlaylist } from './src/services/menu-playlist.js?v=98';
+import { createMenuPlaylist } from './src/services/menu-playlist.js?v=99';
 import { MENU_MUSIC_TRACKS } from './src/services/menu-music-tracks.js?v=93';
 import { finishStartup } from './startup.js?v=90';
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
@@ -1857,7 +1857,7 @@ async function init() {
       }
     }, {
       safe: safeToUpdate,
-      lock(flag){updateLock=flag;root.inert=flag;},
+      lock(flag){updateLock=flag;root.inert=flag;menuMusic.suspendForUpdate(flag);},
       checkpoint:async()=>{
         appSettings.syncFamilyFromStorage();
         const family=appSettings.confirmedFamilyForReload(),manual=appSettings.readOfflineOnly();

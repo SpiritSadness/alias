@@ -8,8 +8,8 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
   const unique = [...new Map(tracks.filter(t => t && t.license === 'CC0-1.0' && localRecording.test(t.src)).map(t=>[t.src,t])).values()];
   const state = {scene:null,visible:true,enabled:true,sound:true,master:70,music:40,quiet:false};
   const slots=[], sceneTracks=new Map(), positions=new Map(), failed=new Set();
-  let bag=[], last=null, allowed=false, blocked=false, fade=null;
-  const wanted = () => Boolean(unique.length && allowed && state.scene && state.visible && state.enabled && state.sound && state.master && state.music);
+  let bag=[], last=null, allowed=false, blocked=false, fade=null,suspended=false;
+  const wanted = () => Boolean(!suspended && unique.length && allowed && state.scene && state.visible && state.enabled && state.sound && state.master && state.music);
   const volume = () => .65*(state.master/100)**2*(state.music/100)*(state.quiet ? .40 : state.scene==='hub' ? 1 : .72);
   const running = s => s && !s.pending && !s.media.paused;
   function cancelFade(){if(fade?.id!=null)cancelFrame?.(fade.id);fade=null;}
@@ -154,6 +154,20 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
     },
     // Must be called from a real user gesture, never during startup.
     unlock(){allowed=true;blocked=false;if(failed.size===unique.length){failed.clear();bag=[];}reconcile();},
+    // Pausing alone keeps media fetches/decoders owned by the incumbent
+    // service worker. Explicitly unload both sources before skipWaiting;
+    // otherwise a paused Alias update can wait forever for that worker.
+    // This is temporary only: saved position, scene, settings and gesture
+    // permission remain intact; a refused update softly restores playback.
+    suspendForUpdate(flag){
+      if(suspended===flag)return;suspended=flag;
+      if(!flag){reconcile();return;}
+      cancelFade();
+      for(const s of slots){
+        silence(s);s.pending=null;s.track=null;s.retired=false;
+        s.media.removeAttribute?.('src');s.media.load?.();
+      }
+    },
     get available(){return unique.length>0;},
     stop(){state.scene=null;silenceAll();}
   };

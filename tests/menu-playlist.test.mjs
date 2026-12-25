@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {createMenuPlaylist} from '../src/services/menu-playlist.js';
-class FakeMedia extends EventTarget{constructor(){super();this.paused=true;this.volume=0;this.src='';this.playCount=0;this.pauseCount=0;}play(){this.paused=false;this.playCount++;return Promise.resolve();}pause(){this.paused=true;this.pauseCount++;}}
+class FakeMedia extends EventTarget{constructor(){super();this.paused=true;this.volume=0;this.src='';this.playCount=0;this.pauseCount=0;}play(){this.paused=false;this.playCount++;return Promise.resolve();}pause(){this.paused=true;this.pauseCount++;}removeAttribute(name){if(name==='src')this.src='';}load(){this.paused=true;this.loadCount=(this.loadCount||0)+1;}}
 const track=(id)=>({src:'./assets/menu-music/mock-'+id+'.ogg',license:'CC0-1.0'});
 const settle=async()=>{await Promise.resolve();await Promise.resolve();};
 test('Empty or remote/protected references do not create or start media',()=>{
@@ -74,4 +74,20 @@ test('Delayed decoder from cancelled world never becomes audible, newest scene r
  p.set({scene:'hub'});assert.ok(!first.paused);
  finish();await settle();await settle();assert.ok(media[1].paused&&media[1].volume===0&&!first.paused);
  p.set({scene:'danetki'});p.set({visible:false});finish();await settle();assert.ok(media.every(x=>x.paused&&x.volume===0));
+});
+
+// The result of a deferred in-place PWA update must not alter preferences or
+// lose the world's position. Both incumbent media transports are detached.
+test('PWA update suspends and unloads both decoders, even during trusted gestures; refusal restores the latest world position',async()=>{
+ const {p,media,step,settleMs}=mixer();p.set({scene:'hub'});p.unlock();await settleMs();
+ p.set({scene:'alias'});await settle();step(500);assert.equal(media.length,2);
+ const alias=media[1],aliasSource=alias.src;alias.currentTime=21;
+ p.suspendForUpdate(true);assert.ok(media.every(m=>m.paused&&m.volume===0&&!m.src&&m.loadCount===1));
+ const plays=media.reduce((sum,m)=>sum+m.playCount,0);p.set({quiet:true});p.unlock();await settleMs();
+ assert.equal(media.reduce((sum,m)=>sum+m.playCount,0),plays);assert.ok(media.every(m=>!m.src));
+ p.suspendForUpdate(true);assert.ok(media.every(m=>m.loadCount===1));
+ p.suspendForUpdate(false);await settleMs();const live=media.find(m=>!m.paused);
+ assert.equal(live.src,aliasSource);assert.equal(live.currentTime,21);assert.ok(Math.abs(live.volume-.05096)<1e-9);
+ assert.equal(media.filter(m=>!m.paused).length,1);p.set({sound:false});p.suspendForUpdate(true);p.suspendForUpdate(false);await settleMs();
+ assert.ok(media.every(m=>m.paused&&m.volume===0&&!m.src));
 });
