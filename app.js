@@ -47,7 +47,7 @@ import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
 import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=97';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=93';
 import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=97';
-import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=97';
+import { findGameByOpenAction, findGameByView, resolveWorldPosForView } from './src/games/registry.js?v=97';
 import {extraIdForView,isExtraView,EXTRA_META} from './src/games/extra/meta.js?v=97';
 import {EXTRA_MODULES} from './src/games/extra/modules.js?v=97';
 import {createExtraRuntime,EXTRA_STORAGE_PREFIX} from './src/games/extra/runtime.js?v=97';
@@ -199,10 +199,20 @@ function targetWorldForView(nextView) {
   return resolveWorldPosForView(nextView);
 }
 
+let musicPageActive=true,musicSignalUntil=0;
 function syncMenuMusic() {
   if (!menuMusic.available) return;
-  const s = appSettings.get();
-  menuMusic.set({menu:view==='unify' && !worldTransitioning && !store.isStale() && document.documentElement.dataset.startup==='ready',visible:!document.hidden, enabled:s.musicEnabled, sound:isSoundEnabled(), master:s.masterVolume, music:s.musicVolume});
+  const s = appSettings.get(), game=store.getGame();
+  // Only a real game/world, not a modal, rule sheet, or intra-game screen,
+  // changes the recording. A pending world supplies the fade destination;
+  // cancellation returns to the current view through the same mixer.
+  const destination=pendingScene?.nextView||view;
+  const scene=findGameByView(destination)?.id||'hub';
+  const quiet=performance.now()<musicSignalUntil||(view==='game'&&['countdown','playing','lastWord','suddenWord'].includes(game?.phase)&&!game?.timer?.paused)||
+    (view==='tod-play'&&partyController.tod?.timerRunning)||
+    (isExtraView(view)&&extraRuntime.visible(extraIdForView(view))?.state?.clock?.deadline!=null);
+  menuMusic.set({scene:!store.isStale()&&document.documentElement.dataset.startup==='ready'?scene:null,
+    visible:musicPageActive&&!document.hidden, enabled:s.musicEnabled, sound:isSoundEnabled(), master:s.masterVolume, music:s.musicVolume,quiet:Boolean(quiet)});
 }
 function syncSystemRuntime() {
   const s = appSettings.get();
@@ -370,7 +380,7 @@ function transitionExtraTo(nextView,beforeArrive,allowNoJourney=false){
     if(p>=.81&&!change.prepared){change.prepared=true;extraWorld.show(toId);showHubBackdrop(!toId);}
   },onDone:complete});
   if(!started){commitScene(nextView,targetPos,beforeArrive);return;}
-  pendingScene=change;worldTransitioning=true;root.inert=true;menuMusic.stop();
+  pendingScene=change;worldTransitioning=true;root.inert=true;syncMenuMusic();
   root.classList.add('is-world-transitioning');document.body.dataset.sceneExtra='true';
   document.body.dataset.sceneDirection=toId?'enter':'return';document.body.dataset.sceneRoute=kind;
   document.body.classList.add('scene-switching','scene-camera-moving');
@@ -393,7 +403,7 @@ function transitionWorldTo(nextView,{durationMs=1350,beforeArrive=null}={}){
   const source=sceneWorld(view),target=sceneWorld(nextView),kind=target==='hub'?source:target;
   const change={nextView,targetPos,beforeArrive,kind,timer:null,handoffRaf:0,applied:false,keyboardFocus:root.contains(document.activeElement)&&Boolean(document.activeElement?.matches?.(':focus-visible'))};
   pendingScene=change;worldTransitioning=true;root.inert=true;
-  menuMusic.stop();
+  syncMenuMusic();
   const complete=()=>{if(pendingScene===change)finishSceneImmediately({reveal:true})};
   try{
     // Capture the real scene rectangle before the outgoing UI gets its old
@@ -589,6 +599,11 @@ function closeOverlay({ entire = false } = {}) {
   const dialog = [...root.querySelectorAll('dialog[open]')].at(-1);
   if (!dialog) return closeAliasReviewDrawer();
   const id = dialog.id;
+  if (id === 'unify-privacy-dialog') {
+    dialog.close();
+    root.querySelector('#unify-info-dialog[open] [data-action="open-privacy"]')?.focus({preventScroll:true});
+    return true;
+  }
   if (id === 'never-narrator-dialog') { partyController.cancelNeverNarratorSelection(); return true; }
   if (id === 'dan-dialog') {
     const prior=danetki.get().overlay;
@@ -1107,12 +1122,52 @@ function guardUnfinished(target,leave) {
   return false;
 }
 
+// The public standalone policy remains canonical. Read the same pinned local
+// document for the modal; copy only its static presentation tags, never scripts,
+// attributes or external links. No separate tab, duplicate policy, or music reset.
+let privacyDocument=null;
+function openPrivacyDialog(){
+  const dialog=root.querySelector('#unify-privacy-dialog');
+  if(!dialog||dialog.open)return;
+  dialog.showModal();
+  dialog.querySelector('#unify-privacy-title')?.focus({preventScroll:true});
+  const content=dialog.querySelector('.unify-privacy-content');
+  const renderPolicy=source=>{
+    if(!dialog.isConnected||!dialog.open)return;
+    const doc=new DOMParser().parseFromString(source,'text/html'), main=doc.querySelector('main');
+    if(!main||!main.querySelector('h2'))throw Error('missing-policy');
+    const tags=new Set(['H1','H2','H3','P','UL','OL','LI','STRONG','EM','CODE','HR','BR']);
+    function copy(node){
+      if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent);
+      if(!tags.has(node.tagName))return null;
+      const out=document.createElement(node.tagName.toLowerCase());
+      for(const child of node.childNodes){const safe=copy(child);if(safe)out.append(safe);}
+      return out;
+    }
+    const items=[...main.children].map(copy).filter(Boolean);
+    content.replaceChildren(...items);content.scrollTop=0;
+  };
+  const failed=()=>{
+    if(!dialog.isConnected||!dialog.open)return;
+    content.replaceChildren();
+    const p=document.createElement('p');p.textContent='Не удалось открыть документ. Можно открыть его отдельно.';
+    const a=document.createElement('a');a.href='./privacy.html';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Открыть политику конфиденциальности';
+    content.append(p,a);
+  };
+  content.textContent='Открываем документ…';
+  if(privacyDocument){try{renderPolicy(privacyDocument);}catch{failed();}return;}
+  void fetch('./privacy.html').then(r=>{if(!r.ok)throw Error('policy-unavailable');return r.text();})
+    .then(source=>{privacyDocument=source;renderPolicy(source);}).catch(failed);
+}
+
 async function handleAction(action, button, confirmedLeave=false) {
   if(sceneArrival)return;
   if(extraPendingArt)cancelExtraPendingArt();
   if(document.documentElement.dataset.startup!=='ready')return;
   if(!confirmedLeave && ['tod-back-setup','never-back-setup','back-unify'].includes(action) &&
     guardUnfinished(action,()=>handleAction(action,button,true))) return;
+  if(action==='open-privacy'){openPrivacyDialog();return;}
+  if(action==='close-dialog'&&button?.closest?.('#unify-privacy-dialog[open]')){closeOverlay();return;}
   const settingsDialog = button?.closest?.('#unify-settings-dialog[open]');
   if (settingsDialog && action === 'settings-section') {
     setSettingsPage(settingsDialog,button.dataset.section);
@@ -1124,6 +1179,7 @@ async function handleAction(action, button, confirmedLeave=false) {
     else if(!s.masterVolume || !s.effectsVolume) status.textContent='Громкость на нуле.';
     else {
       status.textContent='';button.disabled=true;
+      musicSignalUntil=performance.now()+1600;syncMenuMusic();setTimeout(syncMenuMusic,1650);
       try {status.textContent=await playSound('time')?'Сигнал таймера проигран.':'Звук сейчас недоступен.';}
       catch {status.textContent='Звук сейчас недоступен.';}
       finally {button.disabled=false;}
@@ -1313,7 +1369,7 @@ document.addEventListener('click', event => {
 
 root.addEventListener('click', event => {
   if (worldTransitioning || sceneArrival || document.documentElement.dataset.startup !== 'ready') { event.preventDefault(); return; }
-  if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog','dan-dialog','never-narrator-dialog'].includes(event.target.id)) {
+  if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-privacy-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog','dan-dialog','never-narrator-dialog'].includes(event.target.id)) {
     if (event.target.id === 'never-narrator-dialog' || event.target.matches('.custom-deck-dialog')) {
       const r=event.target.getBoundingClientRect();
       if (event.clientX>=r.left && event.clientX<=r.right && event.clientY>=r.top && event.clientY<=r.bottom) return;
@@ -1372,7 +1428,7 @@ root.addEventListener('click', event => {
 });
 
 root.addEventListener('cancel', event => {
-  if ((event.target.id === 'unify-settings-dialog' || event.target.id === 'dan-dialog' || event.target.id === 'never-narrator-dialog' || event.target.matches?.('.custom-deck-dialog'))) {
+  if ((event.target.id === 'unify-privacy-dialog' || event.target.id === 'unify-settings-dialog' || event.target.id === 'dan-dialog' || event.target.id === 'never-narrator-dialog' || event.target.matches?.('.custom-deck-dialog'))) {
     event.preventDefault();
     closeOverlay();
     return;
@@ -1464,7 +1520,7 @@ root.addEventListener('change', event => {
 setInterval(() => {
   const extraId=extraIdForView(view);
   if(extraId&&!worldTransitioning&&!document.hidden&&store.isReady()){updateExtraClock(root,extraRuntime.clock(extraId));if(extraRuntime.expired(extraId)){if(extraRuntime.dispatch('timeout',extraId)){playSound('time');triggerHaptic('tap');render(true);}}else if(extraRuntime.checkpoint(extraId))render(true);return;}
-  if (partyController.tickTimer(root)) return;
+  if (partyController.tickTimer(root)) {syncMenuMusic();return;}
   const game = store.getGame();
   if (view === 'game' && game?.phase === 'countdown') {
     if (document.hidden) return;
@@ -1526,8 +1582,8 @@ function concealDanetki() {
 window.addEventListener('blur',concealDanetki);
 window.addEventListener('blur',()=>{if(document.hidden)concealExtra();});
 window.addEventListener('pagehide',concealDanetki);
-window.addEventListener('pagehide',()=>menuMusic.stop());
-window.addEventListener('pageshow',syncMenuMusic);
+window.addEventListener('pagehide',()=>{musicPageActive=false;syncMenuMusic();});
+window.addEventListener('pageshow',()=>{musicPageActive=true;syncMenuMusic();});
 for(const type of ['click','keydown']) document.addEventListener(type,event=>{
   if(!menuMusic.available || !event.isTrusted || document.documentElement.dataset.startup!=='ready' || (type==='keydown' && (event.repeat || event.isComposing)))return;
   syncMenuMusic(); menuMusic.unlock();
