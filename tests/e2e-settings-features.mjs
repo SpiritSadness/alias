@@ -30,7 +30,18 @@ try {
     await open();await page('device');await page('type');await toggle('largeCards');await geom();await snap('type');await back();await page('motion');await toggle('calmMotion');await geom();await snap('motion');
     await toggle('calmMotion');await p.emulateMedia({reducedMotion:'reduce'});await d.locator('.sample-motion-calm.is-picked').waitFor();
     assert.equal(await d.locator('.system-motion-note').isVisible(),true);await toggle('calmMotion');await back();await back();
-    await page('game');await page('exit');await toggle('guardExit');await geom();await snap('exit');await back();await back();
+    await page('game');await page('exit');
+    const exitPanel=d.locator('[data-settings-panel=exit]'),help=exitPanel.locator('details');
+    assert.equal(await exitPanel.locator('[data-setting=guardExit]').getAttribute('aria-pressed'),'false');
+    assert.match(await exitPanel.locator('.setting-explain').textContent(),/без вопроса/);
+    assert.equal(await help.getAttribute('open'),null);
+    assert.equal(await help.locator('p').isVisible(),false);
+    assert.equal(await exitPanel.locator('.exit-sample').count(),0);
+    await geom();await snap('exit-off');await help.locator('summary').click();
+    assert.equal(await help.locator('p').isVisible(),true);assert.match(await help.locator('p').textContent(),/Остаться.*карточку и идущий таймер.*Выйти/);
+    await help.locator('summary').click();
+    await toggle('guardExit');assert.match(await exitPanel.locator('.setting-explain').textContent(),/Игра спросит/);
+    assert.equal(await help.getAttribute('open'),null);await geom();await snap('exit');await back();await back();
     await page('audio');const signal=()=>click('settings-signal'),out=d.locator('.signal-status');
     for(const [k,v] of [['masterVolume','40'],['effectsVolume','70']]){await d.locator('[data-volume='+k+']').fill(v);}
     const before=await p.evaluate(()=>window.osc.length);await signal();await out.getByText('Сигнал таймера проигран.').waitFor();assert.deepEqual(await p.evaluate(n=>window.osc.slice(n),before),['triangle','triangle','triangle','sine']);
@@ -43,8 +54,8 @@ try {
     const prompt=await p.locator('.tod-prompt-text').textContent();await click('tod-toggle-action-timer');await click('tod-back-setup');
     const guard=p.locator('#unfinished-task-dialog[open]');await guard.waitFor();await snap('guard');await guard.getByText('Остаться').click();await pause(1100);assert.equal(await p.locator('.tod-prompt-text').textContent(),prompt);assert.match(await p.locator('#tod-timer-chip').getAttribute('aria-label'),/Приостановить/);
     await p.evaluate(()=>history.back());await guard.waitFor();await p.keyboard.press('Escape');await guard.waitFor({state:'hidden'});assert.equal(await p.locator('.tod-prompt-text').textContent(),prompt);
-    await click('back-unify');await guard.waitFor();await guard.getByText('Выйти').click();await act('open-never').waitFor();
-    await click('open-never');await click('never-start');assert.ok(await font('.reading-copy')>await font('.tod-prompt-text'));await click('back-unify');await act('open-alias').waitFor();assert.equal(await p.locator('#unfinished-task-dialog').count(),0);
+    await click('tod-back-setup');await guard.waitFor();await guard.getByText('Выйти').click();await click('back-unify');await act('open-never').waitFor();
+    await click('open-never');await click('never-start');assert.ok(await font('.reading-copy')>await font('.tod-prompt-text'));await click('never-back-setup');await click('back-unify');await act('open-alias').waitFor();assert.equal(await p.locator('#unfinished-task-dialog').count(),0);
     if(w===393) {
       await click('open-alias');await click('new-game');await p.locator('[data-action=setup-step][data-step="2"]').click();await click('start-game');await click('start-turn');
       await act('correct').waitFor({timeout:15000});assert.ok(await font('.w-main .reading-copy')>await font('.w-main'));
@@ -54,7 +65,7 @@ try {
       await p.goto(url);await applyScale();
     }
     await open();await page('device');await page('type');await toggle('largeCards');await done();await click('open-tod');await click('tod-start-table');await click('tod-skip-spin');await p.locator('[data-action=tod-pick][data-kind=truth]').click();assert.ok(await font('.reading-copy')<sizes[0]);assert.equal(await font('[data-action=tod-swap]'),sizes[2]);
-    assert.deepEqual(errors,[]);await ctx.close();console.log('PASS '+[w,h,scale,theme].join('/')+' real signal/mute/zero, storage, ToD back/home/history, reading-only text, system motion and geometry');
+    assert.deepEqual(errors,[]);await ctx.close();console.log('PASS '+[w,h,scale,theme].join('/')+' real signal/mute/zero, storage, ToD back/setup/history, reading-only text, system motion and geometry');
   }
   {
     const c=await browser.newContext({viewport:{width:393,height:873},reducedMotion:'reduce'});

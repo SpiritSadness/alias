@@ -1,0 +1,163 @@
+{
+  "source": "Kenney Interface Sounds (1.0), CC0-1.0",
+  "original": "https://kenney.nl/assets/interface-sounds",
+  "catalog": "https://godotengine.org/asset-library/asset/794",
+  "mirror": "https://github.com/Calinou/kenney-interface-sounds",
+  "mirrorCommit": "4596a49eaf5a533948d49a47467f606bcdea70ff",
+  "licenseSha256": "cefbf7ebb51b02ecf4748b1112d5c6a2d04aa0ea82e885e74680b62ea6d3a712",
+  "edits": "mono, 2nd-order 4.2 kHz low-pass, trim -49 dBFS plus 2/6ms edges, 22050 Hz PCM16, max RMS -21 dBFS and peak -8 dBFS, capped boost 6 dB, 1.2/4ms edge fades",
+  "assets": [
+    {
+      "asset": "tap-soft.wav",
+      "source": "click_001.wav",
+      "sourceSha256": "ea67c9d78750e5a356bf53ef8c2063b52cc3ccdae6ae8afeec87f97f79ae692d",
+      "sha256": "342027d51d92ddd67a53e680955e6807c331abc3a244347f5aa255fb7e00bae2",
+      "ms": 36.4,
+      "peakDbfs": -8.0,
+      "rmsDbfs": -28.01,
+      "bytes": 1648
+    },
+    {
+      "asset": "tap-wood.wav",
+      "source": "click_002.wav",
+      "sourceSha256": "3ebdb096e13b11d2ff1383e035847acb6a70e159edfb06bc94d59cbe40b1b713",
+      "sha256": "c91869a5a030397415eabadc2b6e784ade694a000ba750568650508f2905a4b6",
+      "ms": 11.6,
+      "peakDbfs": -13.24,
+      "rmsDbfs": -26.19,
+      "bytes": 556
+    },
+    {
+      "asset": "tap-round.wav",
+      "source": "click_003.wav",
+      "sourceSha256": "b035afe3fe08b0fd3517c612bdfd362799bffe762d2cbf8f09e6a50322067358",
+      "sha256": "91cfb6d784661ad3c63f7396d19d421e22b3de93a28b6c6c85814c7b5fe94759",
+      "ms": 18.7,
+      "peakDbfs": -13.85,
+      "rmsDbfs": -28.98,
+      "bytes": 868
+    },
+    {
+      "asset": "select-a.wav",
+      "source": "select_001.wav",
+      "sourceSha256": "3d9e86003f8ebd1a3f6f3d8af65b6b682562a46d532ccd204dcba21305b950ff",
+      "sha256": "6d84ef9a855575a06470fe26b54320ef301e18e6874981911937295e70947502",
+      "ms": 50.5,
+      "peakDbfs": -8.0,
+      "rmsDbfs": -25.51,
+      "bytes": 2272
+    },
+    {
+      "asset": "select-b.wav",
+      "source": "select_002.wav",
+      "sourceSha256": "9f15b5f93716a3ff8842cff73ef932e81beac2d19972066f690154c1f9322f2b",
+      "sha256": "5c408b98d38fcccd765d14fa2d2a711ef520dd79f1d408a11eda442eac85e78a",
+      "ms": 50.9,
+      "peakDbfs": -8.0,
+      "rmsDbfs": -23.98,
+      "bytes": 2290
+    },
+    {
+      "asset": "forward.wav",
+      "source": "pluck_001.wav",
+      "sourceSha256": "7d676b0b09b56f7e5964ad274feb7e7307a4e552bed8cd98e1e3cecfb9c10c36",
+      "sha256": "b843c5674621f1aaedaede7a795b0eb8385eb1d1c87f732a39b9b95dd063aa2f",
+      "ms": 98.8,
+      "peakDbfs": -8.0,
+      "rmsDbfs": -25.31,
+      "bytes": 4402
+    },
+    {
+      "asset": "open.wav",
+      "source": "drop_001.wav",
+      "sourceSha256": "0aa0b07692c5d37177f078c39d246d12f2685b553ed06887671797737e5cd432",
+      "sha256": "05737958c8c01596f9bc6d07ed3b67903a0586b58b96279bd29f351c3c12ecaa",
+      "ms": 116.4,
+      "peakDbfs": -9.65,
+      "rmsDbfs": -28.97,
+      "bytes": 5176
+    },
+    {
+      "asset": "back.wav",
+      "source": "back_001.wav",
+      "sourceSha256": "6fb44d6dc1fd0bbc1e7abb586bab4a838719f91428af2648a37d4acdc7530617",
+      "sha256": "307fd9c96dbd504f3bddd739a2afb121b26d75f9224f88c1c47424821eb3754e",
+      "ms": 63.9,
+      "peakDbfs": -8.0,
+      "rmsDbfs": -30.05,
+      "bytes": 2862
+    },
+    {
+      "asset": "close.wav",
+      "source": "back_004.wav",
+      "sourceSha256": "cfc3b43cfe3d3157258d643a4bcb787b03416358a0c03c9ec16622610f07558f",
+      "sha256": "5ba04173b01c871a6b0cad5c53a9a0611885a2f25b4c30bb66189ba32711ac47",
+      "ms": 79.1,
+      "peakDbfs": -8.79,
+      "rmsDbfs": -24.85,
+      "bytes": 3532
+    },
+    {
+      "asset": "cancel.wav",
+      "source": "back_003.wav",
+      "sourceSha256": "e94add60e393265d3028f6797bb6971811847301e02c7bf30d7a021df15aae10",
+      "sha256": "52c55825fa724be1f2d5d9aa571deff67e7b7c92545db2b91a312e18c87c885f",
+      "ms": 64.1,
+      "peakDbfs": -8.0,
+      "rmsDbfs": -25.88,
+      "bytes": 2870
+    },
+    {
+      "asset": "switch-on.wav",
+      "source": "toggle_004.wav",
+      "sourceSha256": "954c38c86d1c9b5cff871ff0702ceed06a087b45d1e3b8735b9003ad510dd036",
+      "sha256": "40457ea80f1b04d917407d84b9b4f332e1990e977b8cd31bd1e8879348b1b033",
+      "ms": 65.5,
+      "peakDbfs": -13.95,
+      "rmsDbfs": -24.2,
+      "bytes": 2932
+    },
+    {
+      "asset": "switch-off.wav",
+      "source": "switch_007.wav",
+      "sourceSha256": "b9d65ceab61b85aaf5d0871293f8016fcfc4cd58d860834037e3e6d4ca470ee6",
+      "sha256": "ba6376341361ed681db2faf48f47334510820bbbe657307ff54727d5b07d2142",
+      "ms": 143.9,
+      "peakDbfs": -8.0,
+      "rmsDbfs": -26.79,
+      "bytes": 6388
+    },
+    {
+      "asset": "confirm.wav",
+      "source": "toggle_001.wav",
+      "sourceSha256": "100585c697b2b25a5d22c27e5758648ead9714f51eacb455b5bc0a1c9e1365db",
+      "sha256": "3f3678caad0fce01404302023fa381279cbb3bc2e1468208e0149f451e65a5e4",
+      "ms": 106.2,
+      "peakDbfs": -8.74,
+      "rmsDbfs": -21.11,
+      "bytes": 4728
+    },
+    {
+      "asset": "positive.wav",
+      "source": "pluck_002.wav",
+      "sourceSha256": "f8ad032b27cb79a66aec1d5994c88167e5fa87ccbb9dbab2f1658f8fcb06413e",
+      "sha256": "f87b1892d058d4f40becb8138dc32ff37fa0f2ed602abd2807a92e2b74234706",
+      "ms": 126.0,
+      "peakDbfs": -8.0,
+      "rmsDbfs": -24.31,
+      "bytes": 5600
+    },
+    {
+      "asset": "error.wav",
+      "source": "error_004.wav",
+      "sourceSha256": "3ac988f34d53623343c77060c950ee5671684eacd9bb382a32d145e011c44984",
+      "sha256": "3bde254ab3cc253223f02007ac065489dde6f85938851556267e55155a4f4766",
+      "ms": 104.5,
+      "peakDbfs": -9.79,
+      "rmsDbfs": -23.42,
+      "bytes": 4652
+    }
+  ],
+  "originalLicenseSha256": "f7966c773bbed0eca6a9c75081c44a178b38eae112724dbb5fdfbd4192d118a9",
+  "licenseFormatting": "Original Kenney notice, normalized whitespace/line endings only."
+}

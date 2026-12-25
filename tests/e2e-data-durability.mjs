@@ -68,7 +68,7 @@ try{
  assert.deepEqual([details.legacyRev,details.tomb,details.invalid,details.backup],[77,78,'STALE_GAME',79]);
  // Use the ordinary product dialog for a successful deletion as well.
  await a.close();await seed(b);const x=await page(c);await click(x,'open-alias');await click(x,'ask-discard-game');await click(x,'confirm-discard-game');
- await x.getByText('Незавершённая партия убрана').first().waitFor();assert.equal((await record(b)).game,null);await x.close();
+ await x.getByText('Незавершённая партия удалена').first().waitFor();assert.equal((await record(b)).game,null);await x.close();
  // A genuinely backup-only game at the current revision can still be explicitly discarded.
  const checkpoint=await b.evaluate(async sample=>{
    const db=await import('./storage.js?v=66'),r=await db.getGameRecord();
@@ -78,7 +78,7 @@ try{
  },updated);
  const recovered=await page(c);await click(recovered,'open-alias');await click(recovered,'ask-discard-game');
  assert.equal((await record(b)).game,null,'fixture must really be checkpoint-only, not a resaved DB game');
- await click(recovered,'confirm-discard-game');await recovered.getByText('Незавершённая партия убрана').waitFor();
+ await click(recovered,'confirm-discard-game');await recovered.getByText('Незавершённая партия удалена').waitFor();
  assert.equal((await record(b)).revision,checkpoint+1);
  await c.close();
  console.log('PASS F5 Chromium: no BroadcastChannel, A confirmed after B changed score; conflict preserved the newer game; wrong ID and concurrent write protected, normal/legacy/backup deletions handled.');
@@ -93,7 +93,7 @@ try{
   for(const kind of ['throw','silent','lost']){
    const text='Retry '+game+' '+kind;
    await input.fill(text);await p.evaluate(f=>window.fault=f,{key,kind});await click(p,game+'-add-custom');
-   await p.getByText(/^Запись не подтверждена/).first().waitFor();assert.equal(await input.inputValue(),text);
+   await p.getByText(/^Не удалось подтвердить сохранение/).first().waitFor();assert.equal(await input.inputValue(),text);
    assert.equal((await rows()).some(c=>c.text==='Confirmed existing'),true);
    if(kind!=='lost')assert.equal((await rows()).some(c=>c.text===text),false);
    await p.evaluate(()=>window.fault=null);await click(p,game+'-add-custom');
@@ -101,9 +101,9 @@ try{
   }
   const exportCode=await p.evaluate(async game=>(await import('./src/services/deck-share.js?v=87')).encodeCustomDeck({game,cards:[game==='tod'?{text:'Imported sentinel',heat:'party',kind:'truth'}:{text:'Imported sentinel',vibe:'company'}]}),game);
   await click(p,game+'-toggle-import');const field=p.getByRole('textbox',{name:'Код колоды для импорта',exact:true});await field.fill(exportCode);
-  await p.evaluate(f=>window.fault=f,{key,kind:'silent'});await click(p,game+'-import-custom');await p.getByText(/^Запись не подтверждена/).first().waitFor();
+  await p.evaluate(f=>window.fault=f,{key,kind:'silent'});await click(p,game+'-import-custom');await p.getByText(/^Не удалось подтвердить сохранение/).first().waitFor();
   assert.equal(await field.inputValue(),exportCode);assert.equal((await rows()).some(c=>c.text==='Imported sentinel'),false);
-  await p.evaluate(()=>window.fault=null);await click(p,game+'-import-custom');await p.getByText(/Добавлено новых карт/).first().waitFor();
+  await p.evaluate(()=>window.fault=null);await click(p,game+'-import-custom');await p.getByText(/Добавлено карточек:/).first().waitFor();
   await p.evaluate(f=>window.fault=f,{key,kind:'throw'});await click(p,game+'-del-custom');await p.getByText(/^Удаление не подтверждено/).first().waitFor();
   const n=(await rows()).length;await p.evaluate(()=>window.fault=null);await click(p,game+'-del-custom');await other.waitForFunction(([k,n])=>JSON.parse(localStorage.getItem(k)).length===n-1,[key,n]);
   const peer=await page(ctx);await click(peer,'open-'+game);await click(peer,game+'-open-custom');

@@ -1,3 +1,4 @@
+import { MENU_MUSIC_TRACKS } from './menu-music-tracks.js?v=93';
 export const APP_SETTINGS_KEY = 'unify-app-settings-v1';
 // Only explicit mode changes write OFFLINE_KEY. Legacy migration can only pin ON.
 export const OFFLINE_KEY = 'unify-offline-choice-v1';
@@ -18,13 +19,12 @@ export const DEFAULT_APP_SETTINGS = Object.freeze({
   guardExit: false,
   keepAwake: true,
   hapticsEnabled: true,
-  ambientEnabled: false,
   hideAdult: false,
   offlineOnly: false,
   masterVolume: 80,
   buttonVolume: 25,
   effectsVolume: 60,
-  ambientVolume: 65
+  ...(MENU_MUSIC_TRACKS.length ? {musicEnabled:true,musicVolume:40} : {})
 });
 
 export function sanitizeVolume(value, fallback = 80) {
@@ -37,18 +37,17 @@ function sanitizeSettings(raw) {
     return { ...DEFAULT_APP_SETTINGS };
   }
   return {
-    ...Object.fromEntries(['largeCards','calmMotion','guardExit'].map(key => [key, typeof raw[key] === 'boolean' ? raw[key] : DEFAULT_APP_SETTINGS[key]])),
+    ...Object.fromEntries(['largeCards','calmMotion','guardExit',...(MENU_MUSIC_TRACKS.length ? ['musicEnabled'] : [])].map(key => [key, typeof raw[key] === 'boolean' ? raw[key] : DEFAULT_APP_SETTINGS[key]])),
     keepAwake: raw.keepAwake === undefined ? DEFAULT_APP_SETTINGS.keepAwake : Boolean(raw.keepAwake),
     hapticsEnabled: raw.hapticsEnabled === undefined ? DEFAULT_APP_SETTINGS.hapticsEnabled : Boolean(raw.hapticsEnabled),
-    ambientEnabled: raw.ambientEnabled === undefined ? DEFAULT_APP_SETTINGS.ambientEnabled : Boolean(raw.ambientEnabled),
     hideAdult: raw.hideAdult === undefined ? DEFAULT_APP_SETTINGS.hideAdult : Boolean(raw.hideAdult),
     offlineOnly: raw.offlineOnly === undefined ? DEFAULT_APP_SETTINGS.offlineOnly : Boolean(raw.offlineOnly),
-    ...Object.fromEntries(['masterVolume', 'buttonVolume', 'effectsVolume', 'ambientVolume'].map(key => [key, sanitizeVolume(raw[key], DEFAULT_APP_SETTINGS[key])]))
+    ...Object.fromEntries(['masterVolume', 'buttonVolume', 'effectsVolume', ...(MENU_MUSIC_TRACKS.length ? ['musicVolume'] : [])].map(key => [key, sanitizeVolume(raw[key], DEFAULT_APP_SETTINGS[key])]))
   };
 }
 
 /**
- * Persistent product-level preferences (family 18+ filter, keep-awake, haptics, cozy ambient).
+ * Persistent product-level preferences (family 18+ filter, keep-awake, haptics, independent menu music).
  */
 export function createAppSettings({ storage = null } = {}) {
   let state = { ...DEFAULT_APP_SETTINGS };
@@ -149,7 +148,11 @@ export function createAppSettings({ storage = null } = {}) {
         if (key !== 'offlineOnly') return;
         current = { hideAdult: true }; // preserve fail-closed family fallback
       }
-      storage.setItem(APP_SETTINGS_KEY, JSON.stringify({ ...current, [key]: state[key] }));
+      // Retired background-noise options were not music preferences. Drop only
+      // those fields on an ordinary write, preserving other settings and explicit
+      // music choices. Initial load never rewrites another tab’s settings.
+      const { ambientEnabled: _retiredNoiseEnabled, ambientVolume: _retiredNoiseVolume, ...kept } = current;
+      storage.setItem(APP_SETTINGS_KEY, JSON.stringify({ ...kept, [key]: state[key] }));
     } catch { /* optional mirror / ordinary preference */ }
   }
 

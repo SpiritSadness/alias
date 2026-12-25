@@ -1,10 +1,11 @@
+import { patchCustomDeckDialog, showCustomDeckDialog, renderTodCustomModal, renderNeverCustomModal } from '../ui/unify-view.js?v=93';
 import { showCompanyDialog } from '../ui/company-viewport.js?v=90';
 import { visibleCustomCards } from '../services/family-policy.js?v=82';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
-import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=82';
+import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=93';
 import { addCompanySeat, buildCompanySeats, defaultCompany, normalizeCompany } from '../services/company-roster.js?v=82';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=82';
-import { encodeCustomDeck, decodeCustomDeck } from '../services/deck-share.js?v=87';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=93';
+import { encodeCustomDeck, decodeCustomDeck, MAX_SHARE_CARDS } from '../services/deck-share.js?v=93';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
 const COMPANY_PROMPTED_STORAGE_KEY = 'unify-company-prompted-v1';
@@ -111,7 +112,7 @@ export function createPartyGamesController({
       observedCompanyRaw = raw;
       const seats = buildCompanySeats(companyPlayers);
       tod.chosenIdx = Math.max(0, seats.findIndex(p => p.id === activeId));
-      if (!seats.some(p => p.id === never.victimId)) never.victimId = '';
+      resetNeverNarrator({resetHands:true});
       return true;
     } catch { return false; }
   }
@@ -150,6 +151,92 @@ export function createPartyGamesController({
     shareCode: '',
     importOpen: false
   };
+
+  // Private to the currently open picker. Never enter render state, history,
+  // stats, storage, session checkpoints, or network payloads with these marks.
+  let narratorSelection = null;
+
+  function updateNeverControls() {
+    const root = getRoot();
+    const value = root?.querySelector('#never-hands-val');
+    if (value) value.textContent = String(never.handsCount);
+    const picker = root?.querySelector('[data-action="never-pick-victim"]');
+    if (picker) picker.disabled = never.handsCount <= 0;
+    if (!never.victimId) {
+      const result = root?.querySelector('#never-narrator-result');
+      result?.replaceChildren(); result?.style.removeProperty('--narrator-color');
+    }
+  }
+
+  function updateNarratorPicker(dialog, session) {
+    const selected = session?.selected || new Set();
+    for (const tile of dialog?.querySelectorAll('[data-action="never-narrator-toggle"]') || []) {
+      const on = selected.has(tile.dataset.seatId);
+      tile.setAttribute('aria-pressed', String(on));
+      tile.disabled = Boolean(session && session.limit > 1 && selected.size >= session.limit && !on);
+    }
+    const confirm = dialog?.querySelector('[data-action="never-narrator-confirm"]');
+    if (confirm) confirm.disabled = selected.size === 0;
+    const count = dialog?.querySelector('#never-narrator-count');
+    if (count) count.textContent = 'Отмечено: ' + selected.size;
+  }
+
+  function cancelNeverNarratorSelection({focus = true} = {}) {
+    const current = narratorSelection;
+    narratorSelection = null;
+    current?.observer?.disconnect();
+    current?.selected.clear();
+    const root = getRoot(), dialog = current?.dialog || root?.querySelector('#never-narrator-dialog');
+    updateNarratorPicker(dialog, null);
+    if (dialog?.open) dialog.close();
+    if (focus) root?.querySelector('[data-action="never-pick-victim"]')?.focus({preventScroll:true});
+  }
+
+  function resetNeverNarrator({resetHands = false} = {}) {
+    if (narratorSelection) cancelNeverNarratorSelection({focus:false});
+    never.victimId = '';
+    if (resetHands) never.handsCount = 0;
+    updateNeverControls();
+  }
+
+  function validNarratorSelection(session, seats) {
+    return session && session.dialog?.open && session.dialog.isConnected && getView() === 'never-play' &&
+      session.cardId === never.cardId && session.turnCount === never.turnCount && session.hands === never.handsCount &&
+      session.roster === JSON.stringify(seats.map(p=>p.id));
+  }
+
+  function openNeverNarratorSelection(root, seats) {
+    const dialog = root?.querySelector('#never-narrator-dialog');
+    if (!dialog || dialog.open || never.handsCount <= 0) return;
+    if (narratorSelection) cancelNeverNarratorSelection({focus:false});
+    const session = {dialog, cardId:never.cardId, turnCount:never.turnCount, hands:never.handsCount,
+      roster:JSON.stringify(seats.map(p=>p.id)), limit:Math.min(never.handsCount,seats.length), selected:new Set()};
+    narratorSelection = session;
+    updateNarratorPicker(dialog,session);
+    dialog.showModal();
+    dialog.querySelector('h3')?.focus({preventScroll:true});
+    const grid = dialog.querySelector('.never-narrator-grid'); if (grid) grid.scrollTop = 0;
+    const discard = () => { if (narratorSelection === session && (!dialog.open || !dialog.isConnected)) cancelNeverNarratorSelection({focus:false}); };
+    session.observer = new dialog.ownerDocument.defaultView.MutationObserver(discard);
+    session.observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+  }
+
+  function chooseNeverNarrator(pool, root) {
+    if (!pool.length || never.handsCount <= 0 || getView() !== 'never-play') return;
+    const previousVictim = never.victimId;
+    const alternatives = pool.filter(p=>p.id !== previousVictim);
+    const choices = alternatives.length ? alternatives : pool;
+    const picked = choices[Math.floor(Math.random() * choices.length)];
+    never.victimId = picked.id;
+    const result = root?.querySelector('#never-narrator-result');
+    if (result && previousVictim !== picked.id) {
+      const doc = result.ownerDocument;
+      const prefix = doc.createElement('span'); prefix.className = 'sr-only'; prefix.textContent = 'Рассказчик: ';
+      const name = doc.createElement('span'); name.dataset.narratorName = ''; name.textContent = picked.label;
+      result.style.setProperty('--narrator-color', picked.color); result.replaceChildren(prefix,name);
+    }
+    syncScene(); winterCanvas.triggerRoomAnim('playerJump',1); playSound('win');
+  }
 
   let wheelRafId = 0;
   let revealTimerId = 0;
@@ -224,7 +311,7 @@ export function createPartyGamesController({
     }
     if (hideAdult && never.vibe === 'spicy') never.vibe = 'company';
     if (hideAdult && never.cardVibe === 'spicy') {
-      never.cardVibe = 'company'; never.cardId = ''; never.text = ''; never.victimId = '';
+      never.cardVibe = 'company'; never.cardId = ''; never.text = ''; resetNeverNarrator({resetHands:true});
       if (getView() === 'never-play') setView('never-setup');
     }
   }
@@ -298,10 +385,9 @@ export function createPartyGamesController({
     never.cardId = res.card.id;
     never.cardVibe = res.card.vibe || never.vibe;
     never.text = `…${res.card.text}`;
-    never.handsCount = 0;
+    resetNeverNarrator({resetHands:true});
     never.turnCount += 1;
-    never.victimId = '';
-    if (res.cycled && !isOnline) showToast('Тема пройдена — мешаем новый круг');
+    if (res.cycled && !isOnline) showToast('Все карточки сыграны. Начинаем колоду заново.');
     winterCanvas.triggerRoomAnim('lakeSparks', 1);
     winterCanvas.burstAt(0.67, 0.42, never.cardVibe === 'spicy' ? 'coral' : 'gold', 14);
   }
@@ -332,7 +418,7 @@ export function createPartyGamesController({
     tod.promptText = res.card.text;
     if (['truth', 'dare', 'fant'].includes(kind)) resetTodActionTimer(false);
     else stopTodActionTimer();
-    if (res.cycled && !isOnline) showToast('Колода пройдена — мешаем свежий круг');
+    if (res.cycled && !isOnline) showToast('Все карточки сыграны. Начинаем колоду заново.');
     if (kind === 'truth') {
       winterCanvas.burstAt(0.5, 0.44, 'frost', 16);
     } else if (kind === 'fant') {
@@ -431,34 +517,50 @@ export function createPartyGamesController({
     wheelRafId = requestAnimationFrame(frame);
   }
 
-  async function copyShareText(code, dialogSelector, title) {
+  function refreshCustomEditor(game, dialog, options) {
+    const model = game === 'tod' ? tod : never;
+    const cards = visibleDeck(game);
+    const props = {customCards:cards, shareCode:model.shareCode, importOpen:model.importOpen};
+    const html = game === 'tod' ? renderTodCustomModal({...props,heat:model.heat,draftKind:model.customDraftKind})
+      : renderNeverCustomModal({...props,vibe:model.vibe});
+    patchCustomDeckDialog(dialog, html, options);
+  }
+  async function copyShareText(code, dialogSelector, cardCount) {
     const root = getRoot();
+    const dlg = root?.querySelector(dialogSelector);
+    const game = dlg?.id === 'tod-custom-dialog' ? 'tod' : 'never';
+    // Present the selectable code immediately, even if permission or a slow
+    // clipboard handshake prevents copying. No dialog recreation or lost draft.
+    refreshCustomEditor(game, dlg);
+    const field = dlg?.querySelector('.unify-share-code-input');
+    field?.focus({preventScroll:true});
+    field?.select?.();
+    let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(code);
-        showToast(`${title} скопирован в буфер`);
-      } else {
-        showToast(`Код ${title.toLowerCase()} готов ниже`);
+        copied = true;
       }
-    } catch {
-      showToast(`Скопируйте код из поля ниже`);
+    } catch { /* The selectable field below is also available without clipboard access. */ }
+    if (cardCount > MAX_SHARE_CARDS) {
+      showToast(copied ? `Код скопирован. В нём первые ${MAX_SHARE_CARDS} карточек.`
+        : `В коде первые ${MAX_SHARE_CARDS} карточек. Скопируйте его из поля ниже.`);
+    } else {
+      showToast(copied ? 'Код колоды скопирован' : 'Скопируйте код из поля ниже');
     }
-    render(true);
-    const dlg = root?.querySelector(dialogSelector);
-    dlg?.showModal?.();
-    const field = dlg?.querySelector('.unify-share-code-input');
-    field?.select?.();
   }
 
   async function changeDeck(game, op, root, id) {
     const model = game === 'tod' ? tod : never, deck = game === 'tod' ? todDeck : neverDeck;
     const field = op === 'import' ? 'import' : 'custom';
-    const input = root?.querySelector('#' + game + '-' + field + '-input'), text = input?.value || '';
+    const dlg = root?.querySelector('#' + game + '-custom-dialog');
+    const fieldSelector = '#' + game + '-' + field + '-input';
+    const input = dlg?.querySelector(fieldSelector), text = input?.value || '';
     const allowed = c => visibleCustomCards(game,[c],Boolean(getHideAdult())).length > 0;
     const category = game === 'tod' ? model.heat : model.vibe;
     const shape = game === 'tod' ? {heat:category,kind:tod.customDraftKind,text} : {vibe:category,text};
     const decoded = op === 'import' ? decodeCustomDeck(text,{expectedGame:game}) : null;
-    if (decoded && !decoded.ok) { showToast(decoded.error); input?.focus?.(); return true; }
+    if (decoded && !decoded.ok) { showToast(decoded.error); input?.focus?.({preventScroll:true}); return true; }
     let result;
     try {
       result = await editDeck(() => {
@@ -475,21 +577,25 @@ export function createPartyGamesController({
         return true;
       }
       const msg = op === 'remove' ? 'Удаление не подтверждено. Проверьте место и повторите.' :
-        'Запись не подтверждена. Текст оставлен для повтора. Проверьте место в хранилище.';
+        'Не удалось подтвердить сохранение. Ваш текст остался в поле. Проверьте свободное место и попробуйте ещё раз.';
       // No rerender on failure: preserve focus and exact text. Keep a tab-local
       // retry draft as well, scoped to this category, if a later render is needed.
       if (op !== 'remove' && allowed(shape)) model.failedEdit = {field,text,category};
-      showToast(msg);input?.focus?.();return true;
+      showToast(msg);if(op !== 'remove')input?.focus?.({preventScroll:true});return true;
     }
-    if (op === 'add' && !result) { showToast('Напишите хотя бы 4 символа');input?.focus?.();return true; }
-    model.failedEdit = null;
+    if (op === 'add' && !result) { showToast('Напишите хотя бы 4 символа');input?.focus?.({preventScroll:true});return true; }
+    if (op !== 'remove' && model.failedEdit?.field === field) model.failedEdit = null;
     if (op === 'import') model.importOpen = false;
     model.shareCode = '';
-    render(true);
-    const dlg=root?.querySelector('#'+game+'-custom-dialog');
-    dlg?.showModal?.();
-    if (op === 'add') {dlg?.querySelector('#'+game+'-custom-input')?.focus?.();showToast('Своя карточка добавлена');}
-    if (op === 'import') showToast(result.addedCount ? 'Добавлено новых карт: '+result.addedCount : 'Новых доступных карточек нет');
+    refreshCustomEditor(game, dlg, op === 'remove' ? {} : {clearField:fieldSelector,fieldValue:text});
+    if (op === 'add') {
+      if (dlg?.open) input?.focus?.({preventScroll:true});
+      showToast(result.duplicate ? 'Такая карточка уже есть' : 'Своя карточка добавлена');
+    }
+    if (op === 'import') {
+      if (dlg?.open && dlg.querySelector('.custom-deck-import-field')?.hidden) dlg.querySelector('[data-action="'+game+'-toggle-import"]')?.focus({preventScroll:true});
+      showToast(result.addedCount ? 'Добавлено карточек: '+result.addedCount : 'Новых доступных карточек нет');
+    }
     return true;
   }
 
@@ -537,7 +643,7 @@ export function createPartyGamesController({
     }
     if (action === 'tod-reset-deck') {
       todDeck.reset(tod.heat);
-      showToast('Карточки категории обновлены');
+      showToast('Карточки этой темы снова в игре');
       render(true);
       return true;
     }
@@ -624,7 +730,7 @@ export function createPartyGamesController({
       syncCompanyFromStorage();
       onboardingTargetView = null;
       if (companyPlayers.length === 0) {
-        companyPlayers = defaultCompany();
+        companyPlayers = defaultCompany(); resetNeverNarrator({resetHands:true});
       }
       render(true);
       const dlg = root?.querySelector('#company-dialog');
@@ -645,7 +751,7 @@ export function createPartyGamesController({
       } else {
         render(true);
         root?.querySelector('[data-action="open-company"]')?.focus?.({preventScroll:true});
-        if (names.length) showToast(`Компания обновлена: ${names.length}`);
+        if (names.length) showToast(`Игроков: ${names.length}`);
       }
       return true;
     }
@@ -669,13 +775,12 @@ export function createPartyGamesController({
       tod.shareCode = '';
       tod.importOpen = false;
       render(true);
-      root?.querySelector('#tod-custom-dialog')?.showModal?.();
+      showCustomDeckDialog(root?.querySelector('#tod-custom-dialog'));
       return true;
     }
     if (action === 'tod-custom-kind') {
       tod.customDraftKind = button.dataset.kind === 'dare' ? 'dare' : 'truth';
-      render(true);
-      root?.querySelector('#tod-custom-dialog')?.showModal?.();
+      refreshCustomEditor('tod', root?.querySelector('#tod-custom-dialog'));
       return true;
     }
     if (action === 'tod-add-custom') return changeDeck('tod','add',root);
@@ -687,15 +792,15 @@ export function createPartyGamesController({
         return true;
       }
       tod.shareCode = encodeCustomDeck({ game: 'tod', cards: allowedCards });
-      await copyShareText(tod.shareCode, '#tod-custom-dialog', 'Код колоды');
+      await copyShareText(tod.shareCode, '#tod-custom-dialog', allowedCards.length);
       return true;
     }
     if (action === 'tod-toggle-import') {
       tod.importOpen = !tod.importOpen;
-      render(true);
       const dlg = root?.querySelector('#tod-custom-dialog');
-      dlg?.showModal?.();
-      if (tod.importOpen) dlg?.querySelector('#tod-import-input')?.focus?.();
+      refreshCustomEditor('tod', dlg);
+      if (tod.importOpen) dlg?.querySelector('#tod-import-input')?.focus?.({preventScroll:true});
+      else dlg?.querySelector('[data-action="tod-toggle-import"]')?.focus({preventScroll:true});
       return true;
     }
     if (action === 'tod-import-custom') return changeDeck('tod','import',root);
@@ -704,6 +809,7 @@ export function createPartyGamesController({
       if (companyPlayers.length >= 10) return true;
       stopWheelSpin();
       companyPlayers = addCompanySeat(companyPlayers);
+      resetNeverNarrator({resetHands:true});
       saveCompanyPlayers();
       render(true);
       const dlg = root?.querySelector('#company-dialog');
@@ -716,8 +822,8 @@ export function createPartyGamesController({
       if (!Number.isInteger(idx) || idx < 0 || idx >= companyPlayers.length) return true;
       stopWheelSpin();
       const activeId = companyPlayers[tod.chosenIdx]?.id;
-      const [removed] = companyPlayers.splice(idx, 1);
-      if (removed.id === never.victimId) never.victimId = '';
+      companyPlayers.splice(idx, 1);
+      resetNeverNarrator({resetHands:true});
       const activeIdx = companyPlayers.findIndex(p => p.id === activeId);
       tod.chosenIdx = activeIdx >= 0 ? activeIdx : Math.min(idx, Math.max(0, companyPlayers.length - 1));
       saveCompanyPlayers();
@@ -740,7 +846,7 @@ export function createPartyGamesController({
     }
     if (action === 'never-reset-deck') {
       neverDeck.reset(never.vibe);
-      showToast('Карточки темы обновлены');
+      showToast('Карточки этой темы снова в игре');
       render(true);
       return true;
     }
@@ -748,7 +854,7 @@ export function createPartyGamesController({
       never.shareCode = '';
       never.importOpen = false;
       render(true);
-      root?.querySelector('#never-custom-dialog')?.showModal?.();
+      showCustomDeckDialog(root?.querySelector('#never-custom-dialog'));
       return true;
     }
     if (action === 'never-add-custom') return changeDeck('never','add',root);
@@ -760,15 +866,15 @@ export function createPartyGamesController({
         return true;
       }
       never.shareCode = encodeCustomDeck({ game: 'never', cards: allowedCards });
-      await copyShareText(never.shareCode, '#never-custom-dialog', 'Код колоды');
+      await copyShareText(never.shareCode, '#never-custom-dialog', allowedCards.length);
       return true;
     }
     if (action === 'never-toggle-import') {
       never.importOpen = !never.importOpen;
-      render(true);
       const dlg = root?.querySelector('#never-custom-dialog');
-      dlg?.showModal?.();
-      if (never.importOpen) dlg?.querySelector('#never-import-input')?.focus?.();
+      refreshCustomEditor('never', dlg);
+      if (never.importOpen) dlg?.querySelector('#never-import-input')?.focus?.({preventScroll:true});
+      else dlg?.querySelector('[data-action="never-toggle-import"]')?.focus({preventScroll:true});
       return true;
     }
     if (action === 'never-import-custom') return changeDeck('never','import',root);
@@ -783,6 +889,7 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'never-back-setup') {
+      resetNeverNarrator({resetHands:true});
       setView('never-setup');
       render(true);
       return true;
@@ -793,37 +900,41 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'never-hands-inc' || action === 'never-hands-dec') {
+      if (getView() !== 'never-play') return true;
       const maxHands = Math.max(10, buildCompanySeats(companyPlayers).length);
       const delta = action === 'never-hands-inc' ? 1 : -1;
-      never.handsCount = Math.min(maxHands, Math.max(0, (never.handsCount || 0) + delta));
-      const valNode = root?.querySelector('#never-hands-val');
-      if (valNode) valNode.textContent = String(never.handsCount);
+      const count = Math.min(maxHands, Math.max(0, (never.handsCount || 0) + delta));
+      if (count !== never.handsCount) { never.handsCount = count; resetNeverNarrator(); }
       syncScene();
       if (delta > 0) winterCanvas.triggerRoomAnim('playerJump', 0.8);
       return true;
     }
     if (action === 'never-pick-victim') {
-      const previousVictim = never.victimId;
+      if (getView() !== 'never-play') return true;
+      if (syncCompanyFromStorage() || never.handsCount <= 0) return true;
       const seats = buildCompanySeats(companyPlayers);
-      if (!seats.length) return true;
-      const candidates = seats.filter(s => s.id !== never.victimId);
-      const pool = candidates.length ? candidates : seats;
-      const picked = pool[Math.floor(Math.random() * pool.length)];
-      never.victimId = picked.id;
-      const result = root?.querySelector('#never-narrator-result');
-      if (result && previousVictim !== picked.id) {
-        // Update one mounted live region, not the focused button or the whole card.
-        const doc = result.ownerDocument;
-        const prefix = doc.createElement('span');
-        prefix.className = 'sr-only'; prefix.textContent = 'Рассказчик: ';
-        const name = doc.createElement('span');
-        name.dataset.narratorName = ''; name.textContent = picked.label;
-        result.style.setProperty('--narrator-color', picked.color);
-        result.replaceChildren(prefix, name);
+      if (companyPlayers.length && never.handsCount === seats.length) chooseNeverNarrator(seats,root);
+      else openNeverNarratorSelection(root,seats);
+      return true;
+    }
+    if (action === 'never-narrator-cancel') { cancelNeverNarratorSelection(); return true; }
+    if (action === 'never-narrator-toggle' || action === 'never-narrator-confirm') {
+      if (syncCompanyFromStorage()) return true;
+      const seats = buildCompanySeats(companyPlayers), session = narratorSelection;
+      if (!validNarratorSelection(session,seats)) { cancelNeverNarratorSelection(); return true; }
+      if (action === 'never-narrator-toggle') {
+        const id = button.dataset.seatId;
+        if (!seats.some(p=>p.id===id)) return true;
+        if (session.selected.has(id)) session.selected.delete(id);
+        else if (session.limit === 1) {session.selected.clear();session.selected.add(id);}
+        else if (session.selected.size < session.limit) session.selected.add(id);
+        updateNarratorPicker(session.dialog,session);
+        return true;
       }
-      syncScene();
-      winterCanvas.triggerRoomAnim('playerJump', 1);
-      playSound('win');
+      const pool = seats.filter(p=>session.selected.has(p.id));
+      if (!pool.length) return true;
+      cancelNeverNarratorSelection();
+      chooseNeverNarrator(pool,root);
       return true;
     }
     if (action === 'open-tod-info') {
@@ -843,7 +954,9 @@ export function createPartyGamesController({
     syncCompanyFromStorage();
     const idx = target.dataset.companyId ? companyPlayers.findIndex(p => p.id === target.dataset.companyId) : Number(rawIdx);
     if (Number.isInteger(idx) && companyPlayers[idx]) {
-      companyPlayers[idx].name = String(target.value || '').slice(0, 18);
+      const name = String(target.value || '').slice(0, 18);
+      if (companyPlayers[idx].name !== name) resetNeverNarrator({resetHands:true});
+      companyPlayers[idx].name = name;
       saveCompanyPlayers();
       syncScene();
     }
@@ -878,6 +991,7 @@ export function createPartyGamesController({
 
   function getRenderState() {
     enforceFamilyFilter();
+    if (getView() !== 'never-play' && (never.handsCount || never.victimId || narratorSelection)) resetNeverNarrator({resetHands:true});
     const hideAdult = Boolean(getHideAdult());
     const todStats = todDeck.getStats({ hideAdult });
     const neverStats = neverDeck.getStats({ hideAdult });
@@ -902,7 +1016,7 @@ export function createPartyGamesController({
     if (scenario.heat) tod.heat = scenario.heat;
     if (scenario.turnMode) tod.turnMode = scenario.turnMode;
     const presetPlayers = Array.isArray(scenario.companyPlayers) ? scenario.companyPlayers : null;
-    if (presetPlayers) companyPlayers = normalizeCompany(presetPlayers);
+    if (presetPlayers) { companyPlayers = normalizeCompany(presetPlayers); resetNeverNarrator({resetHands:true}); }
     tod.chosenIdx = 0;
     tod.wheelLanded = Boolean(scenario.wheelLanded);
     tod.promptKind = '';
@@ -946,9 +1060,8 @@ export function createPartyGamesController({
     never.cardVibe = 'company';
     never.cardId = '';
     never.text = '';
-    never.handsCount = 0;
+    resetNeverNarrator({resetHands:true});
     never.turnCount = 0;
-    never.victimId = '';
     never.shareCode = '';
     never.importOpen = false;
   }
@@ -967,6 +1080,8 @@ export function createPartyGamesController({
     promptCompanyBeforeGame,
     cancelCompanyOnboarding,
     drawNeverCard,
+    cancelNeverNarratorSelection,
+    resetNeverNarrator,
     handleAction,
     handleInput,
     tickTimer,

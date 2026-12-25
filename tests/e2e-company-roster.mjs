@@ -28,7 +28,7 @@ try {
   await click(p,'open-company'); await inputs(p).nth(3).fill('Валесия'); await click(p,'company-done');
   const saved=await rows(); assert.deepEqual(saved.map(p=>p.id),four.map(p=>p.id));
   assert.deepEqual(saved.map(p=>p.name),['','','','Валесия']);
-  await click(p,'back-unify'); await click(p,'open-tod'); await click(p,'open-company');
+  await click(p,'never-back-setup'); await click(p,'back-unify'); await click(p,'open-tod'); await click(p,'open-company');
   assert.deepEqual(await names(p),['','','','Валесия']); await click(p,'company-done');
   await click(p,'back-unify'); await click(p,'open-alias'); await click(p,'new-game');
   const teamValues=page=>page.locator('input[data-field=player]').evaluateAll(ns=>ns.map(n=>n.value));
@@ -36,11 +36,12 @@ try {
   await click(p,'open-company'); await inputs(p).nth(0).fill('Да'); await inputs(p).nth(1).fill('Да'); await click(p,'company-done');
   assert.deepEqual((await teamValues(p)).sort(),['Да №1','Да №2','Игрок 3','Валесия'].sort());
   await p.reload();
-  // App can restore the previous screen after reload; open hub if needed.
-  if (!await p.locator('[data-action=open-never]:visible').count()) {
-    await p.locator('#app button:visible').first().waitFor();
-    if (!await p.locator('[data-action=open-never]:visible').count()) await click(p,'back-unify');
-  }
+  // During startup a visible unrelated control does not identify the settled
+  // screen. Wait for the app's input-ready contract and a known navigation
+  // target; keep the assertion strict when neither supported screen appears.
+  await p.waitForFunction(()=>document.documentElement.dataset.startup==='ready');
+  await p.locator('[data-action=open-never]:visible, [data-action=back-unify]:visible').first().waitFor();
+  if (!await p.locator('[data-action=open-never]:visible').count()) await click(p,'back-unify');
   await click(p,'open-never'); await click(p,'never-start'); await click(p,'open-company');
   assert.deepEqual(await names(p),['Да','Да','','Валесия']); await click(p,'company-done');
   const pick=()=>p.evaluate(async()=>{
@@ -59,6 +60,7 @@ try {
     } finally {Math.random=real;}
   });
   const result=p.locator('#never-narrator-result');
+  for(let i=0;i<4;i++)await click(p,'never-hands-inc');
   await pick(); await result.locator('[data-narrator-name]').waitFor();
   assert.equal(await result.locator('[data-narrator-name]').textContent(),'Да');
   assert.equal(await result.evaluate(n=>n.style.getPropertyValue('--narrator-color')),'#e86858');
@@ -66,6 +68,8 @@ try {
   await click(p,'open-company'); await p.locator('[data-action=company-remove-player][data-idx="0"]').click();
   await click(p,'company-done');
   assert.deepEqual((await rows()).map(p=>p.id),four.map(p=>p.id).slice(1));
+  assert.equal(await result.textContent(),'');assert.equal(await p.locator('[data-action=never-pick-victim]').isEnabled(),false);
+  for(let i=0;i<3;i++)await click(p,'never-hands-inc');await pick();
   assert.equal(await result.evaluate(n=>n.style.getPropertyValue('--narrator-color')),'#58b8e8');
   // Another same-origin window must see the edit, not write new names over stale rows.
   const second=await ctx.newPage(); await second.goto(url); await click(second,'open-company');

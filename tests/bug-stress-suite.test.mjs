@@ -45,7 +45,7 @@ const {
 const { renderGameView, patchPlayingDom, countdownCue, COUNTDOWN_RING_CIRCUMFERENCE } = await import('../src/ui/game-view.js');
 const { renderSetupView } = await import('../src/ui/setup-view.js');
 const { renderWordsView } = await import('../src/ui/words-view.js');
-const { unlockAudio, playSound, togglePreference, setAudioVolumes, setAmbientEnabled, syncAudioVisibility } = await import('../preferences.js');
+const { unlockAudio, playSound, togglePreference, setAudioVolumes, syncAudioVisibility } = await import('../preferences.js');
 
 const wordPool = createWordPool(WORDS);
 
@@ -587,11 +587,11 @@ test('countdown renders winter medallion stage, orbital ring, and step cues', ()
   assert.equal(countdownCue(0), 'Поехали!');
 });
 
-test('preferences WebAudio limits output, routes volume channels, and restarts ambient without duplicates', async () => {
+test('preferences WebAudio limits output, routes volume channels, and never starts retired background noise', async () => {
   const origWindow = globalThis.window;
   const origDoc = globalThis.document;
   const origRaf = globalThis.requestAnimationFrame;
-  const created = { compressors: [], gains: [], oscillators: [], sources: [], contexts: [] };
+  const created = { compressors: [], gains: [], oscillators: [], sources: [], contexts: [], rawBuffers: 0, filters: 0 };
   const makeParam = initial => {
     const events = [];
     return {
@@ -648,12 +648,12 @@ test('preferences WebAudio limits output, routes volume channels, and restarts a
       created.oscillators.push(node);
       return node;
     }
-    createBuffer(channels, length) { const data = new Float32Array(length); return { getChannelData: () => data }; }
+    createBuffer() { created.rawBuffers++; throw Error("No procedural background buffers"); }
     createBufferSource() {
       const node = { connect: dest => dest, disconnect() { this.disconnected = true; }, start() { this.started = true; }, stop(at) { this.stoppedAt = at; } };
       created.sources.push(node); return node;
     }
-    createBiquadFilter() { return { frequency: makeParam(0), Q: makeParam(0), connect: dest => dest, disconnect() {} }; }
+    createBiquadFilter() { created.filters++; throw Error("No procedural background filters"); }
     resume() { this.state = 'running'; return Promise.resolve(); }
   }
   globalThis.window = { AudioContext: FakeAudioContext };
@@ -676,36 +676,28 @@ test('preferences WebAudio limits output, routes volume channels, and restarts a
     playSound('go');
     assert.equal(created.gains[1].gain.value, 0.25 ** 2);
     assert.equal(created.gains[2].gain.value, 0.6 ** 2);
-    const noteGains = created.gains.slice(4).map(g => g.gain.events.find(e => e[0] === 'lin')?.[1] || 0);
+    const noteGains = created.gains.slice(3).map(g => g.gain.events.find(e => e[0] === 'lin')?.[1] || 0);
     assert.ok(noteGains.length >= 3);
     assert.ok(Math.max(...noteGains) >= 0.25, 'Countdown go sound should use boosted mobile note gain');
 
     const beforeTap = created.gains.length;
     playSound('tap');
     assert.equal(created.gains[beforeTap].connectedTo, created.gains[1], 'UI notes must use their own volume channel');
-    setAudioVolumes({ buttonVolume: 0, ambientVolume: 40 });
+    setAudioVolumes({ buttonVolume: 0, ambientEnabled: true, ambientVolume: 40 });
     assert.equal(created.gains[1].gain.events.at(-1)[1], 0);
-    assert.equal(created.gains[3].gain.events.at(-1)[1], 0.4 ** 2);
-    setAmbientEnabled(true);
     syncAudioVisibility(); unlockAudio();
-    assert.equal(created.sources.length, 1, 'Repeated synchronization must not stack ambient loops');
-    const source = created.sources[0];
-    const samples = source.buffer.getChannelData(0);
-    const startSample = Math.round(source.loopStart * created.contexts[0].sampleRate);
-    assert.ok(Math.abs(samples.at(-1) - samples[startSample - 1]) < 0.00001, 'Loop tail must crossfade into loop start');
     globalThis.document.hidden = true;
     syncAudioVisibility();
-    assert.equal(source.stoppedAt, 0.07);
-    assert.notEqual(source.disconnected, true, 'Keep nodes connected until the fade finishes');
-    source.onended();
-    assert.equal(source.disconnected, true);
     globalThis.document.hidden = false;
     syncAudioVisibility(); syncAudioVisibility();
-    assert.equal(created.sources.length, 2);
     created.contexts[0].state = 'interrupted';
     unlockAudio(); await Promise.resolve();
-    assert.equal(created.sources.length, 2, 'Recovering the context must not duplicate the active loop');
-    setAmbientEnabled(false);
+    assert.equal(created.rawBuffers,0,'Legacy background noise must not allocate audio buffers');
+    assert.equal(created.filters,0);
+    assert.equal(created.sources.length,0,'No background loops on repeated visibility or context recovery');
+    const beforeEffects=created.oscillators.length;
+    playSound('time');
+    assert.ok(created.oscillators.length>beforeEffects,'Existing timer still uses independent effects bus');
 
     // Mute and unmute restore boosted master gain cleanly
     togglePreference('toggle-sound');

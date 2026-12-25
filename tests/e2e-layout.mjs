@@ -92,15 +92,15 @@ try{
  g=await take('tod-wheel');assert.ok(g.wheel.w>=155&&g.wheel.w<=211);assert.equal(await p.locator('.tod-choice-heading').count(),0);
  await click('tod-spin');await p.locator('.tod-choice-heading').waitFor();
  await take('tod-choice');assert.match(await p.locator('.tod-choice-heading').getAttribute('aria-label'),/^Выбирает .+/);assert.equal(await p.locator('.party-responder').count(),0);
- await click('tod-pick','[data-kind=truth]');await take('tod-card');await click('back-unify');await click('open-never');await click('never-start');await click('never-hands-inc');const picker=p.getByRole('button',{name:'Кто пояснит? Выбрать или сменить рассказчика',exact:true}),status=p.locator('#never-narrator-result');
- assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'');
+ await click('tod-pick','[data-kind=truth]');await take('tod-card');await click('tod-back-setup');await click('back-unify');await click('open-never');await click('never-start');for(let i=0;i<3;i++)await click('never-hands-inc');const picker=p.getByRole('button',{name:'Кто расскажет? Выбрать рассказчика',exact:true}),status=p.locator('#never-narrator-result');
+ assert.equal(await picker.innerText(),'Кто расскажет?');assert.equal(await status.textContent(),'');
  const selected=status.locator('[data-narrator-name]');
  const beforeNext=await p.locator('[data-action=never-next]').boundingBox();
  await picker.evaluate(e=>{window.__narratorButton=e;window.__narratorChanges=[];new MutationObserver(rs=>window.__narratorChanges.push(...rs.map(r=>r.target.textContent))).observe(document.querySelector('#never-narrator-result'),{childList:true,subtree:true});});
  await picker.tap();const first=await selected.textContent();assert.equal(await status.textContent(),'Рассказчик: '+first);
  await picker.focus();await p.keyboard.press('Enter');const second=await selected.textContent();assert.notEqual(first,second);
  assert.equal(await picker.evaluate(e=>document.activeElement===e&&e===window.__narratorButton),true);
- assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'Рассказчик: '+second);
+ assert.equal(await picker.innerText(),'Кто расскажет?');assert.equal(await status.textContent(),'Рассказчик: '+second);
  assert.deepEqual(await p.evaluate(()=>window.__narratorChanges),['Рассказчик: '+first,'Рассказчик: '+second]);
  assert.equal(await p.locator('.never-victim-note,.never-rule-cue,.party-roster-summary,#party-announcement').count(),0);
  if(width>=360&&width<700){
@@ -119,8 +119,8 @@ try{
   }
   return document.documentElement.scrollWidth;
  });assert.ok(wide<=width+1,'200% text overflow at '+width+': '+wide);
- assert.equal(await p.getByRole('button',{name:/Кто пояснит\?/}).isVisible(),true);await click('never-next');assert.equal(await picker.innerText(),'Кто пояснит?');assert.equal(await status.textContent(),'');
- await click('never-pick-victim');await click('back-unify');await p.locator('[data-action=open-never]').waitFor();assert.equal(await status.count(),0);
+ assert.equal(await p.getByRole('button',{name:/Кто расскажет\?/}).isVisible(),true);await click('never-next');assert.equal(await picker.innerText(),'Кто расскажет?');assert.equal(await status.textContent(),'');assert.equal(await picker.isEnabled(),false);
+ for(let i=0;i<3;i++)await click('never-hands-inc');await click('never-pick-victim');await click('never-back-setup');await click('back-unify');await p.locator('[data-action=open-never]').waitFor();assert.equal(await status.count(),0);
  assert.deepEqual(errors,[]);await c.close();
  }
  await fs.writeFile(path.join(out,'geometry.json'),JSON.stringify(rows,null,2));await fs.writeFile(path.join(out,'violations.json'),JSON.stringify(violations,null,2));assert.deepEqual(violations,[],'visible content must stay inside its own 48px+ control at 1x and 2x');console.log('PASS',rows.length,'real screen measurements; layout geometry, keyboard, protected discard, enlarged text, own recorded screenshots');

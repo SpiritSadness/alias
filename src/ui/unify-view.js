@@ -1,14 +1,14 @@
-import { renderGameGuide } from './game-guides.js?v=87';
-import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=86';
+import { MENU_MUSIC_TRACKS } from '../services/menu-music-tracks.js?v=93';
+import { renderGameGuide } from './game-guides.js?v=93';
+import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=93';
 import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=86';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
-import { esc } from './dom.js?v=90';
+import { esc } from './dom.js?v=93';
 import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=82';
 
 const ICONS = {
   back: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   next: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  home: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5L8 2.8l5.5 4.7v5.5a.8.8 0 0 1-.8.8H9.8V9.6H6.2v4.2H3.3a.8.8 0 0 1-.8-.8V7.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   users: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="11.5" cy="6.2" r="1.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.8 10c1.6.2 2.9 1.2 3.2 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   info: '<svg class="unify-btn-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 7.3v3.5M8 4.9v.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   snowflake: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="7" y="1" width="2" height="14" fill="#a8e0ff"/><rect x="1" y="7" width="14" height="2" fill="#a8e0ff"/><rect x="3" y="3" width="3" height="3" fill="#ffffff"/><rect x="10" y="3" width="3" height="3" fill="#ffffff"/><rect x="3" y="10" width="3" height="3" fill="#ffffff"/><rect x="10" y="10" width="3" height="3" fill="#ffffff"/></svg>',
@@ -31,12 +31,13 @@ export function renderSoundMiniBtn(soundEnabled, cls = 'unify-mini-btn is-icon-o
 
 function renderPartyHeader({ game, playing, companyPlayers, soundEnabled }) {
   const backAction = playing ? `${game}-back-setup` : 'back-unify';
-  return `<header class="unify-header party-header">
+  return `<header class="unify-header party-header game-nav">
+    <div class="game-nav-left">
     <button class="unify-mini-btn party-back" type="button" data-action="${backAction}" aria-label="${playing ? 'Назад к настройкам игры' : 'К играм: вернуться в главное меню'}" title="${playing ? 'Настройки игры' : 'К играм'}">${ICONS.back}<span>${playing ? 'Назад' : 'К играм'}</span></button>
     <button class="unify-mini-btn party-company" type="button" data-action="open-company" aria-label="Компания: ${companyPlayers.length || 'игроки'}" title="Общая компания игроков">${ICONS.users}<span>Компания</span>${companyPlayers.length ? `<small aria-hidden="true">${companyPlayers.length}</small>` : ''}</button>
+    </div>
     <button class="unify-mini-btn is-icon-only party-info" type="button" data-action="open-${game}-info" aria-label="Правила игры" title="Правила игры">${ICONS.info}</button>
     ${renderSoundMiniBtn(soundEnabled)}
-    <button class="unify-mini-btn is-icon-only party-home" type="button" data-action="back-unify" aria-label="Главное меню" title="Главное меню">${ICONS.home}</button>
   </header>`;
 }
 
@@ -107,14 +108,14 @@ export function renderCompanyModal(customPlayers = [], { onboarding = false } = 
     ? 'Кто сегодня играет?'
     : `Кто сегодня играет?${filledCount ? ` (${filledCount})` : ''}`;
   const actionsHtml = onboarding
-    ? `<button class="tod-mode-pill" type="button" data-action="company-add-player" ${customPlayers.length >= 10 ? 'disabled' : ''}>+ Ещё</button>
+    ? `<button class="tod-mode-pill" type="button" data-action="company-add-player" ${customPlayers.length >= 10 ? 'disabled' : ''}>+ Игрок</button>
        <button class="tod-mode-pill is-quiet" type="button" data-action="company-skip">Пропустить</button>
-       <button class="tod-mode-pill is-selected" type="button" data-action="company-done">Играть →</button>`
+       <button class="tod-mode-pill is-selected" type="button" data-action="company-done">Играть</button>`
     : `<button class="tod-mode-pill" type="button" data-action="company-add-player" ${customPlayers.length >= 10 ? 'disabled' : ''}>+ Игрок</button>
        <button class="tod-mode-pill is-selected" type="button" data-action="company-done">Готово</button>`;
   return `<dialog class="unify-dialog" id="company-dialog" aria-labelledby="company-title">
     <h3 id="company-title" tabindex="-1" autofocus style="margin:0 0 4px;font-family:var(--font-display)">${heading}</h3>
-    <p class="unify-company-lead">Имена необязательны. Состав общий для всех игр.</p>
+    <p class="unify-company-lead">Можно играть без имён. Список игроков общий для всех игр.</p>
     <div class="unify-list-rows">${rows}</div>
     <div class="tod-modal-actions">${actionsHtml}</div>
   </dialog>`;
@@ -122,11 +123,11 @@ export function renderCompanyModal(customPlayers = [], { onboarding = false } = 
 
 function renderCustomDeckTransferTools({ prefix, totalCustomCount = 0, shareCode = '', importOpen = false, retry = null }) {
   return `<div class="unify-share-bar">
-      <button type="button" class="tod-chip-btn ${totalCustomCount ? 'is-on' : ''}" data-action="${prefix}-share-custom">Поделиться кодом</button>
-      <button type="button" class="tod-chip-btn ${importOpen ? 'is-on' : ''}" data-action="${prefix}-toggle-import">Загрузить код</button>
+      <button type="button" class="tod-chip-btn ${totalCustomCount ? 'is-on' : ''}" data-action="${prefix}-share-custom">Скопировать код</button>
+      <button type="button" class="tod-chip-btn ${importOpen ? 'is-on' : ''}" data-action="${prefix}-toggle-import">Ввести код</button>
     </div>
-    ${shareCode ? `<div class="unify-edit-row" style="margin-bottom:8px"><input class="unify-input unify-share-code-input" type="text" readonly value="${esc(shareCode)}" aria-label="Код для обмена колодой"></div>` : ''}
-    ${importOpen ? `<div class="unify-edit-row" style="margin-bottom:8px"><input class="unify-input" id="${prefix}-import-input" aria-label="Код колоды для импорта" value="${esc(retry?.field === 'import' ? retry.text : '')}" type="text" placeholder="Вставьте код колоды"><button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="${prefix}-import-custom">Ок</button></div>` : ''}`;
+    <div class="unify-edit-row custom-deck-share-field" ${shareCode ? '' : 'hidden'} style="margin-bottom:8px"><input class="unify-input unify-share-code-input" type="text" readonly value="${esc(shareCode)}" aria-label="Код для обмена колодой"></div>
+    <div class="unify-edit-row custom-deck-import-field" ${importOpen ? '' : 'hidden'} style="margin-bottom:8px"><input class="unify-input" id="${prefix}-import-input" aria-label="Код колоды для импорта" value="${esc(retry?.field === 'import' ? retry.text : '')}" type="text" placeholder="Вставьте код колоды"><button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="${prefix}-import-custom" aria-label="Добавить карточки по коду">Добавить</button></div>`;
 }
 
 export function renderTodCustomModal({ heat = 'party', customCards = [], draftKind = 'truth', shareCode = '', importOpen = false, retry = null } = {}) {
@@ -138,38 +139,39 @@ export function renderTodCustomModal({ heat = 'party', customCards = [], draftKi
         <span class="tod-custom-item-text">${esc(c.text)}</span>
         <button class="unify-del-btn" type="button" data-action="tod-del-custom" data-id="${esc(c.id)}" aria-label="Удалить карточку">×</button>
       </div>`).join('')
-    : `<p class="unify-list-empty">В разделе «${heatNames[heat] || 'Весело'}» пока нет своих карточек.</p>`;
+    : `<p class="unify-list-empty">Здесь пока нет своих карточек.</p>`;
 
-  return `<dialog class="unify-dialog" id="tod-custom-dialog" aria-labelledby="tod-custom-title">
-    <h3 id="tod-custom-title" style="margin:0 0 4px;font-family:var(--font-display)">Свои карточки (${esc(heatNames[heat] || 'Весело')})</h3>
-    <p style="margin:0 0 8px;font-size:12px;color:#dfb88d">Мешаются в общую колоду без повторов.</p>
+  return `<dialog class="unify-dialog custom-deck-dialog" id="tod-custom-dialog" aria-labelledby="tod-custom-title">
+    <h3 id="tod-custom-title" tabindex="-1" autofocus style="margin:0 0 4px;font-family:var(--font-display)">Свои карточки: ${esc(heatNames[heat] || 'Весело')}</h3>
+    <p class="custom-deck-lead" style="margin:0 0 8px;font-size:12px;color:#dfb88d">Ваши карточки появятся вместе с готовыми.</p>
+    <div class="custom-deck-scroll">
     <div class="tod-mode-pills" style="margin-bottom:8px">
       <button type="button" class="tod-mode-pill ${draftKind !== 'dare' ? 'is-selected' : ''}" data-action="tod-custom-kind" data-kind="truth">Правда</button>
       <button type="button" class="tod-mode-pill ${draftKind === 'dare' ? 'is-selected' : ''}" data-action="tod-custom-kind" data-kind="dare">Действие</button>
     </div>
     <div class="unify-edit-row">
-      <input class="unify-input" id="tod-custom-input" aria-label="Текст своего вопроса или задания" value="${esc(retry?.field === 'custom' ? retry.text : '')}" type="text" maxlength="140" placeholder="Вопрос или задание (от 4 символов)…">
+      <input class="unify-input" id="tod-custom-input" aria-label="Текст своего вопроса или задания" value="${esc(retry?.field === 'custom' ? retry.text : '')}" type="text" maxlength="140" placeholder="Вопрос или задание (от 4 символов)">
       <button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="tod-add-custom" aria-label="Добавить карточку">+</button>
     </div>
     <div class="unify-list-rows">${rows}</div>
     ${renderCustomDeckTransferTools({ prefix: 'tod', totalCustomCount: customCards.length, shareCode, importOpen, retry })}
-    <button class="tod-mode-pill is-selected" style="width:100%" type="button" data-action="close-dialog">Готово</button>
+    </div>
+    <div class="custom-deck-footer"><p class="custom-deck-status" role="status" aria-live="polite"></p>
+    <button class="tod-mode-pill is-selected" style="width:100%" type="button" data-action="close-dialog">Закрыть</button></div>
   </dialog>`;
 }
 
-export function renderUnifyInfoDialog(installHtml = '') {
+export function renderUnifyInfoDialog(installHtml = '', native = Boolean(globalThis.window?.Capacitor?.isNativePlatform?.())) {
   return `<dialog class="unify-dialog" id="unify-info-dialog" aria-labelledby="unify-info-title">
     <h3 id="unify-info-title" style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">Об Игролампе</h3>
     <div class="unify-about-list">
-      <p><strong>Игровой хаб для живой компании.</strong> Игролампа создаётся как самостоятельный сборник любимых игр для вечеринок и поездок — без рекламы, назойливых подписок и обязательной регистрации.</p>
-      <p><strong>Одна компания на весь вечер.</strong> Соберите друзей один раз в «Компании» и свободно переключайтесь между играми по ходу вечера, не вбивая имена заново.</p>
-      <p><strong>Честный офлайн и полный контроль.</strong> Имена, настройки и партии остаются на вашем устройстве. В настройках можно скрыть темы 18+ и попросить устройство не гасить экран во время раунда. Своими колодами можно делиться по коду.</p>
-      <p><strong>Как играть без интернета.</strong> В Alias используется встроенный словарь. В «Данетках» все ситуации встроены: игре не нужен сервер. В «Правде или действии» и «Я никогда не…» есть встроенные колоды, интернет нужен для загрузки дополнительных карточек. В браузере перед первой игрой без сети откройте «Игролампу» с интернетом и дождитесь загрузки файлов для офлайн-игры.</p>
-      <p class="unify-about-note">Правила каждой игры открываются по кнопке «i» внутри неё.</p>
+      <p>Четыре игры для компании на одном телефоне. Имена можно ввести один раз для всех игр.</p>
+      <p>Регистрация не нужна. ${native ? 'Встроенные игры работают без интернета.' : 'Для игры без сети сначала откройте Игролампу с интернетом и дождитесь загрузки.'}</p>
+      <details class="unify-about-offline"><summary>Как играть без интернета</summary><p>Выберите игру как обычно. Чтобы загрузить дополнительные карточки в «Правде или действии» и «Я никогда не…», нужен интернет.</p></details>
       <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a></p>
     </div>
     <div id="unify-install-panel">${installHtml}</div>
-    <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Понятно</button>
+    <button class="tod-mode-pill is-selected" style="width:100%;margin-top:8px" type="button" data-action="close-dialog">Закрыть</button>
   </dialog>`;
 }
 
@@ -191,32 +193,34 @@ export function renderNeverInfoDialog() {
   </dialog>`;
 }
 
-// Navigation order and controls share this schema. key is the owning service's
-// setting; non-persistent commands do not introduce preference keys.
+// Navigation order and controls share this schema. Within each section, show
+// switches first, adjustable values next, and secondary destinations/actions last.
+// Non-persistent commands do not introduce preference keys.
 export const SETTINGS_SECTIONS = Object.freeze([
   { id:'game', title:'Игра', controls:[
-    { type:'toggle', key:'hideAdult', title:'Скрывать темы 18+', hint:'Для всей компании' },
-    { type:'detail', key:'guardExit', page:'exit', title:'Защита выхода' },
-    { type:'toggle', key:'offlineOnly', title:'Только офлайн', hint:'Карточки с устройства, даже когда есть сеть' }
+    { type:'toggle', key:'hideAdult', title:'Скрывать темы 18+' },
+    { type:'toggle', key:'offlineOnly', title:'Без загрузки карточек', hint:'Только карточки с устройства' },
+    { type:'detail', key:'guardExit', page:'exit', title:'Подтверждать выход' }
   ]},
   { id:'audio', title:'Звук', controls:[
+    ...(MENU_MUSIC_TRACKS.length ? [{ type:'toggle', key:'musicEnabled', title:'Музыка в меню' }] : []),
     { type:'volume', key:'masterVolume', title:'Общая громкость' },
     { type:'volume', key:'effectsVolume', title:'Игра и таймер' },
     { type:'volume', key:'buttonVolume', title:'Нажатия' },
-    { type:'toggle', key:'ambientEnabled', title:'Звуки фона' },
-    { type:'volume', key:'ambientVolume', title:'Громкость фона' }
+    ...(MENU_MUSIC_TRACKS.length ? [{ type:'volume', key:'musicVolume', title:'Громкость музыки' }] : []),
+    { type:'signal' }
   ]},
   { id:'device', title:'Устройство', controls:[
-    { type:'detail', key:'largeCards', page:'type', title:'Размер текста карточек' },
-    { type:'detail', key:'calmMotion', page:'motion', title:'Фоновые эффекты' },
     { type:'toggle', key:'keepAwake', title:'Не гасить экран', hint:'Во время раунда, если поддерживается' },
-    { type:'toggle', key:'hapticsEnabled', title:'Вибрация', hint:'Отклик при игре, если поддерживается' }
+    { type:'toggle', key:'hapticsEnabled', title:'Вибрация', hint:'Если поддерживается устройством' },
+    { type:'detail', key:'largeCards', page:'type', title:'Размер текста карточек' },
+    { type:'detail', key:'calmMotion', page:'motion', title:'Фоновые эффекты' }
   ]},
-  { id:'more', title:'Ещё', controls:[{ type:'catalog' },{ type:'reset' }]}
+  { id:'more', title:'Данные', controls:[{ type:'reset' }]}
 ]);
 export const SETTINGS_TITLES = Object.freeze({home:'Настройки',...Object.fromEntries(Object.entries(FEATURE_PAGES).map(([id,f])=>[id,f.title])),...Object.fromEntries(SETTINGS_SECTIONS.map(s => [s.id,s.title]))});
 
-export function renderUnifySettingsDialog({ settings = {}, plusCatalog = [], resetDataConfirm = false } = {}) {
+export function renderUnifySettingsDialog({ settings = {}, resetDataConfirm = false } = {}) {
   const row = (key, title, hint = '') => {
     const on = Boolean(settings[key]);
     return `<button type="button" class="unify-setting-row ${on ? 'is-on' : ''}" data-action="toggle-app-setting" data-setting="${key}" aria-pressed="${on}">
@@ -225,36 +229,26 @@ export function renderUnifySettingsDialog({ settings = {}, plusCatalog = [], res
   };
   const volume = (key,title) => {
     const value = settings[key] ?? DEFAULT_APP_SETTINGS[key];
-    const field = `<label class="unify-volume-row"><span><strong>${title}</strong><output data-volume-output="${key}">${value}%</output></span><input type="range" min="0" max="100" step="1" data-volume="${key}" value="${value}" aria-label="${title}"></label>`;
-    return key === 'effectsVolume' ? `<div class="settings-signal-row"><div class="settings-signal-controls">${field}<button type="button" class="signal-preview" data-action="settings-signal" aria-label="Проверить сигнал таймера" title="Проверить сигнал таймера"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2h2v1h2v2h2v1h2v2h2v1h-2v2h-2v1H8v2H6v1H4z"/></svg></button></div><span class="signal-status" role="status" aria-live="polite"></span></div>` : field;
+    return `<label class="unify-volume-row"><span><strong>${title}</strong><output data-volume-output="${key}">${value}%</output></span><input type="range" min="0" max="100" step="1" data-volume="${key}" value="${value}" aria-label="${title}"></label>`;
   };
-  const catalogHtml = plusCatalog.length
-    ? `<details class="unify-plus-box">
-        <summary><span>Коллекция Игролампы</span><span aria-hidden="true">⌄</span></summary>
-        <div class="unify-plus-list">
-          ${plusCatalog.map(item => `<div class="unify-plus-row ${item.unlockedInV1 ? 'is-unlocked' : ''}">
-            <span>${esc(item.title)}</span>
-            <em>${esc(item.unlockedInV1 ? 'Доступно' : 'В планах')}</em>
-          </div>`).join('')}
-        </div>
-        <p class="unify-about-note" style="margin-top:6px">Все игры, имена и колоды хранятся локально на устройстве без рекламы и слежки.</p>
-      </details>`
-    : '';
+  const signalHtml = '<div class="settings-signal-row"><button type="button" class="signal-preview" data-action="settings-signal" aria-label="Проверить сигнал таймера"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2h2v1h2v2h2v1h2v2h2v1h-2v2h-2v1H8v2H6v1H4z"/></svg><span>Проверить сигнал таймера</span></button><span class="signal-status" role="status" aria-live="polite"></span></div>';
   const resetHtml = resetDataConfirm
     ? `<div class="unify-reset-confirm" role="alert">
-        <p>Удалить все партии, историю слов, имена и свои карточки с устройства?</p>
+        <p><strong>Удалить данные игры?</strong> Исчезнут имена, партии, результаты, история слов, прогресс, свои и загруженные дополнительные карточки.</p>
+        <p>Настройки вернутся к исходным: фильтр 18+ и запрет загрузки карточек отключатся. Приложение и встроенные игры останутся.</p>
+        <p>Отменить сброс после подтверждения нельзя.</p>
         <div class="tod-modal-actions">
-          <button type="button" class="unify-danger-btn" data-action="confirm-reset-app-data">Да, очистить всё</button>
+          <button type="button" class="unify-danger-btn" data-action="confirm-reset-app-data">Да, сбросить</button>
           <button type="button" class="tod-mode-pill" data-action="cancel-reset-app-data">Отмена</button>
         </div>
       </div>`
-    : `<button type="button" class="unify-danger-btn is-subtle" data-action="ask-reset-app-data">Сбросить все данные</button>`;
+    : `<p class="setting-explain">Прогресс, имена и свои карточки хранятся на устройстве.</p><button type="button" class="unify-danger-btn is-subtle" data-action="ask-reset-app-data">Сбросить данные и настройки</button>`;
   function control({type,key,title,hint,page}) {
     if(type==='detail')return `<button type="button" class="unify-setting-row" data-action="settings-section" data-section="${page}"><strong>${title}</strong><span aria-hidden="true">›</span></button>`;
     if (type === 'toggle') return row(key,title,key === 'offlineOnly' && settings.offlineOnlyLocal
-      ? 'Выбор не сохранён. Только в этой вкладке запросы отключены; после повторного открытия проверьте настройку.' : hint);
+      ? 'Выбор не сохранён. Здесь карточки не загружаются. После перезапуска проверьте настройку.' : hint);
     if (type === 'volume') return volume(key,title);
-    if (type === 'catalog') return catalogHtml;
+    if (type === 'signal') return signalHtml;
     if (type === 'reset') return resetHtml;
     throw new Error('Unknown settings control: ' + type);
   }
@@ -262,13 +256,13 @@ export function renderUnifySettingsDialog({ settings = {}, plusCatalog = [], res
   const icon = key => `<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges"><path fill-rule="evenodd" d="${icons[key]}"/></svg>`;
   return `<dialog class="unify-dialog settings-tiles-dialog" id="unify-settings-dialog" aria-labelledby="unify-settings-title" data-page="home">
     <div class="settings-frame">
-      <header class="settings-heading"><span data-settings-home-mark class="settings-mark">${icon('sliders')}</span><button type="button" class="settings-back" data-action="settings-back" aria-label="Назад к разделам" hidden><svg aria-hidden="true" viewBox="0 0 16 16" width="22" height="22" fill="currentColor"><path d="M10 2h3v2h-2v2H9v2H7v1h2v2h2v2h2v2h-3v-2H8v-2H6V9H4V7h2V5h2V3h2z"/></svg></button><div class="settings-title-group"><small class="settings-trail" hidden></small><h2 tabindex="-1" id="unify-settings-title">Настройки</h2></div></header>
+      <header class="settings-heading"><span data-settings-home-mark class="settings-mark">${icon('sliders')}</span><div class="settings-title-group"><small class="settings-trail" hidden></small><h2 tabindex="-1" id="unify-settings-title">Настройки</h2></div></header>
       <div class="settings-scroll">
         <section data-settings-panel="home" class="settings-home"><div class="settings-art" aria-hidden="true"><svg viewBox="0 0 124 72" shape-rendering="crispEdges" aria-hidden="true"><path fill="#a27855" opacity=".4" d="M12 59h102v1H12zM23 63h77v1H23z"/><path fill="#271c23" stroke="#99745c" stroke-width="2" d="M27 21l28-9 12 37-28 9z"/><path fill="#3f3334" stroke="#ab866a" stroke-width="2" d="M38 13l31-5 6 40-31 5z"/><path fill="#4a3931" stroke="#d3ac75" stroke-width="2" d="M48 13h31v40H48z"/><path fill="none" stroke="#8b6a48" d="M51 16h25v34H51z"/><path fill="#efcb86" d="M62 22h3v5h5v3h4v3h-4v3h-5v5h-3v-5h-5v-3h-4v-3h4v-3h5z"/><path fill="#211d23" stroke="#ab866a" stroke-width="2" d="M73 40l12-6 14 6-1 14-13 6-12-7z"/><path fill="#6a5246" d="M74 41l11 5 12-5-12-5z"/><path fill="#e1bb7e" d="M81 40h3v2h-3zM87 39h3v2h-3zM75 45h2v3h-2zM81 51h2v3h-2zM89 47h2v3h-2zM94 46h2v3h-2zM91 52h2v3h-2z"/><path fill="#b79162" d="M21 27h2v3h3v2h-3v3h-2v-3h-3v-2h3zM91 13h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg></div><div class="settings-tiles">${SETTINGS_SECTIONS.map(({id:key,title}) => `<button type="button" class="settings-tile" data-action="settings-section" data-section="${key}"><span class="settings-glyph">${icon(key)}</span><strong>${title}</strong><span class="settings-arrow" aria-hidden="true">›</span></button>`).join('')}</div></section>
         ${SETTINGS_SECTIONS.map(({id,title,controls}) => `<section data-settings-panel="${id}" aria-label="${title}" hidden>${controls.map(control).join('')}</section>`).join('')}
         ${featurePanels(settings,row)}
       </div>
-      <footer class="settings-footer"><button type="button" class="settings-done" data-action="close-dialog">Готово</button></footer>
+      <footer class="settings-footer"><button type="button" class="settings-back" data-action="settings-back" aria-label="Назад к разделам" hidden><svg aria-hidden="true" viewBox="0 0 16 16" width="22" height="22" fill="currentColor"><path d="M10 2h3v2h-2v2H9v2H7v1h2v2h2v2h2v2h-3v-2H8v-2H6V9H4V7h2V5h2V3h2z"/></svg><span>Назад</span></button><button type="button" class="settings-done" data-action="close-dialog">Готово</button></footer>
     </div>
   </dialog>`;
 }
@@ -356,12 +350,12 @@ export function renderUnifyHubView({ aliasWordsCount = 4164, todCardsTotal = 164
           </span>
           <span class="unify-company-arrow" aria-hidden="true">${ICONS.next}</span>
         </button>
-        <p class="unify-offline-note${isOnline ? ' unify-note-reserve' : ''}"${isOnline ? ' aria-hidden="true"' : ''}>Офлайн · локальная база</p>
+        <p class="unify-offline-note${isOnline ? ' unify-note-reserve' : ''}"${isOnline ? ' aria-hidden="true"' : ''}>Встроенные карточки</p>
       </div>
     </section>
     ${renderCompanyModal(companyPlayers, { onboarding })}
     ${renderUnifyInfoDialog(installHtml)}
-    ${renderUnifySettingsDialog({ settings, plusCatalog, resetDataConfirm })}
+    ${renderUnifySettingsDialog({ settings, resetDataConfirm })}
   </div>`;
 }
 
@@ -379,24 +373,24 @@ export function renderTodSetupView({ tod, todStats = null, customCards = [], com
       <span class="sign-nail n-bl" aria-hidden="true"></span>
       <span class="sign-nail n-br" aria-hidden="true"></span>
       <div class="tod-title-row">
-        <p class="tod-section-title">Градус вечера</p>
+        <p class="tod-section-title">Колода</p>
         <div class="tod-inline-tools">
           <button type="button" class="tod-chip-btn" data-action="tod-open-custom">+ Свои${tierCustomCount ? ` (${tierCustomCount})` : ''}</button>
-          ${!isOnline && tierStats ? `<span class="tod-deck-pill">${tierStats.fresh} / ${tierStats.total}${canResetTier ? ` <button type="button" class="tod-deck-reset" data-action="tod-reset-deck">Сброс</button>` : ''}</span>` : ''}
+          ${!isOnline && tierStats ? `<span class="tod-deck-pill">${tierStats.fresh} / ${tierStats.total}${canResetTier ? ` <button type="button" class="tod-deck-reset" data-action="tod-reset-deck" aria-label="Заново: снова играть со всеми карточками этой темы">Заново</button>` : ''}</span>` : ''}
         </div>
       </div>
       <div class="tod-heat-grid${hideAdult ? ' is-family' : ''}">
         <button type="button" class="tod-heat-card ${tod.heat === 'chill' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="chill">
-          ${ICONS.candle}<strong>Разогрев</strong><span>Лёгкий</span>
+          ${ICONS.candle}<strong>Разогрев</strong><span>Для знакомства</span>
         </button>
         <button type="button" class="tod-heat-card ${tod.heat === 'party' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="party">
-          ${ICONS.flame}<strong>Весело</strong><span>С движем</span>
+          ${ICONS.flame}<strong>Весело</strong><span>Для активной игры</span>
         </button>
         ${hideAdult ? '' : `<button type="button" class="tod-heat-card ${tod.heat === 'hot' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="hot">
-          ${ICONS.spark}<strong>Жарко 18+</strong><span>Смелый</span>
+          ${ICONS.spark}<strong>Жарко 18+</strong><span>Для взрослых</span>
         </button>`}
       </div>
-      <p class="tod-section-title">Кто ходит</p>
+      <p class="tod-section-title">Как выбрать игрока</p>
       <div class="tod-mode-pills">
         <button type="button" class="tod-mode-pill ${tod.turnMode === 'wheel' ? 'is-selected' : ''}" data-action="tod-set-turn-mode" data-mode="wheel">${ICONS.wheel}<span>Колесо</span></button>
         <button type="button" class="tod-mode-pill ${tod.turnMode === 'circle' ? 'is-selected' : ''}" data-action="tod-set-turn-mode" data-mode="circle">${ICONS.circle}<span>По кругу</span></button>
@@ -422,7 +416,7 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
   const spinLabel = tod.spinning
     ? 'Крутим колесо…'
     : tod.revealing
-      ? `Выпал(а): ${activePlayer.label}!`
+      ? `Ходит ${activePlayer.label}`
       : 'Крутить колесо';
 
   return `<div class="unify-shell is-party-play is-tod-mood-${esc(tod.heat)}${trCls}">
@@ -436,7 +430,7 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
              </div>
              <p class="tod-prompt-text" data-reading-text><span class="reading-copy">${esc(tod.promptText)}</span></p>
              ${tod.promptKind === 'fant'
-               ? `<button class="tod-done-btn" style="width:100%" type="button" data-action="tod-next-player"><span>Фант выполнен</span>${ICONS.next}</button>`
+               ? `<button class="tod-done-btn" style="width:100%" type="button" data-action="tod-next-player"><span>Фант выполнен</span></button>`
                : `<div class="tod-outcome-row">
                     <button class="tod-done-btn" type="button" data-action="tod-complete">Выполнено</button>
                     <button class="tod-fant-btn" type="button" data-action="tod-fant">Штрафной фант</button>
@@ -465,7 +459,7 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
                </button>
              </div>
              <button class="tod-ember-cta" type="button" data-action="tod-spin" ${spinBusy ? 'disabled' : ''}>${ICONS.wheel}<span>${esc(spinLabel)}</span></button>
-             <button class="tod-quiet-link" type="button" data-action="tod-skip-spin" ${spinBusy ? 'disabled' : ''}>Без рулетки: ${esc(activePlayer.label)}</button>`}
+             <button class="tod-quiet-link" type="button" data-action="tod-skip-spin" ${spinBusy ? 'disabled' : ''}>Ходит ${esc(activePlayer.label)}</button>`}
     </section>
     <div class="party-scene-space" data-party-scene="tod" aria-hidden="true"></div>
     ${renderCompanyModal(companyPlayers, { onboarding: false })}
@@ -481,18 +475,21 @@ export function renderNeverCustomModal({ vibe = 'company', customCards = [], sha
         <span class="tod-custom-item-text">…${esc(c.text)}</span>
         <button class="unify-del-btn" type="button" data-action="never-del-custom" data-id="${esc(c.id)}" aria-label="Удалить карточку">×</button>
       </div>`).join('')
-    : `<p class="unify-list-empty">В теме «${vibeLabels[vibe] || 'Компания'}» пока нет своих карточек.</p>`;
+    : `<p class="unify-list-empty">Здесь пока нет своих карточек.</p>`;
 
-  return `<dialog class="unify-dialog" id="never-custom-dialog" aria-labelledby="never-custom-title">
-    <h3 id="never-custom-title" style="margin:0 0 4px;font-family:var(--font-display)">Свои карточки (${esc(vibeLabels[vibe] || 'Компания')})</h3>
-    <p style="margin:0 0 8px;font-size:12px;color:#dfb88d">Продолжают фразу «Я никогда не…» и не повторяются.</p>
+  return `<dialog class="unify-dialog custom-deck-dialog" id="never-custom-dialog" aria-labelledby="never-custom-title">
+    <h3 id="never-custom-title" tabindex="-1" autofocus style="margin:0 0 4px;font-family:var(--font-display)">Свои карточки: ${esc(vibeLabels[vibe] || 'Компания')}</h3>
+    <p class="custom-deck-lead" style="margin:0 0 8px;font-size:12px;color:#dfb88d">Закончите фразу «Я никогда не…».</p>
+    <div class="custom-deck-scroll">
     <div class="unify-edit-row">
-      <input class="unify-input" id="never-custom-input" aria-label="Текст своей карточки" value="${esc(retry?.field === 'custom' ? retry.text : '')}" type="text" maxlength="140" placeholder="Например: не пел(а) в лифте…">
+      <input class="unify-input" id="never-custom-input" aria-label="Текст своей карточки" value="${esc(retry?.field === 'custom' ? retry.text : '')}" type="text" maxlength="140" placeholder="Например: пел в лифте">
       <button class="tod-mode-pill is-selected" style="height:32px;padding:0 10px" type="button" data-action="never-add-custom" aria-label="Добавить карточку">+</button>
     </div>
     <div class="unify-list-rows">${rows}</div>
     ${renderCustomDeckTransferTools({ prefix: 'never', totalCustomCount: customCards.length, shareCode, importOpen, retry })}
-    <button class="tod-mode-pill is-selected" style="width:100%" type="button" data-action="close-dialog">Готово</button>
+    </div>
+    <div class="custom-deck-footer"><p class="custom-deck-status" role="status" aria-live="polite"></p>
+    <button class="tod-mode-pill is-selected" style="width:100%" type="button" data-action="close-dialog">Закрыть</button></div>
   </dialog>`;
 }
 
@@ -519,7 +516,7 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
         <p class="tod-section-title">Темы карт</p>
         <div class="tod-inline-tools">
           <button type="button" class="tod-chip-btn" data-action="never-open-custom">+ Свои${vibeCustomCount ? ` (${vibeCustomCount})` : ''}</button>
-          ${!isOnline && vibeStats ? `<span class="tod-deck-pill">${vibeStats.fresh} / ${vibeStats.total}${canReset ? ` <button type="button" class="tod-deck-reset" data-action="never-reset-deck">Сброс</button>` : ''}</span>` : ''}
+          ${!isOnline && vibeStats ? `<span class="tod-deck-pill">${vibeStats.fresh} / ${vibeStats.total}${canReset ? ` <button type="button" class="tod-deck-reset" data-action="never-reset-deck" aria-label="Заново: снова играть со всеми карточками этой темы">Заново</button>` : ''}</span>` : ''}
         </div>
       </div>
       <div class="never-vibe-grid${hideAdult ? ' is-family' : ''}">
@@ -533,6 +530,18 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
     ${renderNeverCustomModal({ vibe: never.vibe, customCards, shareCode: never.shareCode, importOpen: never.importOpen, retry: never.failedEdit?.category === never.vibe ? never.failedEdit : null })}
     ${renderNeverInfoDialog()}
   </div>`;
+}
+
+function renderNeverNarratorDialog(seats) {
+  return `<dialog class="unify-dialog never-narrator-dialog" id="never-narrator-dialog" aria-labelledby="never-narrator-title" aria-describedby="never-narrator-help">
+    <h3 id="never-narrator-title" tabindex="-1" autofocus>Кто поднял руку?</h3>
+    <p id="never-narrator-help">Отметьте тех, кто делал это и готов рассказать.</p>
+    <div class="never-narrator-grid" role="group" aria-label="Участники, готовые рассказать">
+      ${seats.map(seat => `<button type="button" class="never-narrator-seat" data-action="never-narrator-toggle" data-seat-id="${esc(seat.id)}" aria-label="${esc(seat.label)}, место ${seat.slot + 1}" aria-pressed="false" style="--seat-color:${seat.color}"><span class="never-narrator-seat-badge" aria-hidden="true">${seat.slot + 1}</span><span class="never-narrator-seat-label">${esc(seat.label)}</span><span class="never-narrator-seat-tick" aria-hidden="true">✓</span></button>`).join('')}
+    </div>
+    <output id="never-narrator-count" role="status" aria-live="polite">Отмечено: 0</output>
+    <div class="never-narrator-actions"><button class="tod-mode-pill" type="button" data-action="never-narrator-cancel">Отмена</button><button class="tod-mode-pill is-selected" type="button" data-action="never-narrator-confirm" disabled>Выбрать</button></div>
+  </dialog>`;
 }
 
 export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled = true, transitioning = false } = {}) {
@@ -550,7 +559,7 @@ export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled =
         </div>
         <p class="tod-prompt-text" data-reading-text><span class="reading-copy">${esc(never.text)}</span></p>
         <div class="never-counter-bar">
-          <span class="never-counter-label" id="hands-label">Делали так</span>
+          <span class="never-counter-label" id="hands-label">Сколько рук подняли?</span>
           <div class="never-stepper" role="group" aria-labelledby="hands-label">
             <button type="button" class="never-step-btn" data-action="never-hands-dec" aria-label="Убрать одну поднятую руку">−</button>
             <strong id="never-hands-val" aria-live="polite">${never.handsCount}</strong>
@@ -558,13 +567,108 @@ export function renderNeverPlayView({ never, companyPlayers = [], soundEnabled =
           </div>
         </div>
         <div class="never-narrator">
-          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" aria-label="Кто пояснит? Выбрать или сменить рассказчика">${ICONS.dice}<span>Кто пояснит?</span></button><output id="never-narrator-result" class="never-narrator-result" style="--narrator-color:${narratorColor}" role="status" aria-live="polite" aria-atomic="true">${narrator ? `<span class="sr-only">Рассказчик: </span><span data-narrator-name>${esc(narrator.label)}</span>` : ''}</output>` : ''}
+          ${hasPlayers ? `<button type="button" class="tod-chip-btn is-on" data-action="never-pick-victim" aria-label="Кто расскажет? Выбрать рассказчика" ${never.handsCount > 0 ? '' : 'disabled'}>${ICONS.dice}<span>Кто расскажет?</span></button><output id="never-narrator-result" class="never-narrator-result" style="--narrator-color:${narratorColor}" role="status" aria-live="polite" aria-atomic="true">${narrator ? `<span class="sr-only">Рассказчик: </span><span data-narrator-name>${esc(narrator.label)}</span>` : ''}</output>` : ''}
         </div>
-        <button class="tod-ember-cta" type="button" data-action="never-next"><span>Следующая карта</span>${ICONS.next}</button>
+        <button class="tod-ember-cta" type="button" data-action="never-next"><span>Следующая карта</span></button>
       </article>
     </section>
     <div class="party-scene-space" data-party-scene="never" aria-hidden="true"></div>
     ${renderCompanyModal(companyPlayers, { onboarding: false })}
+    ${renderNeverNarratorDialog(seats)}
     ${renderNeverInfoDialog()}
   </div>`;
+}
+
+// Keep the native top-layer dialog, editable DOM, and existing card rows alive.
+// A delete/add/import is a data edit, not a new navigation or keyboard session.
+export function patchCustomDeckDialog(dialog, html, { clearField = null, fieldValue = null } = {}) {
+  if (!dialog?.open || !dialog.isConnected) return;
+  const template = dialog.ownerDocument.createElement('template');
+  template.innerHTML = html;
+  const next = template.content.firstElementChild;
+  const scroll = dialog.querySelector('.custom-deck-scroll');
+  const savedTop = scroll.scrollTop;
+  const focused = dialog.ownerDocument.activeElement;
+  const list = dialog.querySelector('.unify-list-rows'), desired = next.querySelector('.unify-list-rows');
+  const key = row => row.querySelector('[data-id]')?.dataset.id || '';
+  const previous = new Map([...list.children].map(row => [key(row), row]));
+  let position = list.firstElementChild;
+  for (const fresh of [...desired.children]) {
+    const old = previous.get(key(fresh));
+    const row = old?.isEqualNode(fresh) ? old : fresh;
+    if (row !== position) list.insertBefore(row, position);
+    previous.delete(key(row));
+    if (old && old !== row) old.remove();
+    position = row.nextElementSibling;
+  }
+  for (const row of previous.values()) row.remove();
+  for (const button of next.querySelectorAll('.tod-mode-pills button, .unify-share-bar button')) {
+    const match = [...dialog.querySelectorAll('[data-action]')].find(x => x.dataset.action === button.dataset.action && x.dataset.kind === button.dataset.kind);
+    if (match) match.className = button.className;
+  }
+  for (const selector of ['.custom-deck-share-field', '.custom-deck-import-field']) {
+    const old = dialog.querySelector(selector), fresh = next.querySelector(selector);
+    old.hidden = fresh.hidden;
+    if (selector === '.custom-deck-share-field' && old.querySelector('input').value !== fresh.querySelector('input').value) old.querySelector('input').value = fresh.querySelector('input').value;
+  }
+  const consumed = clearField && dialog.querySelector(clearField);
+  if (consumed && consumed.value === fieldValue) consumed.value = '';
+  scroll.scrollTop = savedTop;
+  if (focused && !focused.isConnected) {
+    // Keyboard deletion must not leave the focus on an inert page.
+    list.querySelector('[data-id]')?.focus({preventScroll:true});
+    if (!list.querySelector('[data-id]')) dialog.querySelector('h3')?.focus({preventScroll:true});
+  }
+  if (consumed && consumed.id.endsWith('-custom-input') && dialog.classList.contains('custom-deck-short')) {
+    const sc = scroll.getBoundingClientRect(), field = consumed.getBoundingClientRect();
+    const first = list.firstElementChild?.getBoundingClientRect();
+    // Let the first new row appear just below the focused editor on short IME
+    // viewports. On repeated adds the same input stays at the same coordinate.
+    if (first && first.bottom > sc.bottom && field.top > sc.top + 2) scroll.scrollTop += field.top - sc.top - 2;
+  }
+}
+
+export function showCustomDeckDialog(dialog) {
+  if (!dialog || dialog.open) return;
+  const d = dialog.ownerDocument, w = d.defaultView, vv = w.visualViewport;
+  const reveal = field => {
+    const body = field?.closest('.custom-deck-scroll');
+    if (!body) return;
+    const a = field.getBoundingClientRect(), b = body.getBoundingClientRect();
+    if (a.bottom > b.bottom) body.scrollTop += a.bottom - b.bottom + 2;
+    else if (a.top < b.top) body.scrollTop -= b.top - a.top + 2;
+  };
+  let raf = 0;
+  const update = () => {
+    const unzoomed = vv && Math.abs((vv.scale || 1) - 1) < .02;
+    const height = unzoomed ? Math.min(w.innerHeight, vv.height) : w.innerHeight;
+    const top = unzoomed ? Math.max(0, vv.offsetTop) : 0;
+    dialog.style.setProperty('--custom-visible', Math.floor(height) + 'px');
+    dialog.style.setProperty('--custom-visible-top', Math.floor(top) + 'px');
+    dialog.classList.toggle('custom-deck-short', height < 460);
+    w.cancelAnimationFrame(raf);
+    raf = w.requestAnimationFrame(() => { reveal(d.activeElement); raf = w.requestAnimationFrame(() => reveal(d.activeElement)); });
+  };
+  const focusIn = event => reveal(event.target);
+  // Clicking an editor tool while typing must not detach or blur the input.
+  const keepTyping = event => {
+    const button = event.target.closest('button[data-action]');
+    if (button && button.dataset.action !== 'close-dialog' && dialog.contains(d.activeElement) && d.activeElement.matches('input:not([readonly])')) event.preventDefault();
+  };
+  const observer = new w.MutationObserver(() => { if (!dialog.open || !dialog.isConnected) dispose(); });
+  const dispose = () => {
+    observer.disconnect(); w.cancelAnimationFrame(raf);
+    w.removeEventListener('resize', update); vv?.removeEventListener('resize', update); vv?.removeEventListener('scroll', update);
+    dialog.removeEventListener('focusin', focusIn); dialog.removeEventListener('pointerdown', keepTyping);
+    dialog.removeEventListener('close', dispose);
+  };
+  const count = dialog.querySelectorAll('.unify-list-rows [data-id]').length;
+  const preferred = Math.min(540, (dialog.id === 'tod-custom-dialog' ? 400 : 350) + Math.min(count,4)*48);
+  dialog.style.setProperty('--custom-preferred',preferred+'px');
+  update(); dialog.showModal();
+  dialog.querySelector('h3')?.focus({preventScroll:true});
+  dialog.querySelector('.custom-deck-scroll').scrollTop = 0;
+  w.addEventListener('resize', update); vv?.addEventListener('resize', update); vv?.addEventListener('scroll', update);
+  dialog.addEventListener('focusin', focusIn); dialog.addEventListener('pointerdown', keepTyping); dialog.addEventListener('close', dispose);
+  observer.observe(d.getElementById('app'), {childList:true, subtree:true, attributes:true, attributeFilter:['open']});
 }

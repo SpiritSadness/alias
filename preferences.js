@@ -1,13 +1,19 @@
+import { createUiSoundPlayer, uiSoundFamily } from './src/services/ui-sounds.js?v=93';
 let theme = (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || 'dark';
 let soundEnabled = true;
 try { soundEnabled = localStorage.getItem('alias-sound') !== 'off'; } catch { /* Defaults are usable without storage. */ }
 let audioContext;
 let masterGain;
-let buttonGain, effectsGain, ambientGain;
-let volumes = { masterVolume: 80, buttonVolume: 25, effectsVolume: 60, ambientVolume: 65 };
-let ambientEnabled = false;
-let ambientNodes = null;
+let buttonGain, effectsGain;
+let volumes = { masterVolume: 80, buttonVolume: 25, effectsVolume: 60 };
 const ACTIVE_MASTER_GAIN = 2.4;
+const uiSound = createUiSoundPlayer({
+  available: () => soundEnabled && volumes.masterVolume > 0 && volumes.buttonVolume > 0 &&
+    typeof document !== 'undefined' && !document.hidden
+});
+// Request existing resources by pinned, same-origin paths. No AudioContext is
+// created just for preloading; normal autoplay policy still applies.
+if (typeof window !== 'undefined' && /^https?:$/.test(window.location?.protocol || '')) uiSound.preload();
 
 function ramp(param, value, seconds = 0.08) {
   const now = audioContext.currentTime;
@@ -20,70 +26,11 @@ export function setAudioVolumes(settings = {}) {
   for (const key of Object.keys(volumes)) {
     if (typeof settings[key] === 'number' && Number.isFinite(settings[key])) volumes[key] = Math.min(100, Math.max(0, settings[key]));
   }
+  if (!volumes.masterVolume || !volumes.buttonVolume) uiSound.stop();
   if (!audioContext || !masterGain) return;
   ramp(masterGain.gain, soundEnabled ? ACTIVE_MASTER_GAIN * (volumes.masterVolume / 100) ** 2 : 0);
   ramp(buttonGain.gain, (volumes.buttonVolume / 100) ** 2);
   ramp(effectsGain.gain, (volumes.effectsVolume / 100) ** 2);
-  ramp(ambientGain.gain, (volumes.ambientVolume / 100) ** 2);
-}
-
-function stopAmbientNodes() {
-  const nodes = ambientNodes;
-  if (!nodes) return;
-  ambientNodes = null;
-  ramp(nodes.outGain.gain, 0, 0.06);
-  nodes.src.onended = () => {
-    nodes.src.disconnect(); nodes.filter.disconnect(); nodes.outGain.disconnect();
-  };
-  try { nodes.src.stop(audioContext.currentTime + 0.07); } catch { nodes.src.onended(); }
-}
-
-function syncAmbientNodes() {
-  const shouldPlay = Boolean(ambientEnabled && soundEnabled && typeof document !== 'undefined' && !document.hidden);
-  if (!shouldPlay) { stopAmbientNodes(); return; }
-  if (!audioContext || !masterGain || audioContext.state !== 'running' || ambientNodes) return;
-  if (typeof audioContext.createBuffer !== 'function' || typeof audioContext.createBufferSource !== 'function' || typeof audioContext.createBiquadFilter !== 'function') return;
-  let src, filter, outGain;
-  try {
-    const rate = audioContext.sampleRate || 22050;
-    const len = rate * 12;
-    const fade = Math.round(rate * 0.5);
-    const buf = audioContext.createBuffer(1, len, rate);
-    const data = buf.getChannelData(0);
-    let last = 0, mean = 0;
-    for (let i = 0; i < len; i++) {
-      last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04;
-      data[i] = last * 2.4;
-      mean += data[i];
-    }
-    mean /= len;
-    for (let i = 0; i < len; i++) data[i] -= mean;
-    // End the loop on the samples immediately preceding loopStart: no seam click.
-    for (let i = 0; i < fade; i++) {
-      const mix = i / (fade - 1);
-      data[len - fade + i] = data[len - fade + i] * (1 - mix) + data[i] * mix;
-    }
-    src = audioContext.createBufferSource();
-    src.buffer = buf; src.loop = true; src.loopStart = fade / rate; src.loopEnd = len / rate;
-    filter = audioContext.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(650, audioContext.currentTime);
-    filter.Q?.setValueAtTime(0.35, audioContext.currentTime);
-    outGain = audioContext.createGain();
-    outGain.gain.setValueAtTime(0, audioContext.currentTime);
-    outGain.gain.linearRampToValueAtTime(0.24, audioContext.currentTime + 0.6);
-    src.connect(filter).connect(outGain).connect(ambientGain);
-    ambientNodes = { src, filter, outGain };
-    src.start(0, src.loopStart);
-  } catch {
-    try { src?.disconnect(); filter?.disconnect(); outGain?.disconnect(); } catch { /* Optional audio. */ }
-    ambientNodes = null;
-  }
-}
-
-export function setAmbientEnabled(enabled) {
-  ambientEnabled = Boolean(enabled);
-  syncAmbientNodes();
 }
 
 const icon = enabled => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/>${enabled ? '<path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>' : '<path d="m16 9 5 6m0-6-5 6"/>'}</svg>`;
@@ -99,14 +46,16 @@ export function renderSoundSvg(enabled = soundEnabled) {
   return icon(enabled);
 }
 
-export function renderPreferences() {
-  return `<button class="sd-icon-btn" type="button" data-action="toggle-theme" aria-label="${theme === 'dark' ? 'Включить дневное небо' : 'Включить ночное небо'}" title="Сменить время суток">${themeIcon(theme === 'dark')}</button><button class="sd-icon-btn" type="button" data-action="toggle-sound" aria-label="${soundEnabled ? 'Выключить звуки' : 'Включить звуки'}" aria-pressed="${soundEnabled}" title="${soundEnabled ? 'Звук включён' : 'Звук выключен'}">${icon(soundEnabled)}</button>`;
+export function renderPreferences(slot = 'both') {
+  const themeButton = `<button class="sd-icon-btn" type="button" data-action="toggle-theme" aria-label="${theme === 'dark' ? 'Включить дневное небо' : 'Включить ночное небо'}" title="Сменить время суток">${themeIcon(theme === 'dark')}</button>`;
+  const soundButton = `<button class="sd-icon-btn" type="button" data-action="toggle-sound" aria-label="${soundEnabled ? 'Выключить звуки' : 'Включить звуки'}" aria-pressed="${soundEnabled}" title="${soundEnabled ? 'Звук включён' : 'Звук выключен'}">${icon(soundEnabled)}</button>`;
+  return slot === 'theme' ? themeButton : slot === 'sound' ? soundButton : themeButton + soundButton;
 }
 
 export function unlockAudio() {
   if (!soundEnabled) return;
   try {
-    if (audioContext?.state === 'closed') { audioContext = null; masterGain = null; buttonGain = effectsGain = ambientGain = null; ambientNodes = null; }
+    if (audioContext?.state === 'closed') { uiSound.stop(); audioContext = null; masterGain = null; buttonGain = effectsGain = null; }
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
     if (!masterGain) {
       masterGain = audioContext.createGain();
@@ -124,14 +73,12 @@ export function unlockAudio() {
       }
     }
     if (!buttonGain) {
-      buttonGain = audioContext.createGain(); effectsGain = audioContext.createGain(); ambientGain = audioContext.createGain();
+      buttonGain = audioContext.createGain(); effectsGain = audioContext.createGain();
       buttonGain.gain.setValueAtTime((volumes.buttonVolume / 100) ** 2, audioContext.currentTime);
       effectsGain.gain.setValueAtTime((volumes.effectsVolume / 100) ** 2, audioContext.currentTime);
-      ambientGain.gain.setValueAtTime((volumes.ambientVolume / 100) ** 2, audioContext.currentTime);
-      buttonGain.connect(masterGain); effectsGain.connect(masterGain); ambientGain.connect(masterGain);
+      buttonGain.connect(masterGain); effectsGain.connect(masterGain);
     }
-    if (['suspended', 'interrupted'].includes(audioContext.state)) audioContext.resume().then(syncAmbientNodes).catch(() => {});
-    else syncAmbientNodes();
+    if (['suspended', 'interrupted'].includes(audioContext.state)) audioContext.resume().catch(() => {});
   } catch { /* Audio is optional. */ }
 }
 
@@ -240,23 +187,35 @@ export function playSound(kind = 'tap', channel = ['tap','swoosh'].includes(kind
     }
     return true;
   };
-  if (['suspended', 'interrupted'].includes(context.state)) return context.resume().then(() => { syncAmbientNodes(); return play(); }).catch(() => false);
-  syncAmbientNodes(); return play();
+  if (['suspended', 'interrupted'].includes(context.state)) return context.resume().then(play).catch(() => false);
+  return play();
+}
+
+export function playUiSound(action, button = null) {
+  const checked = button?.getAttribute?.('aria-pressed') === 'true' || button?.getAttribute?.('aria-checked') === 'true' || button?.dataset?.current === 'true';
+  const family = uiSoundFamily(action, {checked});
+  if (!family || !soundEnabled || !volumes.masterVolume || !volumes.buttonVolume ||
+      typeof document === 'undefined' || document.hidden) return false;
+  unlockAudio();
+  if (!audioContext || !buttonGain) return false;
+  const result = uiSound.play(family, audioContext, buttonGain);
+  uiSound.warm(audioContext);
+  return result;
 }
 
 export function syncAudioVisibility() {
   if (typeof document !== 'undefined' && !document.hidden && soundEnabled) unlockAudio();
-  syncAmbientNodes();
+  else uiSound.stop();
 }
 
 // A confirmed full data reset removes both persisted keys. Align the live
 // appearance and audio with cold-start defaults without recreating those keys.
 export function resetLivePreferences() {
+  uiSound.stop();
   soundEnabled = true;
   theme = 'dark';
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#182447');
-  setAmbientEnabled(false);
   setAudioVolumes();
 }
 
@@ -270,14 +229,14 @@ export function togglePreference(action) {
     try { localStorage.setItem('alias-theme', theme); } catch { /* Optional preference. */ }
   } else {
     soundEnabled = !soundEnabled;
+    if (!soundEnabled) uiSound.stop();
     if (masterGain && audioContext) {
       ramp(masterGain.gain, soundEnabled ? ACTIVE_MASTER_GAIN * (volumes.masterVolume / 100) ** 2 : 0);
     }
     try { localStorage.setItem('alias-sound', soundEnabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
-    syncAmbientNodes();
   }
   for (const holder of document.querySelectorAll('.preference-buttons')) {
-    holder.innerHTML = renderPreferences();
+    holder.innerHTML = renderPreferences(holder.dataset.preferenceSlot);
   }
   for (const btn of document.querySelectorAll('[data-unify-sound]')) {
     btn.innerHTML = icon(soundEnabled);
@@ -285,5 +244,5 @@ export function togglePreference(action) {
     btn.setAttribute('aria-label', soundEnabled ? 'Выключить звуки' : 'Включить звуки');
     btn.title = soundEnabled ? 'Звук включён' : 'Звук выключен';
   }
-  playSound('tap');
+  if (soundEnabled) playUiSound(action === 'toggle-sound' || theme === 'light' ? 'ui-switch-on' : 'ui-switch-off');
 }

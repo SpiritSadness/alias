@@ -1,5 +1,5 @@
-import { computeLibraryStats } from '../engine/match-stats.js?v=82';
-import { PIXEL_SNOW_CAP, PX_CHART, PX_TRASH, PX_TROPHY, esc, renderHeader } from './dom.js?v=90';
+import { computeLibraryStats } from '../engine/match-stats.js?v=93';
+import { PIXEL_SNOW_CAP, PX_CHART, PX_TRASH, PX_TROPHY, esc, aliasNameHtml, renderHeader } from './dom.js?v=93';
 
 function formatMatchDate(iso) {
   if (!iso) return '';
@@ -16,9 +16,9 @@ function formatMatchDate(iso) {
 function pluralRounds(n) {
   const mod10 = n % 10;
   const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${n} раунд`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} раунда`;
-  return `${n} раундов`;
+  if (mod10 === 1 && mod100 !== 11) return `${n}\u00a0раунд`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n}\u00a0раунда`;
+  return `${n}\u00a0раундов`;
 }
 
 function goalLabel(match) {
@@ -30,9 +30,9 @@ function goalLabel(match) {
 function pluralWins(n) {
   const mod10 = n % 10;
   const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${n} победа`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} победы`;
-  return `${n} побед`;
+  if (mod10 === 1 && mod100 !== 11) return `${n}\u00a0победа`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n}\u00a0победы`;
+  return `${n}\u00a0побед`;
 }
 
 export function renderStatsView({ matchHistory = [] }) {
@@ -42,7 +42,7 @@ export function renderStatsView({ matchHistory = [] }) {
     ? `<div class="stats-leaders">
         <div class="stats-subhead">${PX_TROPHY}<span>Лидеры по победам</span></div>
         <div class="leader-list">${summary.leaders.map(item =>
-          `<div class="leader-row" style="--team-color:${item.color || '#2e6b3e'}"><span class="leader-name"><i></i>${esc(item.name)}</span><strong class="leader-wins">${pluralWins(item.wins)}</strong></div>`
+          `<div class="leader-row" style="--team-color:${item.color || '#2e6b3e'}"><span class="leader-name"><i></i>${aliasNameHtml(item.name)}</span><strong class="leader-wins">${pluralWins(item.wins)}</strong></div>`
         ).join('')}</div>
       </div>`
     : '';
@@ -65,17 +65,17 @@ export function renderStatsView({ matchHistory = [] }) {
           </div>
           <div class="match-winner">
             ${match.isDraw || match.stoppedEarly ? PX_CHART : PX_TROPHY}
-            <strong>${esc(outcome)}</strong>
+            <strong>${!match.stoppedEarly && !match.isDraw && match.winnerName ? `Победа: ${aliasNameHtml(match.winnerName)}` : esc(outcome)}</strong>
             ${match.bestTurn ? `<span class="match-best">Ход: ${match.bestTurn.net}</span>` : ''}
           </div>
           <div class="match-teams">${(match.teams || []).map((team, idx) =>
-            `<span class="match-team-pill ${!match.stoppedEarly && !match.isDraw && match.winnerIndex === idx ? 'is-win' : ''}" style="--team-color:${team.color || '#385c94'}"><i></i><span class="chip-label">${esc(team.name)}</span><b class="chip-num">${team.score}</b></span>`
+            `<span class="match-team-pill ${!match.stoppedEarly && !match.isDraw && match.winnerIndex === idx ? 'is-win' : ''}" style="--team-color:${team.color || '#385c94'}"><i></i><span class="chip-label">${aliasNameHtml(team.name)}</span><b class="chip-num">${team.score}</b></span>`
           ).join('')}</div>
         </article>`;
       }).join('')}</div>`
     : `<div class="stats-empty">
         ${PX_TROPHY}
-        <p>Пока нет завершённых партий. Доиграйте матч до победы или ничьей — он сразу появится здесь.</p>
+        <p>Здесь будут результаты ваших партий.</p>
         <button class="sd-btn green" type="button" data-action="new-game">Начать партию</button>
       </div>`;
 
@@ -95,7 +95,7 @@ export function renderStatsView({ matchHistory = [] }) {
   </main>
   <dialog class="sd-panel sheet-dialog" id="clear-stats-dialog" aria-labelledby="clear-stats-title">
     <h2 id="clear-stats-title">Очистить статистику партий?</h2>
-    <p>Будет удалена только история завершённых игр. Сыгранные слова в словаре сохранятся.</p>
+    <p>Результаты партий будут удалены. Список угаданных слов сохранится.</p>
     <div class="dialog-actions">
       <button class="sd-btn red" type="button" data-action="confirm-clear-stats">Очистить</button>
       <button class="sd-btn parchment" type="button" data-action="close-dialog">Отмена</button>

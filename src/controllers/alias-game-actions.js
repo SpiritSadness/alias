@@ -5,20 +5,20 @@ import { canReview } from '../../review.js?v=82';
 import {
   settingsSnapshot, validateDraft, validateRoster, validateRules, validateWords,
   createNewGame, starterKey, isGameResumable, isGameFinished
-} from '../engine/game-state.js?v=82';
+} from '../engine/game-state.js?v=93';
 import {
   guessedTurnFamilies, applySpecialAnswerState, applyUndoState, applyLastWordState,
   advanceToHandoffState, applyToggleRoundWordState, applyUpdateLastWordRoundState,
   applyPauseTimerState, applyResumeTimerState, applyStopDepletedState,
   applyExpandPoolState, applyRestartPoolState, applyStartTiebreakState,
   applySuddenAnswerState, applyExtraTargetState, applyNewRoundState, applyFinishDrawState
-} from '../engine/turn-engine.js?v=82';
-import { removeMatchRecord } from '../engine/match-stats.js?v=82';
+} from '../engine/turn-engine.js?v=93';
+import { removeMatchRecord } from '../engine/match-stats.js?v=93';
 import {
   getSeen, exportSeen, importSeen, deleteMatchHistoryEntry, clearMatchHistory
-} from '../../storage.js?v=82';
-import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=90';
-import { handleSetupAction } from './setup-actions.js?v=90';
+} from '../../storage.js?v=93';
+import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=93';
+import { handleSetupAction } from './setup-actions.js?v=93';
 
 /**
  * Alias game lifecycle, setup wizard, dictionary, history, and stats actions.
@@ -74,7 +74,7 @@ export async function handleAliasAction({
       await store.resetSeenFamilies(families);
     }
     if (!applyRestartPoolState(game, families)) return true;
-    showToast('Набор обновлён · 2-й круг');
+    showToast('Слова набора снова в игре');
     if (wasTieEmpty) await reserveSuddenWord();
     else await nextWord();
     return true;
@@ -99,7 +99,7 @@ export async function handleAliasAction({
     wordPool.replaceSeen(await getSeen());
     closeOverlay();
     render(true);
-    showToast('История слов загружена');
+    showToast('История из файла добавлена');
     return true;
   }
   if (action === 'back') {
@@ -120,8 +120,8 @@ export async function handleAliasAction({
     state.setPendingWordReset({ packId, packName });
     const title = root.querySelector('#reset-words-title');
     const desc = root.querySelector('#reset-words-description');
-    if (title) title.textContent = `Сбросить тему «${packName}»?`;
-    if (desc) desc.textContent = 'Все сыгранные слова из этой темы снова начнут выпадать. Остальные темы и статистика побед сохранятся.';
+    if (title) title.textContent = `Снова играть со словами темы «${packName}»?`;
+    if (desc) desc.textContent = 'Угаданные слова этой темы снова появятся в игре. Остальные темы и статистика не изменятся.';
     root.querySelector('#reset-words-dialog')?.showModal();
     return true;
   }
@@ -129,8 +129,8 @@ export async function handleAliasAction({
     state.setPendingWordReset({ packId: null, packName: '' });
     const title = root.querySelector('#reset-words-title');
     const desc = root.querySelector('#reset-words-description');
-    if (title) title.textContent = 'Сбросить всю историю слов?';
-    if (desc) desc.textContent = 'Все сыгранные слова во всех темах (включая 18+) снова станут доступными. Статистика побед сохранится.';
+    if (title) title.textContent = 'Снова играть со словами всех тем?';
+    if (desc) desc.textContent = 'История угаданных слов очистится во всех темах, включая 18+. Статистика побед сохранится.';
     root.querySelector('#reset-words-dialog')?.showModal();
     return true;
   }
@@ -141,7 +141,7 @@ export async function handleAliasAction({
     await store.resetSeenFamilies(families);
     closeOverlay();
     render(true);
-    showToast(packId ? `Тема «${packName}» сброшена` : 'История слов сброшена');
+    showToast(packId ? `Слова темы «${packName}» снова в игре` : 'История угаданных слов очищена');
     return true;
   }
   if (action === 'open-categories') {
@@ -188,7 +188,7 @@ export async function handleAliasAction({
     const families = ['round', 'playing', 'lastWord', 'depleted', 'empty'].includes(game?.phase) ? guessedTurnFamilies(game) : [];
     await store.discardGame({ families });
     render(true);
-    showToast('Незавершённая партия убрана');
+    showToast('Незавершённая партия удалена');
     return true;
   }
   if (action === 'delete-match') {

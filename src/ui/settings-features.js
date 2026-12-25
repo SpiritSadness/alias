@@ -2,7 +2,7 @@
 export const FEATURE_PAGES = Object.freeze({
   type: { title: 'Читаемость', parent: 'device' },
   motion: { title: 'Анимация', parent: 'device' },
-  exit: { title: 'Защита раунда', parent: 'game' }
+  exit: { title: 'Выход из задания', parent: 'game' }
 });
 
 function panel(label,content,selected,extra='') {
@@ -17,19 +17,19 @@ export function featurePanels(settings,row) {
   const words=(big)=>`<p class="sample-card-copy ${big?'big':''}">${word}</p>`;
   const large=!!settings.largeCards,calm=!!settings.calmMotion || Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   return block('type',row('largeCards','Увеличить текст карточек')+
-    line('Только слова и вопросы. Кнопки не меняются.')+
+    line('Крупнее только текст на карточках.')+
     '<span class="setting-stamp">Я никогда не…</span>'+
     panel('Обычный',words(false),!large)+panel('Крупный',words(true),large))+
     block('motion',row('calmMotion','Убрать фоновые эффекты')+
     line('Без искр и мерцания. Таймер не изменится.')+
-    '<p class="system-motion-note">Сейчас действует настройка движения устройства.</p><span class="setting-stamp">У костра</span>'+
+    '<p class="system-motion-note">Устройство уже ограничивает движение.</p><span class="setting-stamp">У костра</span>'+
     panel('С эффектами',scene(false),!calm,'sample-motion-normal')+
     panel('Без эффектов',scene(true),calm,'sample-motion-calm'))+
     block('exit',row('guardExit','Подтверждать выход')+
-    line('Только если выход прервёт текущее задание.')+
-    '<span class="setting-stamp">Пример · Правда или действие</span>'+
-    '<div class="setting-sample exit-sample"><span class="sample-label">Действие · 1:42</span><p class="sample-card-copy">Покажи сову без слов.</p></div>'+
-    (settings.guardExit?'<div class="setting-sample exit-state"><strong>Прервать ход?</strong><p>Таймер остановится.</p><span>Остаться</span><span>Выйти</span></div>':line('При выходе ход прервётся без вопроса.')));
+    line(settings.guardExit
+      ? 'Игра спросит перед выходом из задания «Правды или действия».'
+      : 'Из задания «Правды или действия» можно выйти сразу, без вопроса.')+
+    '<details class="settings-feature-help"><summary>Как это работает</summary><p>Если подтверждение включено, «Остаться» сохранит карточку и идущий таймер. «Выйти» закроет задание.</p></details>');
 }
 
 // Native dialog supplies focus trapping, Escape and screen-reader semantics.

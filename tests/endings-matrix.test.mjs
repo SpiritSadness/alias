@@ -334,7 +334,7 @@ test('classic special steal turn and stolen Last Word compute stats, bestTurn, a
 
   const statsHtml = renderStatsView({ matchHistory: [stoppedSum] });
   assert.doesNotMatch(statsHtml, /match-team-pill\s+is-win/);
-  assert.match(statsHtml, /5 раундов/);
+  assert.match(statsHtml, /5\u00a0раундов/);
 });
 
 test('word-bank integrity, depleted expand-pool recovery, and zero-clamping post-turn edits are exact', () => {

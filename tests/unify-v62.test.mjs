@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppSettings } from '../src/services/app-settings.js?v=62';
+import { MENU_MUSIC_TRACKS } from '../src/services/menu-music-tracks.js?v=93';
 import { createPartyGamesController } from '../src/controllers/party-games-controller.js?v=87';
 import { createTodDeck } from '../src/services/tod-deck.js?v=62';
 import { createNeverDeck } from '../src/services/never-deck.js?v=62';
@@ -13,17 +14,43 @@ const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? n
 
 test('audio levels persist independently, clamp safely, and preserve legacy settings', () => {
   const storage = memory();
-  storage.setItem('unify-app-settings-v1', JSON.stringify({ ambientEnabled: true, masterVolume: 200, buttonVolume: -5, effectsVolume: 'bad' }));
+  storage.setItem('unify-app-settings-v1', JSON.stringify({ ambientEnabled: true, ambientVolume: 0, masterVolume: 200, buttonVolume: -5, effectsVolume: 'bad', hapticsEnabled: false, hideAdult: true, offlineOnly: true, unrelatedFutureKey: 123, ...(MENU_MUSIC_TRACKS.length ? {musicEnabled:false,musicVolume:42} : {}) }));
   const a = createAppSettings({ storage });
-  assert.equal(a.get().ambientEnabled, true);
+  assert.equal(Object.hasOwn(a.get(),'ambientEnabled'),false);
+  assert.equal(Object.hasOwn(a.get(),'ambientVolume'),false);
+  assert.equal(a.get().hapticsEnabled,false);
+  assert.equal(a.get().hideAdult,true);
+  assert.equal(a.get().offlineOnly,true);
+  if(MENU_MUSIC_TRACKS.length) {
+    assert.equal(a.get().musicEnabled,false);
+    assert.equal(a.get().musicVolume,42);
+  }
   assert.equal(a.get().masterVolume, 100);
   assert.equal(a.get().buttonVolume, 0);
   assert.equal(a.get().effectsVolume, 60);
-  a.set('ambientVolume', 37);
+  // Old action keys must be inert; only an ordinary new setting write prunes retired fields.
+  a.set('ambientEnabled',true); a.set('ambientVolume',37);
+  assert.equal(JSON.parse(storage.getItem('unify-app-settings-v1')).ambientVolume,0);
+  a.set('effectsVolume',37);
   a.set('buttonVolume', 0);
   a.set('masterVolume', NaN);
   assert.equal(a.get().masterVolume, 100);
-  assert.equal(createAppSettings({ storage }).get().ambientVolume, 37);
+  const reloaded=createAppSettings({storage}).get(), persisted=JSON.parse(storage.getItem('unify-app-settings-v1'));
+  assert.equal(reloaded.effectsVolume,37);
+  assert.equal(reloaded.hideAdult,true); assert.equal(reloaded.offlineOnly,true);
+  assert.equal(reloaded.hapticsEnabled,false);
+  assert.equal(Object.hasOwn(persisted,'ambientEnabled'),false);
+  assert.equal(Object.hasOwn(persisted,'ambientVolume'),false);
+  assert.equal(persisted.unrelatedFutureKey,123);
+  if(MENU_MUSIC_TRACKS.length) {
+    assert.equal(reloaded.musicEnabled,false); assert.equal(reloaded.musicVolume,42);
+    // Legacy noise settings cannot select the new playlist's default state or volume.
+    for(const oldOn of [true,false]) {
+      const legacy=memory(); legacy.setItem('unify-app-settings-v1',JSON.stringify({ambientEnabled:oldOn,ambientVolume:0}));
+      const migrated=createAppSettings({storage:legacy}).get();
+      assert.equal(migrated.musicEnabled,true); assert.equal(migrated.musicVolume,40);
+    }
+  }
 });
 
 test('party timer is available without opt-in, pauses, expires once, and resets on the next card', async () => {
@@ -101,9 +128,9 @@ test('online word library has no ineffective difficulty filter or reset controls
   const wordPool = createWordPool(WORDS);
   const online = renderWordsView({ wordPool, isOnline: true });
   const offline = renderWordsView({ wordPool, isOnline: false });
-  assert.doesNotMatch(online, /data-action="set-words-filter"|История и сброс слов|data-action="ask-reset-pack"/);
+  assert.doesNotMatch(online, /data-action="set-words-filter"|История угаданных слов|data-action="ask-reset-pack"/);
   assert.match(offline, /data-action="set-words-filter"/);
-  assert.match(offline, /История и сброс слов/);
+  assert.match(offline, /История угаданных слов/);
 });
 
 test('Alias pools and availability exclude phrases while keeping single hyphenated words and old history', () => {

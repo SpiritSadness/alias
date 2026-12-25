@@ -77,7 +77,7 @@ try {
   const toggle=async p=>{await click(p,'open-unify-settings');await p.locator('[data-section=game]').click();await click(p,'toggle-app-setting','[data-setting=offlineOnly]');
     await p.locator('#unify-settings-dialog [data-action=close-dialog]').click();};
   const reset=async p=>{await click(p,'open-unify-settings');await p.locator('[data-section=more]').click();await click(p,'ask-reset-app-data');await click(p,'confirm-reset-app-data');
-    await p.waitForFunction(()=>!document.querySelector('#unify-settings-dialog')?.open&&document.querySelector('#toast')?.textContent.includes('Все локальные данные удалены'));};
+    await p.waitForFunction(()=>!document.querySelector('#unify-settings-dialog')?.open&&document.querySelector('#toast')?.textContent.includes('Игровые данные удалены'));};
   const start=async p=>{await click(p,'open-never');
     await p.locator('#company-dialog[open],[data-action=never-start]:visible').first().waitFor();
     if(await p.locator('#company-dialog[open]').count()) {
@@ -85,6 +85,7 @@ try {
       await click(p,'company-skip');
     }
     await click(p,'never-start');await p.locator('[data-action=never-next]').first().waitFor();};
+  const leaveGame=async p=>{await click(p,'never-back-setup');await click(p,'back-unify');};
   const marker=id=>({ok:true,cards:[{id,vibe:'company',text:'Synthetic '+id}]});
   const cached=p=>p.evaluate(k=>localStorage.getItem(k),key);
   const fence=p=>p.evaluate(()=>localStorage.getItem('unify-content-reset-v1'));
@@ -95,7 +96,7 @@ try {
     return data?.resetFence===localStorage.getItem('unify-content-reset-v1')&&
       data?.never?.some(card=>card.id===id&&card.text===text);
   },[key,id,marker(id).cards[0].text]);
-  const checkDone=p=>p.waitForFunction(()=>!document.querySelector('#unify-settings-dialog')?.open&&document.querySelector('#toast').textContent.includes('Все локальные данные удалены'));
+  const checkDone=p=>p.waitForFunction(()=>!document.querySelector('#unify-settings-dialog')?.open&&document.querySelector('#toast').textContent.includes('Игровые данные удалены'));
   const seedSeen=p=>p.evaluate(async()=>{
     const db=await import('./storage.js?v=62');await db.reserveWord([{family:'synthetic-qafence',text:'Synthetic'}]);
     localStorage.setItem('unify-qa-sentinel','keep');
@@ -104,11 +105,11 @@ try {
   const armReset=async p=>{await click(p,'open-unify-settings');await p.locator('[data-section=more]').click();await click(p,'ask-reset-app-data');};
 
   const a=await open();await waitN(a,'ping',1);await stillPending(a,'ping',0);await toggle(a);
-  await complete(a,'ping',0,{ok:true});assert.match(await a.locator('.unify-hub-panel').innerText(),/Офлайн/);
+  await complete(a,'ping',0,{ok:true});assert.match(await a.locator('.unify-hub-panel').innerText(),/Встроенные карточки/);
   assert.equal(await a.evaluate(()=>JSON.parse(localStorage.getItem('unify-app-settings-v1')).offlineOnly),true);
   await start(a);await click(a,'never-next');assert.equal(await actionCount(a,'cards'),0);
-  await click(a,'back-unify');await toggle(a);await waitN(a,'ping',2);await complete(a,'ping',1,{ok:true});
-  await start(a);await waitN(a,'cards',1);await click(a,'back-unify');await stillPending(a,'cards',0);await reset(a);
+  await leaveGame(a);await toggle(a);await waitN(a,'ping',2);await complete(a,'ping',1,{ok:true});
+  await start(a);await waitN(a,'cards',1);await leaveGame(a);await stillPending(a,'cards',0);await reset(a);
   assert.equal(await cached(a),null);await complete(a,'cards',0,marker('obsolete-tab'));assert.equal(await cached(a),null);
   // Prepare the real confirmation before holding B's response. Its production
   // 2.5 s deadline remains unchanged; do not race three unrelated UI clicks.
@@ -138,10 +139,10 @@ try {
     const i=await actionCount(b,'cards');await click(b,'never-next');await waitN(b,'cards',i+1);
     await a.evaluate(kind=>{window.fenceFault={phase:'first',kind}},kind);
     await click(a,'confirm-reset-app-data');
-    await a.getByText(/^Сброс не начат:/).first().waitFor();
+    await a.getByText(/^Не удалось начать сброс/).first().waitFor();
     assert.equal(await a.locator('#unify-settings-dialog').getAttribute('open'),'');
     assert.ok(await hasSeen(a));assert.equal(await a.evaluate(()=>localStorage.getItem('unify-qa-sentinel')),'keep');
-    assert.equal(await fence(a),prior);assert.doesNotMatch(await a.locator('#toast').innerText(),/Все локальные данные удалены/);
+    assert.equal(await fence(a),prior);assert.doesNotMatch(await a.locator('#toast').innerText(),/Игровые данные удалены/);
     await complete(b,'cards',i,marker('retained-from-unreset-session'));
     await committedCard(a,'retained-from-unreset-session');
     assert.ok((await cached(a)).includes('retained-from-unreset-session'),'no reset actually happened');
@@ -154,9 +155,9 @@ try {
     await seedSeen(a);await armReset(a);
     const i=await actionCount(b,'cards');await click(b,'never-next');await waitN(b,'cards',i+1);
     await a.evaluate(kind=>{window.fenceFault={phase:'second',kind}},kind);
-    await click(a,'confirm-reset-app-data');await a.getByText(/^Завершение сброса не подтверждено/).first().waitFor();
+    await click(a,'confirm-reset-app-data');await a.getByText(/^Не удалось завершить сброс/).first().waitFor();
     assert.match(await fence(a),/^pending:/);assert.equal(await hasSeen(a),false);
-    assert.doesNotMatch(await a.locator('#toast').innerText(),/Все локальные данные удалены/);
+    assert.doesNotMatch(await a.locator('#toast').innerText(),/Игровые данные удалены/);
     await complete(b,'cards',i,marker('must-not-return'));assert.equal(await cached(a),null);
     const cold=await open();await start(cold);
     assert.equal(await actionCount(cold,'ping'),0);assert.equal(await actionCount(cold,'cards'),0);
@@ -174,7 +175,7 @@ try {
   await toggle(a);assert.equal(await a.evaluate(()=>JSON.parse(localStorage.getItem('unify-app-settings-v1')).offlineOnly),true);
   await complete(unreadable,'ping',0,{ok:true});await start(unreadable);
   await click(unreadable,'never-next');assert.equal(await actionCount(unreadable,'cards'),0);
-  await click(unreadable,'back-unify');assert.match(await unreadable.locator('.unify-hub-panel').innerText(),/Офлайн/);
+  await leaveGame(unreadable);assert.match(await unreadable.locator('.unify-hub-panel').innerText(),/Встроенные карточки/);
   await unreadable.evaluate(()=>{window.denyPolicyRead=false;});
   await start(unreadable);assert.equal(await actionCount(unreadable,'cards'),0,'restored read still says manual');
   await toggle(a);
@@ -202,15 +203,15 @@ try {
   const recovery=await open();await waitN(recovery,'ping',1);
   await recovery.evaluate(()=>{window.syntheticRequests.find(j=>j.action==='ping').reject(new TypeError('Synthetic backend unavailable'));
     return new Promise(r=>setTimeout(r,0));});
-  const hub=async p=>(await p.locator('.unify-hub-panel').innerText()).includes('Офлайн');
+  const hub=async p=>(await p.locator('.unify-hub-panel').innerText()).includes('Встроенные карточки');
   assert.equal(await hub(recovery),true);
   await recovery.evaluate(()=>{window.denyPolicyRead=true;document.dispatchEvent(new Event('visibilitychange'));});
   await recovery.evaluate(()=>{window.denyPolicyRead=false;document.dispatchEvent(new Event('visibilitychange'));});
   assert.equal(await hub(recovery),true,'zero successful pings after failed backend and restored storage');
-  await start(recovery);assert.equal(await actionCount(recovery,'cards'),0);await click(recovery,'back-unify');
+  await start(recovery);assert.equal(await actionCount(recovery,'cards'),0);await leaveGame(recovery);
   const pingEvent=async(p,i)=>{await p.evaluate(()=>window.dispatchEvent(new Event('online')));await waitN(p,'ping',i+1);await complete(p,'ping',i,{ok:true});};
   await pingEvent(recovery,1);assert.equal(await hub(recovery),true,'one successful ping is insufficient');
-  await start(recovery);assert.equal(await actionCount(recovery,'cards'),0);await click(recovery,'back-unify');
+  await start(recovery);assert.equal(await actionCount(recovery,'cards'),0);await leaveGame(recovery);
   await pingEvent(recovery,2);assert.equal(await hub(recovery),false);
   await start(recovery);await waitN(recovery,'cards',1);await complete(recovery,'cards',0,marker('after-two-real-pings'));
   await recovery.close();
@@ -220,12 +221,12 @@ try {
     if(!requested)await toggle(p); // durable ON before testing a failed request for OFF
     await p.evaluate(k=>{window.prefWriteFault=k;},kind);
     await click(p,'open-unify-settings');await p.locator('[data-section=game]').click();await click(p,'toggle-app-setting','[data-setting=offlineOnly]');
-    assert.match(await p.locator('#toast').innerText(),requested?/Не удалось сохранить «Только офлайн»/:/Не удалось сохранить авто-режим/);
+    assert.equal(await p.locator('#toast').innerText(),'Не удалось сохранить выбор. Сейчас карточки не загружаются. После перезапуска проверьте настройку.');
     const row=p.locator('[data-action=toggle-app-setting][data-setting=offlineOnly]');
     assert.equal(await row.getAttribute('aria-pressed'),'true');
-    assert.match(await row.locator('small').innerText(),/Только в этой вкладке.*после повторного открытия/i);
+    assert.match(await row.locator('small').innerText(),/Здесь карточки не загружаются.*После перезапуска/i);
     await p.locator('#unify-settings-dialog [data-action=close-dialog]').click();await start(p);
-    assert.equal(await actionCount(p,'cards'),0);await click(p,'back-unify');
+    assert.equal(await actionCount(p,'cards'),0);await leaveGame(p);
     // Cold C honors the previous durable choice, not A's failed change.
     const cold=await open();assert.equal(await hub(cold),!requested);
     assert.equal(await actionCount(cold,'ping'),requested?1:0);
@@ -255,7 +256,7 @@ try {
   const cold=await open();
   await writer.locator('#unify-settings-dialog [data-action=close-dialog]').click();
   for(const t of [owner,writer,cold]){
-    await start(t);assert.equal(await actionCount(t,'cards'),0);await click(t,'back-unify');assert.equal(await hub(t),true);
+    await start(t);assert.equal(await actionCount(t,'cards'),0);await leaveGame(t);assert.equal(await hub(t),true);
   }
   assert.equal(await actionCount(cold,'ping'),0);await toggle(cold);
   assert.equal(await cold.evaluate(()=>localStorage.getItem('unify-offline-choice-v1')),'0');

@@ -1,6 +1,6 @@
 // Synchronous and side-effect free. Only the editable setup draft is repaired;
 // authoritative games, history, names in other stores and storage errors are untouched.
-import { createInitialDraft, settingsSnapshot } from '../engine/game-state.js?v=82';
+import { createInitialDraft, settingsSnapshot } from '../engine/game-state.js?v=93';
 import { teamColor } from '../../game-rules.js?v=82';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
 

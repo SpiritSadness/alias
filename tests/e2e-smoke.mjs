@@ -20,6 +20,10 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
   '.txt': 'text/plain; charset=utf-8'
 };
 
@@ -52,7 +56,16 @@ export function startDistServer(directory=DIST_DIR) {
         }
         const data = await fs.readFile(fullPath);
         const ext = path.extname(fullPath).toLowerCase();
-        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+        const type = MIME_TYPES[ext] || 'application/octet-stream';
+        if(type.startsWith('audio/')){
+          const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
+          if(range){const total=data.length,end=range[1]?Math.min(total-1,range[2]?Number(range[2]):total-1):total-1,start=range[1]?Number(range[1]):Math.max(0,total-Number(range[2]));
+            if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=total||start>end){res.writeHead(416,{'Content-Range':`bytes */${total}`});res.end();return;}
+            res.writeHead(206,{'Content-Type':type,'Accept-Ranges':'bytes','Content-Range':`bytes ${start}-${end}/${total}`,'Content-Length':end-start+1});res.end(data.subarray(start,end+1));return;
+          }
+          res.writeHead(200,{'Content-Type':type,'Accept-Ranges':'bytes','Content-Length':data.length});res.end(data);return;
+        }
+        res.writeHead(200, { 'Content-Type': type });
         res.end(data);
       } catch {
         res.writeHead(404).end('Not found');
@@ -208,6 +221,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     assert.ok(!pausedCls?.includes('is-running'), 'Clicking timer chip again must pause countdown');
     await onCheck('Таймер 5:00: ручной запуск и пауза');
     await page1.waitForSelector('[data-action="tod-complete"]');
+    await page1.click('[data-action="tod-back-setup"]');
     await page1.click('[data-action="back-unify"]');
 
     await page1.waitForSelector('[data-action="open-never"]');
@@ -220,6 +234,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     assert.equal((await page1.locator('#never-hands-val').textContent())?.trim(), '1');
     await page1.click('[data-action="never-next"]');
     assert.equal((await page1.locator('#never-hands-val').textContent())?.trim(), '0');
+    await page1.click('[data-action="never-back-setup"]');
     await page1.click('[data-action="back-unify"]');
 
     await onCheck('Я никогда не: семейный фильтр, признания и сброс счётчика при смене карты');
@@ -230,7 +245,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page1.click('[data-action="toggle-app-setting"][data-setting="offlineOnly"]');
     await page1.click('#unify-settings-dialog [data-action="close-dialog"]');
     const hubTextOffline = await page1.locator('.unify-hub-panel').textContent();
-    assert.match(hubTextOffline || '', /Офлайн · локальная база/, 'Offline toggle must reveal quiet offline label');
+    assert.match(hubTextOffline || '', /Встроенные карточки/, 'Offline toggle must reveal quiet offline label');
     assert.match(hubTextOffline || '', /карт/i, 'Offline hub must reveal local card counts');
     await page1.click('[data-action="open-unify-settings"]');
     await onCheck('Только офлайн: локальные счётчики и тихая подпись');

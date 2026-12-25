@@ -1,8 +1,10 @@
+import { createMenuPlaylist } from './src/services/menu-playlist.js?v=93';
+import { MENU_MUSIC_TRACKS } from './src/services/menu-music-tracks.js?v=93';
 import { finishStartup } from './startup.js?v=90';
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
 import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=92';
-import { renderDanetkiView } from './src/ui/danetki-view.js?v=90';
-import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=86';
+import { renderDanetkiView } from './src/ui/danetki-view.js?v=93';
+import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=93';
 import { readHistoryFile } from './history.js?v=82';
 import { createAliasFamilyGuard } from './src/services/family-policy.js?v=82';
 import { PACKS, WORDS } from './words.js?v=82';
@@ -13,12 +15,12 @@ import {
   requestPersistentStorage, subscribeExternalRevision,
   removeGame, withDeckWrite, getMatchHistory, saveMatchHistoryEntry,
   clearAllDatabaseData
-} from './storage.js?v=82';
-import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=87';
+} from './storage.js?v=93';
+import { renderInstallHint, handleInstallAction, initPwa } from './pwa.js?v=93';
 import {
-  togglePreference, resetLivePreferences, unlockAudio, playSound, playSceneSound, isSoundEnabled,
-  setAmbientEnabled, setAudioVolumes, syncAudioVisibility
-} from './preferences.js?v=90';
+  togglePreference, resetLivePreferences, unlockAudio, playSound, playUiSound, playSceneSound, isSoundEnabled,
+  setAudioVolumes, syncAudioVisibility
+} from './preferences.js?v=93';
 import { teamColor, selectedCategories, isAliasWord } from './game-rules.js?v=82';
 import {
   pauseGame, readCheckpoint, restoreGame, gameIdentity
@@ -28,47 +30,47 @@ import { canReview, reviewWords } from './review.js?v=82';
 import { playStyle } from './play-modes.js?v=82';
 import {
   createInitialDraft, settingsSnapshot, starterKey, clampInt, isGameResumable, isGameFinished
-} from './src/engine/game-state.js?v=82';
-import { restoreDraft } from './src/services/restore-draft.js?v=82';
+} from './src/engine/game-state.js?v=93';
+import { restoreDraft } from './src/services/restore-draft.js?v=93';
 import {
   timerLeft, beginCountdownState, tickCountdownState, prepareTurnState,
   prepareSuddenWordState, attachWordState, guessedTurnFamilies, applyAnswerState,
   applyTimeoutState, finishTurnState, applyStopDepletedState, migrateGameOnLoad
-} from './src/engine/turn-engine.js?v=82';
-import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=82';
+} from './src/engine/turn-engine.js?v=93';
+import { summarizeCompletedMatch } from './src/engine/match-stats.js?v=93';
 import { createWordPool } from './src/services/word-pool.js?v=82';
 import { isOfflineStorageKey, isFamilyStorageKey, createAppSettings } from './src/services/app-settings.js?v=86';
 import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content-provider.js?v=82';
 import { createEntitlementService } from './src/services/entitlements.js?v=87';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=90';
-import { handleSystemAction } from './src/controllers/app-system-actions.js?v=83';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=90';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=93';
+import { handleSystemAction } from './src/controllers/app-system-actions.js?v=93';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=93';
 import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=92';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
-import { createGameStore } from './src/services/game-store.js?v=82';
+import { createGameStore } from './src/services/game-store.js?v=93';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=90';
-import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=90';
-import { renderHomeView } from './src/ui/home-view.js?v=90';
-import { renderStatsView } from './src/ui/stats-view.js?v=90';
-import { renderWordsView } from './src/ui/words-view.js?v=90';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=90';
+} from './src/controllers/setup-actions.js?v=93';
+import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=93';
+import { renderHomeView } from './src/ui/home-view.js?v=93';
+import { renderStatsView } from './src/ui/stats-view.js?v=93';
+import { renderWordsView } from './src/ui/words-view.js?v=93';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=93';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
   COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
-} from './src/ui/game-view.js?v=90';
+} from './src/ui/game-view.js?v=93';
 import {
   SETTINGS_TITLES, renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=90';
-import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=90';
-import { openDefinitionDialog } from './src/ui/dialogs.js?v=90';
+} from './src/ui/unify-view.js?v=93';
+import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=93';
+import { openDefinitionDialog } from './src/ui/dialogs.js?v=93';
 import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=92';
 import {
   triggerHaptic, animateScreenEnter,
@@ -110,6 +112,7 @@ let draft = createInitialDraft();
 
 const isAliasFamilyHeld = createAliasFamilyGuard(WORDS);
 const appSettings = createAppSettings({ storage: window.localStorage });
+const menuMusic = createMenuPlaylist({tracks:MENU_MUSIC_TRACKS});
 const entitlements = createEntitlementService({ storage: window.localStorage });
 const wakeLock = createWakeLockManager();
 
@@ -189,6 +192,11 @@ function targetWorldForView(nextView) {
   return resolveWorldPosForView(nextView);
 }
 
+function syncMenuMusic() {
+  if (!menuMusic.available) return;
+  const s = appSettings.get();
+  menuMusic.set({menu:view==='unify' && !worldTransitioning && !store.isStale() && document.documentElement.dataset.startup==='ready',visible:!document.hidden, enabled:s.musicEnabled, sound:isSoundEnabled(), master:s.masterVolume, music:s.musicVolume});
+}
 function syncSystemRuntime() {
   const s = appSettings.get();
   document.documentElement.dataset.largeCards = String(s.largeCards);
@@ -199,7 +207,7 @@ function syncSystemRuntime() {
   wakeLock.setEnabled(s.keepAwake);
   wakeLock.setActive(activeAlias || activeParty);
   setAudioVolumes(s);
-  setAmbientEnabled(s.ambientEnabled);
+  syncMenuMusic();
 }
 
 // Classic v86 (0444c59) world interpolation: original location coordinates,
@@ -290,7 +298,7 @@ function settleSceneChange(change){
     const source=targetWorldForView(view);
     winterCanvas.setWorldPos(source,0);
     const showArt=view==='unify'&&!store.isStale();
-    showHubBackdrop(showArt);winterCanvas.setStaticBackdrop(showArt);partyController.syncScene(view);
+    showHubBackdrop(showArt);winterCanvas.setStaticBackdrop(showArt);partyController.syncScene(view);syncMenuMusic();
   }
 }
 function finishSceneImmediately({reveal=false}={}){
@@ -333,6 +341,7 @@ function transitionWorldTo(nextView,{durationMs=1350,beforeArrive=null}={}){
   const source=sceneWorld(view),target=sceneWorld(nextView),kind=target==='hub'?source:target;
   const change={nextView,targetPos,beforeArrive,kind,timer:null,handoffRaf:0,applied:false,keyboardFocus:root.contains(document.activeElement)&&Boolean(document.activeElement?.matches?.(':focus-visible'))};
   pendingScene=change;worldTransitioning=true;root.inert=true;
+  menuMusic.stop();
   const complete=()=>{if(pendingScene===change)finishSceneImmediately({reveal:true})};
   try{
     // Capture the real scene rectangle before the outgoing UI gets its old
@@ -425,6 +434,15 @@ function syncTimerAndUrgency() {
 }
 
 function showToast(message) {
+  const localStatus = root.querySelector('.custom-deck-dialog[open] .custom-deck-status');
+  if (localStatus) {
+    // A native modal is in the top layer; the global toast is behind it.
+    clearTimeout(toastTimer);
+    toastNode.classList.remove('show'); toastNode.textContent = '';
+    localStatus.textContent = message;
+    toastTimer = setTimeout(() => { localStatus.textContent = ''; }, 3600);
+    return;
+  }
   toastNode.textContent = message;
   toastNode.classList.add('show');
   clearTimeout(toastTimer);
@@ -445,8 +463,19 @@ function setSettingsPage(dlg, page, returning = '') {
   trail.hidden=!FEATURE_PAGES[page];
   trail.textContent=FEATURE_PAGES[page]?'Настройки / '+SETTINGS_TITLES[FEATURE_PAGES[page].parent]:'';
   dlg.querySelector('.settings-back').setAttribute('aria-label',FEATURE_PAGES[page]?'Назад к настройкам раздела':'Назад к разделам');
-  dlg.querySelector('.settings-scroll').scrollTop = 0;
-  (returning && dlg.querySelector(`[data-section="${returning}"]`) || title).focus({preventScroll:true});
+  const sc = dlg.querySelector('.settings-scroll');
+  sc.scrollTop = 0;
+  const target = returning && dlg.querySelector(`[data-section="${returning}"]`);
+  (target || title).focus({preventScroll:true});
+  if (target) keepSettingsControlInView(sc,target);
+}
+// Bringing focus back must scroll only the settings list, never the outer
+// panel or the underlying game. At large text the last tile may be below it.
+function keepSettingsControlInView(sc,target) {
+  if (!sc.contains(target) || target.closest('[hidden]')) return;
+  const pane = sc.getBoundingClientRect(), item = target.getBoundingClientRect();
+  if (item.top < pane.top) sc.scrollTop -= pane.top - item.top;
+  else if (item.bottom > pane.bottom) sc.scrollTop += item.bottom - pane.bottom;
 }
 window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
   if(root.querySelector('#unify-settings-dialog[open]'))render(true);
@@ -458,17 +487,21 @@ function captureSettingsDialog() {
   const focus = d.contains(n) ? (n.dataset.setting ? `[data-setting="${n.dataset.setting}"]` :
     n.dataset.volume ? `[data-volume="${n.dataset.volume}"]` : n.dataset.section ? `[data-section="${n.dataset.section}"]` :
     n.dataset.action ? `[data-action="${n.dataset.action}"]` : n.matches('summary') ? 'summary' : '') : '';
-  return {page:d.dataset.page,top:d.querySelector('.settings-scroll').scrollTop,plus:d.querySelector('.unify-plus-box')?.open,focus};
+  const sc=d.querySelector('.settings-scroll'), pane=sc.getBoundingClientRect(), item=n?.getBoundingClientRect();
+  const focusVisible=Boolean(item && sc.contains(n) && item.top < pane.bottom && item.bottom > pane.top);
+  return {page:d.dataset.page,top:sc.scrollTop,
+    help:d.querySelector('.settings-feature-help')?.open,focus,focusVisible};
 }
 function restoreSettingsDialog(snapshot) {
   const d = root.querySelector('#unify-settings-dialog');
   if (!d || d.open || !snapshot) return;
   d.showModal();
   setSettingsPage(d,snapshot.page);
-  if (snapshot.plus && d.querySelector('.unify-plus-box')) d.querySelector('.unify-plus-box').open = true;
-  const target = snapshot.focus && d.querySelector(snapshot.focus);
+  if (snapshot.help && snapshot.page === 'exit') d.querySelector('.settings-feature-help').open = true;
+  const target = snapshot.focus && d.querySelector(snapshot.focus), sc=d.querySelector('.settings-scroll');
   if (target && !target.closest('[hidden]')) target.focus({preventScroll:true});
-  d.querySelector('.settings-scroll').scrollTop = snapshot.top;
+  sc.scrollTop = snapshot.top;
+  if (target && snapshot.focusVisible) keepSettingsControlInView(sc,target);
 }
 // A fresh visit to rules always begins at the short overview. Leave gameplay,
 // settings and the native back/return-focus path untouched.
@@ -478,10 +511,24 @@ root.addEventListener('close', event => {
   for (const section of d.querySelectorAll('details[open]')) section.open = false;
   d.scrollTop = 0;
 }, true);
+// A word list is an in-place disclosure, not another history entry. Top-layer
+// dialogs (e.g. a word definition) must still close before the disclosure.
+function closeAliasReviewDrawer() {
+  const drawer = view === 'game' && root.querySelector('.alias-review-drawer[open]');
+  if (!drawer) return false;
+  drawer.open = false;
+  drawer.querySelector('summary')?.focus({preventScroll:true});
+  return true;
+}
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat || root.querySelector('dialog[open]')) return;
+  if (closeAliasReviewDrawer()) event.preventDefault();
+});
 function closeOverlay({ entire = false } = {}) {
   const dialog = [...root.querySelectorAll('dialog[open]')].at(-1);
-  if (!dialog) return false;
+  if (!dialog) return closeAliasReviewDrawer();
   const id = dialog.id;
+  if (id === 'never-narrator-dialog') { partyController.cancelNeverNarratorSelection(); return true; }
   if (id === 'dan-dialog') {
     const prior=danetki.get().overlay;
     danetki.close();dialog.close();render(true);
@@ -503,6 +550,7 @@ function closeOverlay({ entire = false } = {}) {
   dialog.close();
   if (['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog'].includes(id) && ['unify', 'tod-setup', 'tod-play', 'never-setup', 'never-play', 'danetki'].includes(view)) {
     render(true);
+    if (id === 'tod-custom-dialog' || id === 'never-custom-dialog') root.querySelector('[data-action="'+id.split('-')[0]+'-open-custom"]')?.focus({preventScroll:true});
     if (id === 'company-dialog') root.querySelector('[data-action="open-company"]')?.focus({preventScroll:true});
     if (id === 'unify-settings-dialog') root.querySelector('[data-action="open-unify-settings"]')?.focus({preventScroll:true});
   }
@@ -561,6 +609,7 @@ function bindActiveInteractiveElements() {
       const height = vv && Math.abs((vv.scale || 1) - 1) < .02 ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
       root.style.setProperty('height', `${Math.floor(height)}px`);
       root.classList.toggle('setup-very-short', height < 300);
+      root.classList.toggle('setup-compact-roster', height < 500 && Number(draft.setupStep || 0) === 0);
       cancelAnimationFrame(revealFrame);
       // Resize notifications can precede the WebView's final layout. Read the
       // focused row and its scroller in the next frame, after flex sizing.
@@ -573,8 +622,13 @@ function bindActiveInteractiveElements() {
       cancelAnimationFrame(revealFrame);
       window.removeEventListener('resize', updateSetupViewport);
       vv?.removeEventListener('resize', updateSetupViewport);
-      root.style.removeProperty('height');
-      root.classList.remove('setup-very-short');
+      // The next setup bind will update geometry synchronously. Removing and
+      // re-adding the same class during a format repaint can invalidate the
+      // compact layout and flash the ordinary padding for a frame.
+      if (view !== 'setup') {
+        root.style.removeProperty('height');
+        root.classList.remove('setup-very-short', 'setup-compact-roster');
+      }
     });
   }
 
@@ -653,7 +707,7 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
   const companySig = JSON.stringify(companyPlayers);
 
   const signature = view === 'unify'
-    ? `unify:${todStats.customTotal || 0}:${neverStats.customTotal || 0}:${companySig}:${companyOnboarding ? 1 : 0}:${soundEnabled ? 1 : 0}:${isOnline ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${settings.offlineOnly ? 1 : 0}:${settings.offlineOnlyLocal ? 1 : 0}:${settings.keepAwake ? 1 : 0}:${settings.hapticsEnabled ? 1 : 0}:${settings.ambientEnabled ? 1 : 0}:${resetDataConfirm ? 1 : 0}:${worldTransitioning ? 1 : 0}`
+    ? `unify:${todStats.customTotal || 0}:${neverStats.customTotal || 0}:${companySig}:${companyOnboarding ? 1 : 0}:${soundEnabled ? 1 : 0}:${isOnline ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${settings.offlineOnly ? 1 : 0}:${settings.offlineOnlyLocal ? 1 : 0}:${settings.keepAwake ? 1 : 0}:${settings.hapticsEnabled ? 1 : 0}:${resetDataConfirm ? 1 : 0}:${worldTransitioning ? 1 : 0}`
     : view === 'tod-setup'
       ? `tod-setup:${tod.heat}:${tod.turnMode}:${tod.customDraftKind}:${customCards.length}:${tod.importOpen ? 1 : 0}:${tod.shareCode ? 1 : 0}:${todStats[tod.heat]?.fresh}:${companySig}:${soundEnabled ? 1 : 0}:${isOnline ? 1 : 0}:${settings.hideAdult ? 1 : 0}:${worldTransitioning ? 1 : 0}`
       : view === 'tod-play'
@@ -674,7 +728,8 @@ function render(forceFull = false, { revealSelector = null, persistSession = tru
 
   const settingsSnapshot = captureSettingsDialog();
   const prevSig = lastRenderSignature;
-  const screenKey = getScreenScrollKey(view, game, staleWindow, draft.setupStep);
+  const danRound = view === 'danetki' && !staleWindow ? danetki.get() : null;
+  const screenKey = danRound ? `danetki:${danRound.phase}:${danRound.card?.id || ''}` : getScreenScrollKey(view, game, staleWindow, draft.setupStep);
   const sameScreen = screenKey === lastScreenScrollKey;
   const viewportSnapshot = sameScreen ? captureUiViewport(root) : null;
   const signatureChanged = signature !== lastRenderSignature;
@@ -801,6 +856,7 @@ function setupError(error) {
   if (node) {
     node.innerHTML = `<div class="error-box" role="alert">${esc(String(error))}</div>`;
     node.focus({ preventScroll: false });
+    playUiSound('ui-error');
   }
 }
 
@@ -1021,7 +1077,7 @@ async function handleAction(action, button, confirmedLeave=false) {
         return;
       }
       if(document.hidden && (action==='dan-host'||action==='dan-reveal'))return;
-      danetki.act(action);render(true);
+      danetki.act(action);render(true,{revealSelector:action==='dan-hint'?'.dan-hints li:last-child':null});
       if(danetki.get().conflict)showToast('Дело изменилось в другом окне. Проверьте ситуацию.');
     }
     // Serialize durably recorded outcomes and transitions on platforms that
@@ -1063,8 +1119,6 @@ async function handleAction(action, button, confirmedLeave=false) {
     winterCanvas,
     playSound,
     triggerHaptic,
-    isSoundEnabled,
-    setAmbientEnabled,
     renderInstallHint,
     handleInstallAction,
     clearAllDatabaseData,
@@ -1123,6 +1177,7 @@ async function handleAction(action, button, confirmedLeave=false) {
     finishTurn,
     state: aliasActionState
   });
+  if (action === 'start-game' && view === 'game' && store.getGame()?.gameId !== game?.gameId) playUiSound('ui-confirm');
 }
 
 const RAPID_QUEUED_ACTIONS = new Set(['toggle-round-word', 'set-round-last-word']);
@@ -1148,7 +1203,11 @@ document.addEventListener('click', event => {
 
 root.addEventListener('click', event => {
   if (worldTransitioning || sceneArrival || document.documentElement.dataset.startup !== 'ready') { event.preventDefault(); return; }
-  if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog','dan-dialog'].includes(event.target.id)) {
+  if (event.target.tagName === 'DIALOG' && ['company-dialog', 'tod-custom-dialog', 'never-custom-dialog', 'unify-info-dialog', 'unify-settings-dialog', 'tod-info-dialog', 'never-info-dialog', 'install-dialog','dan-dialog','never-narrator-dialog'].includes(event.target.id)) {
+    if (event.target.id === 'never-narrator-dialog' || event.target.matches('.custom-deck-dialog')) {
+      const r=event.target.getBoundingClientRect();
+      if (event.clientX>=r.left && event.clientX<=r.right && event.clientY>=r.top && event.clientY<=r.bottom) return;
+    }
     if (event.target.id === 'install-dialog') {
       event.target.close();
     } else {
@@ -1159,6 +1218,10 @@ root.addEventListener('click', event => {
   }
   const button = event.target.closest('[data-action]');
   if (!button) {
+    const disclosure = event.target.closest('summary');
+    if (disclosure && disclosure.parentElement?.tagName === 'DETAILS' && event.isTrusted) {
+      playUiSound(disclosure.parentElement.open ? 'ui-summary-close' : 'ui-summary-open');
+    }
     handleSceneClick(event);
     return;
   }
@@ -1167,6 +1230,7 @@ root.addEventListener('click', event => {
   if (['toggle-theme', 'toggle-sound'].includes(action)) {
     unlockAudio();
     togglePreference(action);
+    syncMenuMusic();
     return;
   }
   if (['correct', 'skip', 'special-answer', 'undo'].includes(action) && (actionRunner.isBusy() || actionRunner.isDoubleTapBlocked())) {
@@ -1186,7 +1250,8 @@ root.addEventListener('click', event => {
   }
   if (!['settings-signal', 'start-turn', 'end-turn', 'last-word', 'celebrate-burst', 'celebrate-sign'].includes(action)) {
     if (action === 'correct' || action === 'skip') playSound('swoosh');
-    playSound(sound);
+    if (sound === 'tap') playUiSound(action, button);
+    else playSound(sound);
     triggerHaptic(action === 'correct' ? 'correct' : action === 'skip' ? 'skip' : 'tap');
   }
   if (useIdleQueue) {
@@ -1197,7 +1262,7 @@ root.addEventListener('click', event => {
 });
 
 root.addEventListener('cancel', event => {
-  if ((event.target.id === 'unify-settings-dialog' || event.target.id === 'dan-dialog')) {
+  if ((event.target.id === 'unify-settings-dialog' || event.target.id === 'dan-dialog' || event.target.id === 'never-narrator-dialog' || event.target.matches?.('.custom-deck-dialog'))) {
     event.preventDefault();
     closeOverlay();
     return;
@@ -1217,6 +1282,7 @@ root.addEventListener('toggle', event => {
 }, true);
 
 root.addEventListener('keydown', event => {
+  if (event.isComposing || event.keyCode === 229 || event.repeat) return;
   if (event.key === 'Enter' && event.target.id === 'tod-custom-input') {
     event.preventDefault();
     root.querySelector('[data-action="tod-add-custom"]')?.click();
@@ -1237,6 +1303,7 @@ root.addEventListener('input', event => {
     const key = event.target.dataset.volume;
     const settings = appSettings.set(key, Number(event.target.value));
     setAudioVolumes(settings);
+    syncMenuMusic();
     const output = root.querySelector(`[data-volume-output="${key}"]`);
     if (output) output.textContent = `${settings[key]}%`;
     return;
@@ -1327,10 +1394,17 @@ function concealDanetki() {
 }
 window.addEventListener('blur',concealDanetki);
 window.addEventListener('pagehide',concealDanetki);
+window.addEventListener('pagehide',()=>menuMusic.stop());
+window.addEventListener('pageshow',syncMenuMusic);
+for(const type of ['click','keydown']) document.addEventListener(type,event=>{
+  if(!menuMusic.available || !event.isTrusted || document.documentElement.dataset.startup!=='ready' || (type==='keydown' && (event.repeat || event.isComposing)))return;
+  syncMenuMusic(); menuMusic.unlock();
+},true);
 document.addEventListener('visibilitychange', () => {
   if(document.hidden) { finishSceneImmediately(); concealDanetki(); }
   wakeLock.handleVisibilityChange();
   syncAudioVisibility();
+  syncMenuMusic();
   if (document.hidden) {
     requestBackgroundPause();
     concealBackgroundAlias();
@@ -1347,7 +1421,7 @@ window.addEventListener('focus', () => {
   contentProvider.syncSetting({ probe: false });
   if (appSettings.syncFamilyFromStorage()) render(true);
 });
-window.addEventListener('pagehide', () => { finishSceneImmediately(); requestBackgroundPause(); concealBackgroundAlias(); });
+window.addEventListener('pagehide', () => { finishSceneImmediately(); partyController.resetNeverNarrator({resetHands:true}); if(view==='never-play')partyController.syncScene(); requestBackgroundPause(); concealBackgroundAlias(); });
 // A storage/focus notification must not replace a modal with an empty copy:
 // custom questions, deck codes, a pending reset and the caret live in its DOM.
 function passivePaint() {

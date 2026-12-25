@@ -1,9 +1,9 @@
 import { buildCompanySeats } from '../services/company-roster.js?v=82';
 import { selectedCategories } from '../../game-rules.js?v=82';
 import { playStyle } from '../../play-modes.js?v=82';
-import { clampInt } from '../engine/game-state.js?v=82';
+import { clampInt } from '../engine/game-state.js?v=93';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
-import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=90';
+import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=93';
 
 export const MAX_PLAYERS_PER_TEAM = 10;
 
@@ -161,7 +161,8 @@ export function handleSetupAction({ action, button, draft, root, wordPool, rende
   }
   if (action === 'set-play-style') {
     const nextStyle = ['pairs', 'versus'].includes(button.dataset.value) ? button.dataset.value : 'teams';
-    if (nextStyle !== playStyle(draft) && unifyPlayers.length) {
+    const formatChanged = nextStyle !== playStyle(draft);
+    if (formatChanged && unifyPlayers.length) {
       // Only remap auto-filled teams; never replace an independently edited
       // Alias setup or a live match when switching a tab.
       const oldMembers = JSON.stringify(draft.teams.map(t => t.players));
@@ -177,6 +178,10 @@ export function handleSetupAction({ action, button, draft, root, wordPool, rende
       if (projected) applyCompanyToAliasDraft(draft, unifyPlayers);
     } else draft.playStyle = nextStyle;
     render(true);
+    if (formatChanged) {
+      const roster = root?.querySelector?.('.is-participants .wizard-scroll');
+      if (roster) roster.scrollTop = 0;
+    }
     return true;
   }
   if (action === 'add-participant') {

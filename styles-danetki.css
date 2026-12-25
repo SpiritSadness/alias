@@ -2,29 +2,29 @@
    instead of overlapping the illustration on short screens or enlarged type. */
 .dan-shell {
   --dan-ink:#2b322d; --dan-paper:#f0e2bd; --dan-gold:#edc27a; --dan-cream:#ffedc8;
-  flex:1 0 auto;min-width:0;width:100%;min-height:100vh;min-height:100dvh;
+  flex:1 0 auto;min-width:0;width:100%;height:100vh;height:100dvh;min-height:0;
   display:flex;flex-direction:column;align-items:center;gap:0;box-sizing:border-box;
   padding:max(.65rem,env(safe-area-inset-top,0px)) max(.75rem,env(safe-area-inset-right,0px)) max(1rem,env(safe-area-inset-bottom,0px)) max(.75rem,env(safe-area-inset-left,0px));
   color:var(--dan-cream);background:repeating-linear-gradient(90deg,transparent 0 46px,#ffffff03 46px 48px),linear-gradient(#1b3032,#203a37 42%,#1b2c29 80%,#172222);position:relative;isolation:isolate;
 }
 .dan-shell *, .dan-dialog * {box-sizing:border-box}
 .dan-nav,.dan-dossier,.dan-studio {width:min(100%,36rem);min-width:0}
-.dan-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:.32rem;position:relative;z-index:1}
+.dan-nav{position:relative;z-index:1;flex:none}
 .dan-navbtn,.dan-button{appearance:none;display:inline-flex;justify-content:center;align-items:center;gap:.44rem;min-width:0;min-height:48px;line-height:1.2;font-family:inherit;font-weight:700;cursor:pointer;border-radius:0;text-align:center;overflow-wrap:anywhere;white-space:normal}
 .dan-navbtn{padding:.35rem .55rem;border:2px solid #5e6951;border-bottom-color:#152624;background:linear-gradient(#354941,#263b35);color:var(--dan-cream);box-shadow:0 2px #14211e;font-size:1rem}
 .dan-glyph{width:1.1rem;height:1.1rem;flex:none;shape-rendering:crispEdges}
-.dan-nav .dan-icon-only{width:max(48px,2.7rem);padding:.35rem}.dan-nav .dan-icon-only svg{width:1.21rem;height:1.21rem}
+.dan-nav .dan-icon-only svg{width:19px;height:19px}
 .dan-navbtn.unify-sound-btn svg{fill:none;stroke:currentColor;stroke-width:2}
 .dan-button:focus-visible,.dan-navbtn:focus-visible{outline:3px solid #ffd57d;outline-offset:2px}
-.dan-studio{display:grid;place-items:center;flex:1 0 auto;pointer-events:none;padding:.75rem 0 .65rem}
-.dan-painting{width:min(100%,calc(35dvh * 2.21));height:auto;max-height:35dvh;display:block;image-rendering:pixelated;filter:drop-shadow(0 5px 0 #111c1a)}
+.dan-studio{display:grid;place-items:center;flex:1 1 0;min-height:0;container-type:size;pointer-events:none;padding:.75rem 0 .65rem}
+.dan-painting{width:min(100%,calc(35dvh * 2.21),calc(max(0px,100cqh - 5px) * 248 / 112));height:auto;max-height:35dvh;display:block;image-rendering:pixelated;filter:drop-shadow(0 5px 0 #111c1a)}
 .dan-rain{animation:dan-window-rain 2.7s steps(6,end) infinite}.dan-steam{animation:dan-coffee 3.8s steps(4,end) infinite}.dan-light{animation:dan-lamplight 5s steps(4,end) infinite}
 @keyframes dan-window-rain{0%{transform:translate(1px,-7px);opacity:0}20%,75%{opacity:.6}100%{transform:translate(-1px,7px);opacity:0}}
 @keyframes dan-coffee{0%,100%{transform:translate(0,1px);opacity:.28}55%{transform:translate(1px,-2px);opacity:.68}}
 @keyframes dan-lamplight{0%,100%{opacity:.84}55%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.dan-rain,.dan-steam,.dan-light{animation:none}}
 :root[data-calm-motion="true"] .dan-rain,:root[data-calm-motion="true"] .dan-steam,:root[data-calm-motion="true"] .dan-light{animation:none}
-.dan-dossier{margin:0 auto;padding:.85rem;background:#253b34;border:2px solid #7d805e;box-shadow:inset 0 0 0 2px #1a2b27,0 5px 0 #13221f}
+.dan-dossier{margin:0 auto;flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:.85rem;background:#253b34;border:2px solid #7d805e;box-shadow:inset 0 0 0 2px #1a2b27,0 5px 0 #13221f}
 .dan-filetab{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;margin:0 0 .46rem;font-family:var(--font-display,inherit);font-size:.77rem;line-height:1.3;letter-spacing:.085em;text-transform:uppercase;font-weight:bold;color:#d9c99f}
 .dan-filetab span:first-child{color:#f4d28d}
 .dan-paper{color:var(--dan-ink);background:linear-gradient(115deg,#f6ebce,#e7d4a9);padding:clamp(.85rem,3.8vw,1.3rem);position:relative;box-shadow:0 3px #8f7e61,inset 3px 0 #c6aa76;overflow-wrap:anywhere}
@@ -58,19 +58,13 @@ dialog.dan-dialog::backdrop{background:#081816db}
 .dan-dialog .dan-dialog-actions .dan-primary{margin-top:0}
 .dan-rules{counter-reset:dan-rule}.dan-rules li{counter-increment:dan-rule;padding-left:1.75rem;position:relative;margin:.48rem 0;line-height:1.36}
 .dan-rules li::before{content:counter(dan-rule);position:absolute;left:0;top:.05rem;display:grid;place-items:center;width:1.25rem;height:1.25rem;border:1px solid #8e825a;color:#e8c98c;font-size:.78rem}
-@media (max-width:22rem){.dan-navbtn{padding:.28rem .3rem}.dan-navbtn:not(.dan-icon-only) .dan-glyph{display:none}.dan-dossier{padding:.62rem}.dan-tools{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3rem),1fr))}}
-@media (max-height:40rem){.dan-painting{max-height:21dvh;width:min(100%,calc(21dvh * 2.21))}.dan-studio{padding:.45rem 0}}
-@media (max-height:26rem) and (orientation:landscape){.dan-painting{display:none}.dan-studio{flex:1 0 .6rem;padding:0}.dan-shell{padding-top:max(.35rem,env(safe-area-inset-top))}}
-/* At enlarged OS text, four labelled columns could squeeze “Компания” into a
-   single-letter column. Retain the same four accessible, full-size actions. */
+@media (max-width:22rem){.dan-dossier{padding:.62rem}.dan-tools{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3rem),1fr))}}
+@media (max-height:40rem){.dan-painting{max-height:21dvh;width:min(100%,calc(21dvh * 2.21),calc(max(0px,100cqh - 5px) * 248 / 112))}.dan-studio{padding:.45rem 0}}
+@media (max-height:26rem) and (orientation:landscape){.dan-painting{display:none}.dan-studio{flex:1 1 0;padding:0}.dan-shell{padding-top:max(.35rem,env(safe-area-inset-top))}}
+/* At enlarged OS text, retain the established dossier space for reading. */
 .dan-shell{container-type:inline-size;container-name:dan-stage}
 @container dan-stage (max-width:15rem){
-  .dan-nav{grid-template-columns:repeat(4,minmax(48px,1fr));gap:4px}
-  .dan-nav .dan-navbtn{width:auto;padding:6px;min-height:48px}
-  .dan-navbtn span{display:none}
-  .dan-navbtn:not(.dan-icon-only) .dan-glyph{display:block}
-  .dan-nav .dan-navbtn svg{width:24px;height:24px}
-  .dan-studio{padding:.32rem 0}.dan-painting{max-height:12dvh;width:min(100%,calc(12dvh * 2.21))}
+  .dan-studio{padding:.32rem 0}.dan-painting{max-height:12dvh;width:min(100%,calc(12dvh * 2.21),calc(max(0px,100cqh - 5px) * 248 / 112))}
   .dan-dossier{padding:max(8px,.25rem)}.dan-paper{padding:.62rem}.dan-filetab{font-size:.72rem;letter-spacing:.025em}
 }
 /* Screen margins and number gutters must not double when the user enlarges text. */
@@ -81,13 +75,60 @@ dialog.dan-dialog{width:min(27rem,calc(100vw - max(14px,env(safe-area-inset-left
 /* Brass magnifier on the teal office enamel, alongside the three existing crests. */
 .is-danetki .unify-game-emblem{color:#f3c995;background:linear-gradient(180deg,#386366,#213e43);box-shadow:inset 0 2px 0 #829b8b,inset 0 -2px 0 #142b30}
 
-/* Match the portrait reading/action baseline used by the other party games.
-   Surplus space sits below the dossier rather than making players reach into
-   the gesture area. The scene and dossier remain in document flow; expanded
-   text and long cases scroll instead of clipping the paper or controls. */
+/* The dossier must never push the document beyond the visible viewport.
+   The decorative office yields space first; the dossier itself scrolls only
+   when needed. Header and surrounding scene stay still, including when hints
+   and accessibility text enlarge the contents. Portrait bottom inset retains
+   the established thumb reach and a safe area for system gestures. */
 @media (orientation:portrait) and (max-width:600px){
   .dan-shell{padding-bottom:calc(clamp(32px,9.5dvh,92px) + env(safe-area-inset-bottom,0px))}
-  .dan-studio{flex:1 1 auto;min-height:0}
-  .dan-dossier{flex:none}
   .dan-button.dan-link{margin-block:.15rem -.2rem}
 }
+
+/* Prefer a fixed action rail when an ordinary portrait phone can accommodate
+   both the controls and a readable paper viewport. On short landscape or
+   enlarged/narrow layouts, the whole dossier scrolls instead: none of its
+   controls or reading area are cut off by a fixed-height footer. */
+@media (orientation:portrait) and (min-height:500px){
+  @container dan-stage (min-width:16rem){
+    .dan-dossier:has(.dan-tools){display:flex;flex-direction:column}
+    .dan-dossier:has(.dan-tools)>:not(.dan-paper){flex:none}
+    .dan-dossier:has(.dan-tools)>.dan-paper{flex:0 1 auto;min-height:6rem;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+  }
+}
+/* The smallest supported portrait phones need the reading room rather than
+   decorative breathing space. Keep the 48px targets and text sizes intact. */
+@media (orientation:portrait) and (max-width:22rem) and (max-height:40rem){
+  .dan-shell{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .dan-studio{padding:.2rem 0}
+  .dan-paper{padding:.65rem}
+  .dan-playline{margin-top:.5rem}
+  .dan-tools .dan-button{padding-inline:.3rem;gap:.25rem}
+}
+
+/* The letter size may double; the physical safe gutters and the pictograms
+   need not. Keep ordinary portrait thumb-rail geometry exactly as before. */
+.dan-shell {
+  padding-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px));
+}
+@container dan-stage (max-width:15rem) {
+  .dan-dossier{padding-inline:clamp(10px,3.8vw,14px)}
+  .dan-paper{padding-inline:clamp(10px,3.8vw,20px)}
+  .dan-paper h1{word-break:normal;overflow-wrap:break-word;text-wrap:balance;}
+  :is(.dan-story,.dan-hints li,.dan-playline,.dan-ending p){
+    word-break:normal;overflow-wrap:break-word;text-wrap:pretty;
+  }
+  .dan-button{padding-inline:clamp(6px,2vw,10px);gap:min(.44rem,8px)}
+  .dan-button>.dan-glyph{width:min(1.1rem,24px);height:min(1.1rem,24px)}
+  .dan-button>span{
+    word-break:normal;overflow-wrap:break-word;text-wrap:balance;min-inline-size:0;
+  }
+}
+.dan-dialog h2{
+  word-break:normal;overflow-wrap:break-word;text-wrap:balance;
+}
+.dan-dialog :is(.dan-private,.dan-dialog-card>p:not(.dan-dialog-tag)){
+  word-break:normal;overflow-wrap:break-word;text-wrap:pretty;
+}
+.dan-dialog-card{padding-inline:clamp(10px,3vw,16px)}
+.dan-dialog .guide-extra dl{margin-inline:min(.4rem,4px)}

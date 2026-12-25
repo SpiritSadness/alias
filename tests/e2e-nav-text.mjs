@@ -38,7 +38,7 @@ try{
    await settle();await p.waitForTimeout(550);await settle();const enlarged=await p.evaluate(recordHeader);
    for(const [scale,v] of [[1,normal],[2,enlarged]]){
     const fail=(...why)=>errors.push([width,height,id,scale,...why]);
-    if(v.width>width+1||v.items.length!==5)fail('screen-or-count',v.width,v.items.length);
+    if(v.width>width+1||v.items.length!==4)fail('screen-or-count',v.width,v.items.length);
     if(scale===1&&new Set(v.items.map(i=>i.box[1])).size!==1)fail('wrapped-ordinary');
     for(let i=0;i<v.items.length;i++){
      const {box:b,words,a}=v.items[i];
@@ -66,10 +66,10 @@ try{
    rows.push({build,width,height,id,normal,enlarged});return normal.items.map(b=>b.box);
   }
   await click('open-tod');const a=await take('tod-setup');await click('tod-start-table');const b=await take('tod-play');
-  await click('back-unify');await click('open-never');const d=await take('never-setup');await click('never-start');const e=await take('never-play');
+  await click('tod-back-setup');await click('back-unify');await click('open-never');const d=await take('never-setup');await click('never-start');const e=await take('never-play');
   for(const [f,g]of [[a,b],[d,e]])if(JSON.stringify(f)!==JSON.stringify(g))errors.push([width,height,'phase-jump',f,g]);
   await c.close();
  }
- await fs.writeFile(path.join(out,'geometry.json'),JSON.stringify(rows,null,2));await fs.writeFile(path.join(out,'violations.json'),JSON.stringify(errors,null,2));assert.deepEqual(errors,[],'whole words, badge placement, stable five native destinations and 48px targets');
+ await fs.writeFile(path.join(out,'geometry.json'),JSON.stringify(rows,null,2));await fs.writeFile(path.join(out,'violations.json'),JSON.stringify(errors,null,2));assert.deepEqual(errors,[],'whole words, badge placement, four stable controls and 48px targets');
  console.log('PASS',rows.length,'real party headers at original and doubled rendered text, whole words + count; 6 viewports, 2 games/2 phases, no clipped labels/phase jitter.');
 }finally{await browser?.close();server.closeAllConnections();server.close();}

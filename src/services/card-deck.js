@@ -154,6 +154,13 @@ export function createCardDeck({
         const key = dedupeKey(normalized);
         // Keep the operation ID across a lost write acknowledgment. Retrying
         // explicitly must not duplicate a card that actually reached storage.
+        const prior = rows.find(c => dedupeKey(normalizeStoredCustom(c)) === key);
+        if (prior) {
+          const recovering = pendingAdd?.key === key && pendingAdd.card.id === prior.id;
+          pendingAdd = null; accept(rows);
+          const card = normalizeStoredCustom(prior);
+          return recovering ? card : {...card, duplicate:true};
+        }
         const card = pendingAdd?.key === key ? pendingAdd.card : { id: makeId(), ...normalized };
         pendingAdd = {key,card};
         if (!rows.some(c => c.id === card.id && dedupeKey(normalizeStoredCustom(c)) === key)) write([card, ...rows]);

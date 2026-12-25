@@ -36,9 +36,10 @@ try{
      assert.ok(focused,'Back reachable by normal Tab');await p.keyboard.press('Enter');
    }else{await byName.tap();}
    await action(start).waitFor();assert.equal(await p.getByRole('button',{name:/^Назад(?:\s|$)/i}).count(),0);
-   assert.equal(await p.locator('header.party-header button').count(),5);
+   assert.equal(await p.locator('header.party-header button').count(),4);
   }
-  await p.getByRole('button',{name:'Главное меню',exact:true}).click();
+  assert.equal(await p.getByRole('button',{name:'Главное меню',exact:true}).count(),0);
+  await p.getByRole('button',{name:/^К играм/}).click();
   await action('open-'+game).waitFor();
  }
  await action('open-alias').click();await action('new-game').waitFor();await scan('alias-menu');await action('open-words').click();await scan('alias-dictionary');

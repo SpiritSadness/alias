@@ -78,13 +78,13 @@ for(const id of ['cabin','tree','snowman','owl'])assert.ok(await check(id),'reac
 assert.ok(await check('cat'),'repeat cat');
 await tap('back-unify');await tap('open-tod');await tap('tod-start-table');await tap('tod-skip-spin');
 for(const id of ['window','tree','gifts','clock','hearth','cat','player-0','player-1','player-2'])assert.ok(await check(id),'reachable '+id);
-await tap('back-unify');await tap('open-never');
+await tap('tod-back-setup');await tap('back-unify');await tap('open-never');
 for(const id of ['sky','water','radio','campfire'])assert.ok(await check(id),'reachable '+id);
 await tap('never-start');for(const id of ['player-0','player-1','player-2'])assert.ok(await check(id),'reachable '+id);
 if(!baseline){
   await tap('toggle-sound');await p.waitForFunction(()=>window.__masterParam?.value===0);assert.ok(await check('player-0',false));
   await tap('toggle-sound');await p.waitForFunction(()=>Math.abs(window.__masterParam?.value-2.4*.8**2)<.005);assert.ok(await check('player-0'));
-  await tap('back-unify');
+  await tap('never-back-setup');await tap('back-unify');
   const configure=async (master,effects)=>{
     await tap('open-unify-settings');await p.locator('[data-section=audio]').tap();
     const d=p.locator('#unify-settings-dialog');

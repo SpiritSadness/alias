@@ -84,7 +84,7 @@ test('renderRound hides redundant net tile when skipPenalty is 0 or skipped is 0
   const noPenaltyHtml = renderGameView({ game: noPenalty, wordPool });
   assert.match(noPenaltyHtml, /class="turn-stats is-two"/);
   assert.doesNotMatch(noPenaltyHtml, /Очков за ход|В счёт/);
-  assert.match(noPenaltyHtml, /<div class="eyebrow">Ход 1<\/div>/);
+  assert.match(noPenaltyHtml, /<div class="eyebrow">Ход\u00a01<\/div>/);
 
   const classicWithSkip = createNewGame({
     draft: { ...base, mode: 'classic', playStyle: 'teams' },
@@ -111,7 +111,7 @@ test('renderRound hides redundant net tile when skipPenalty is 0 or skipped is 0
   });
   playSampleTurn(roundScoring, { answers: ['correct'] });
   const roundHtml = renderGameView({ game: roundScoring, wordPool });
-  assert.match(roundHtml, /<div class="eyebrow">Раунд 1<\/div>/);
+  assert.match(roundHtml, /<div class="eyebrow">Раунд\u00a01<\/div>/);
 });
 
 test('pairs and versus enforce last-word eligibility and show accurate explainer -> guesser labels', () => {
@@ -122,15 +122,17 @@ test('pairs and versus enforce last-word eligibility and show accurate explainer
   const pairsExplainerIdx = pairsGame.pairSchedule[0][0];
   const pairsGuesserIdx = pairsGame.pairSchedule[0][1];
   const pairsHandoffHtml = renderGameView({ game: pairsGame, wordPool });
-  assert.match(pairsHandoffHtml, new RegExp(`${pairsGame.teams[pairsExplainerIdx].name} загадывает`));
-  assert.match(pairsHandoffHtml, new RegExp(`Отгадывает: <strong>${pairsGame.teams[pairsGuesserIdx].name}</strong>`));
+  assert.match(pairsHandoffHtml.replace(/\u00a0/g, ' '), new RegExp(`${pairsGame.teams[pairsExplainerIdx].name} загадывает`));
+  assert.match(pairsHandoffHtml.replace(/\u00a0/g, ' '), new RegExp(`Отгадывает: <strong>${pairsGame.teams[pairsGuesserIdx].name}</strong>`));
 
   beginCountdownState(pairsGame);
   prepareTurnState(pairsGame);
   attachWordState(pairsGame, sampleWord('подарок'));
   const pairsPlayingHtml = renderGameView({ game: pairsGame, wordPool });
-  assert.match(pairsPlayingHtml, /class="role-pill">Загадывает<\/span><strong>/);
-  assert.match(pairsPlayingHtml, new RegExp(`<strong>${pairsGame.teams[pairsExplainerIdx].name}</strong>.*Отгадывает</span><strong>${pairsGame.teams[pairsGuesserIdx].name}</strong>`));
+  assert.match(pairsPlayingHtml.replace(/\u00a0/g, ' '), new RegExp(`<strong>${pairsGame.teams[pairsExplainerIdx].name}</strong></span><span class="hud-recipient-flow" aria-hidden="true"><span class="hud-verb">→</span>.*?<strong>${pairsGame.teams[pairsGuesserIdx].name}</strong>`));
+  assert.doesNotMatch(pairsPlayingHtml, /class="hud-team is-split"/);
+  assert.ok(pairsPlayingHtml.includes(`aria-label="Объясняет: ${pairsGame.teams[pairsExplainerIdx].name}. Угадывает: ${pairsGame.teams[pairsGuesserIdx].name}."`));
+
 
   const pairsFresh = createNewGame({ draft: { ...base, mode: 'custom', playStyle: 'pairs', skipPenalty: 0 }, random: () => 0 });
   playSampleTurn(pairsFresh, { answers: ['correct'], lastWordWinner: pairsGuesserIdx });
@@ -141,7 +143,10 @@ test('pairs and versus enforce last-word eligibility and show accurate explainer
   assert.equal(applyUpdateLastWordRoundState(pairsFresh, pairsExplainerIdx), false);
 
   const pairsRoundHtml = renderGameView({ game: pairsFresh, wordPool });
-  assert.match(pairsRoundHtml, new RegExp(`Загадывает: <strong>${pairsFresh.teams[pairsExplainerIdx].name}</strong> → Отгадывает: <strong>${pairsFresh.teams[pairsGuesserIdx].name}</strong>`));
+  assert.match(pairsRoundHtml.replace(/\u00a0/g, ' '), new RegExp(`Объяснял\\(а\\): ${pairsFresh.teams[pairsExplainerIdx].name}`));
+  assert.match(pairsRoundHtml.replace(/\u00a0/g, ' '), new RegExp(`<h1>${pairsFresh.teams[pairsGuesserIdx].name}</h1>`));
+  assert.match(pairsRoundHtml, /class="review-box alias-review-drawer"><summary>/);
+
   assert.doesNotMatch(
     pairsRoundHtml,
     new RegExp(`data-action="set-round-last-word" data-index="${pairsExplainerIdx}"`)
@@ -156,7 +161,9 @@ test('pairs and versus enforce last-word eligibility and show accurate explainer
   prepareTurnState(versusGame);
   attachWordState(versusGame, sampleWord('мороз'));
   const hudHtml = renderGameView({ game: versusGame, wordPool });
-  assert.match(hudHtml, new RegExp(`Загадывают<\/span><strong>${versusGame.teams[versusExplainerIdx].name}</strong>.*Отгадывают<\/span><strong>${versusGame.teams[versusGuesserIdx].name}</strong>`));
+  assert.match(hudHtml.replace(/\u00a0/g, ' '), new RegExp(`<strong>${versusGame.teams[versusExplainerIdx].name}</strong></span><span class="hud-recipient-flow" aria-hidden="true"><span class="hud-verb">→</span>.*?<strong>${versusGame.teams[versusGuesserIdx].name}</strong>`));
+  assert.doesNotMatch(hudHtml, /class="hud-team is-split"/);
+  assert.ok(hudHtml.includes(`aria-label="Объясняет: ${versusGame.teams[versusExplainerIdx].name}. Угадывает: ${versusGame.teams[versusGuesserIdx].name}."`));
 
   applyAnswerState(versusGame, 'correct');
   attachWordState(versusGame, sampleWord('сугроб'));
@@ -194,7 +201,7 @@ test('word timer resets duration per word and setupView reflects classic steal r
   const teamsSetup = renderSetupView({ draft: { ...base, setupStep: 1, mode: 'classic', playStyle: 'teams' }, wordPool, totalWords: WORDS.length });
   const versusSetup = renderSetupView({ draft: { ...base, setupStep: 1, mode: 'classic', playStyle: 'versus' }, wordPool, totalWords: WORDS.length });
   assert.match(teamsSetup, /перехваты/);
-  assert.match(versusSetup, /до 30 оч\./);
+  assert.match(versusSetup, /до\u00a030\u00a0оч\./);
   assert.doesNotMatch(versusSetup, /без перехватов/);
 
   const customTeamsSetup = renderSetupView({ draft: { ...base, setupStep: 1, mode: 'custom', playStyle: 'teams', scoreMode: 'target' }, wordPool, totalWords: WORDS.length });
@@ -237,7 +244,7 @@ test('stealEnabled toggle, HUD steal forecast, party challenges, and rules dialo
   assert.match(renderGameView({ game: withStealGame, wordPool }), /class="countdown-challenge"/);
   prepareTurnState(withStealGame);
   attachWordState(withStealGame, sampleWord('порог'));
-  assert.match(renderGameView({ game: withStealGame, wordPool }), /перехват на 5/);
+  assert.match(renderGameView({ game: withStealGame, wordPool }), /перехват на\u00a05/);
   assert.match(renderGameView({ game: withStealGame, wordPool }), /class="challenge-strip"/);
 
   for (let i = 0; i < 5; i++) {
@@ -245,7 +252,7 @@ test('stealEnabled toggle, HUD steal forecast, party challenges, and rules dialo
     applyAnswerState(withStealGame, 'correct');
   }
   assert.equal(willTriggerStealThisTurn(withStealGame), true);
-  assert.match(renderGameView({ game: withStealGame, wordPool }), /след\. ход перехват/);
+  assert.match(renderGameView({ game: withStealGame, wordPool }), /дальше перехват/);
   finishTurnState(withStealGame);
   assert.equal(withStealGame.teams[0].stealNext, true);
 

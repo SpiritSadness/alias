@@ -1,6 +1,6 @@
-import { renderGameGuide } from './game-guides.js?v=87';
-import { esc } from './dom.js?v=90';
-import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=90';
+import { renderGameGuide } from './game-guides.js?v=93';
+import { esc } from './dom.js?v=93';
+import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=93';
 
 // A decorative 248×112 pixel office. The case and all clues are real HTML below.
 // Keep all artwork local: no raster downloads, hidden answer text, or SVG scripts.
@@ -51,7 +51,7 @@ function renderCase(round) {
    ${used ? `<ol class="dan-hints" aria-label="Открытые подсказки">${hints.slice(0,used).map((h,i)=>`<li><b>Улика ${i+1}</b><span data-reading-text><span class="reading-copy">${esc(h)}</span></span></li>`).join('')}</ol>` : ''}
   </article>
   <p class="dan-playline">Ведущий отвечает: да, нет или неважно.</p>
-  <div class="dan-tools">${button('dan-hint','Подсказка'+(hints.length?` · ${used}/${hints.length}`:''),'quiet','clue',used>=hints.length?'disabled':'')}${button('dan-host','Разгадка','quiet','lock')}</div>
+  <div class="dan-tools">${button('dan-hint','Подсказка'+(hints.length?` ${used}/${hints.length}`:''),'quiet','clue',used>=hints.length?'disabled':'')}${button('dan-host','Разгадка','quiet','lock')}</div>
   ${button('dan-solved','Разгадали','primary','check')}${button('dan-skip','Пропустить','link')}
  `;
 }
@@ -61,11 +61,11 @@ function box(round) {
  if(key==='rules'){
    title='Как играть';content=renderGameGuide('danetki');actions=button('dan-close','К делу','primary');
  }else if(key==='host-check'){
-   title='Телефон у ведущего?';content='<p>На следующем экране будет разгадка. Не показывай её игрокам.</p>';actions=button('dan-close','Назад к делу')+button('dan-reveal','Открыть','primary','lock');
+   title='Телефон у ведущего?';content='<p>Ответ только для ведущего. Не показывайте экран игрокам.</p>';actions=button('dan-close','Назад к делу')+button('dan-reveal','Показать разгадку','primary','lock');
  }else if(key==='answer'){
    title='Разгадка';content=`<p class="dan-private" data-reading-text><span class="reading-copy">${esc(round.answer)}</span></p>`;actions=button('dan-close','Скрыть разгадку','primary','lock');
  }else{
-   title='Пропустить дело?';content='<p>Оно не попадётся снова в этой колоде.</p>';actions=button('dan-close','Остаться')+button('dan-confirm-skip','Пропустить','warm');
+   title='Пропустить дело?';content='<p>Это дело не повторится в этой колоде.</p>';actions=button('dan-close','Остаться')+button('dan-confirm-skip','Пропустить','warm');
  }
  return `<dialog id="dan-dialog" class="dan-dialog" aria-labelledby="dan-dialog-title"><div class="dan-dialog-card"><p class="dan-dialog-tag">${key==='host-check'||key==='answer'?'Только ведущему':'Данетки'}</p><h2 id="dan-dialog-title" tabindex="-1">${title}</h2>${content}<div class="dan-dialog-actions">${actions}</div></div></dialog>`;
 }
@@ -77,11 +77,11 @@ export function renderDanetkiView({round,companyPlayers=[],soundEnabled=false,tr
    const closed=r.outcome==='skipped'?'Дело пропущено':'Дело раскрыто';
    body=`<div class="dan-filetab"><span>Данетки</span><span>Архив</span></div><article class="dan-paper dan-ending">${px(empty?'archive':'check')}<h1>${empty?'Колода пройдена':closed}</h1>${!empty&&r.card?.title?`<p>${esc(r.card.title)}</p>`:''}<div class="dan-ledger"><span>Разгадано <b>${count(r.solved)}</b></span><span>Пропущено <b>${count(r.skipped)}</b></span></div></article>${button(empty?'dan-restart':'dan-next',empty?'Начать новую колоду':'Следующее дело','primary')}${button('back-unify','К играм','link')}`;
  }else{
-   body=`<div class="dan-filetab"><span>Данетки</span><span>Бюро загадок</span></div><article class="dan-paper"><h1>Открыть первое дело</h1><p class="dan-story">Ведущий знает ответ. Остальные задают вопросы, на которые можно ответить «да» или «нет».</p></article>${button('dan-start','Начать','primary')}`;
+   body=`<div class="dan-filetab"><span>Данетки</span><span>Бюро загадок</span></div><article class="dan-paper"><h1>Открыть первое дело</h1><p class="dan-story">Ведущий читает историю. Остальные задают вопросы. Ответы ведущего: «да», «нет» или «неважно».</p></article>${button('dan-start','Начать','primary')}`;
  }
  return `<section class="danetki-shell dan-shell${transitioning?' is-transitioning':''}" aria-label="Данетки">
-  <header class="dan-nav"><button type="button" class="dan-navbtn" data-action="back-unify" aria-label="К играм: вернуться в главное меню">${px('back')}<span>К играм</span></button>
-   <button type="button" class="dan-navbtn" data-action="open-company" aria-label="Компания">${px('people')}<span>Компания</span></button>
+  <header class="dan-nav game-nav"><div class="game-nav-left"><button type="button" class="dan-navbtn party-back" data-action="back-unify" aria-label="К играм: вернуться в главное меню">${px('back')}<span>К играм</span></button>
+   <button type="button" class="dan-navbtn party-company" data-action="open-company" aria-label="Компания: ${companyPlayers.length || 'игроки'}">${px('people')}<span>Компания</span>${companyPlayers.length ? `<small aria-hidden="true">${companyPlayers.length}</small>` : ''}</button></div>
    <button type="button" class="dan-navbtn dan-icon-only" data-action="dan-rules" aria-label="Правила игры" title="Правила игры">${px('info')}</button>
    ${renderSoundMiniBtn(soundEnabled,'dan-navbtn dan-icon-only unify-sound-btn')}</header>
   <div class="dan-studio" aria-hidden="true">${STUDIO}</div>

@@ -1,10 +1,10 @@
 import { PACKS } from '../../words.js?v=82';
 import { selectedCategories, teamColor } from '../../game-rules.js?v=82';
 import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=82';
-import { SETUP_STEPS } from '../engine/game-state.js?v=82';
+import { SETUP_STEPS } from '../engine/game-state.js?v=93';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=90';
-import { renderCompanyModal } from './unify-view.js?v=90';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=93';
+import { renderCompanyModal } from './unify-view.js?v=93';
 
 export function categoryLabel(draft) {
   const selected = selectedCategories(draft);
@@ -55,7 +55,7 @@ function setupDialogs(draft, { hideAdult = false } = {}) {
       ${PIXEL_SNOW_CAP}
       <div class="sheet-heading"><h2 id="categories-title">Темы слов</h2><button class="sd-icon-btn sd-icon-sm" type="button" data-action="close-dialog" aria-label="Закрыть выбор тем">×</button></div>
       <button class="category-all ${!selected.length ? 'selected' : ''}" type="button" data-action="categories-all" aria-pressed="${!selected.length}">Все обычные темы</button>
-      <div class="category-options">${list.map((pack, idx) => `<label class="${pack.optIn ? 'adult-category' : ''}"><input type="checkbox" data-field="category-multi" value="${pack.id}" ${selected.includes(pack.id) ? 'checked' : ''}><span class="cat-badge">${pack.optIn ? '<span class="adult-tag">18+</span>' : packIcon(pack.id, idx)}</span><span>${esc(pack.name)}${pack.optIn ? '<small>Горячие карты · для взрослой компании</small>' : ''}</span></label>`).join('')}</div>
+      <div class="category-options">${list.map((pack, idx) => `<label class="${pack.optIn ? 'adult-category' : ''}"><input type="checkbox" data-field="category-multi" value="${pack.id}" ${selected.includes(pack.id) ? 'checked' : ''}><span class="cat-badge">${pack.optIn ? '<span class="adult-tag">18+</span>' : packIcon(pack.id, idx)}</span><span>${esc(pack.name)}${pack.optIn ? '<small>Для взрослой компании</small>' : ''}</span></label>`).join('')}</div>
       <div class="sheet-footer"><span id="category-selection">${esc(categoryLabel(draft))}</span><button class="sd-btn green" style="padding:9px 16px;font-size:15px" type="button" data-action="close-dialog">Готово</button></div>
     </dialog>
     <dialog class="sd-panel sheet-dialog" id="colors-dialog" aria-labelledby="colors-title">
@@ -80,6 +80,13 @@ function quickChips(field, currentVal, options, suffix = '') {
   ).join('')}</div>`;
 }
 
+function setupPlayStyleBar(draft) {
+  const activeStyle = playStyle(draft);
+  return `<div class="segmented play-style-bar" role="group" aria-label="Формат игры">
+      ${PLAY_STYLES.map(s => `<button type="button" class="${activeStyle === s.id ? 'active' : ''}" data-action="set-play-style" data-value="${s.id}" aria-pressed="${activeStyle === s.id}">${s.name}</button>`).join('')}
+    </div>`;
+}
+
 function setupPlayersTab(draft, unifyPlayers = []) {
   const activeStyle = playStyle(draft);
   const hints = { teams: 'Объясняете своей команде', pairs: 'Каждый каждому по очереди', versus: 'Угадывает другая команда' };
@@ -92,10 +99,7 @@ function setupPlayersTab(draft, unifyPlayers = []) {
   const canShuffle = activeStyle !== 'pairs' && totalTeamPlayers >= 3;
   const filledCompany = Array.isArray(unifyPlayers) ? unifyPlayers.length : 0;
 
-  return `<div class="segmented play-style-bar" role="group" aria-label="Формат игры">
-      ${PLAY_STYLES.map(s => `<button type="button" class="${activeStyle === s.id ? 'active' : ''}" data-action="set-play-style" data-value="${s.id}" aria-pressed="${activeStyle === s.id}">${s.name}</button>`).join('')}
-    </div>
-    <div class="setup-subbar">
+  return `<div class="setup-subbar">
       <span class="tab-hint">${hints[activeStyle]}</span>
       <div class="setup-subbar-tools">
         <button class="dice-btn" type="button" data-action="open-company" title="Редактировать общий список друзей"><span>Компания${filledCompany ? ` (${filledCompany})` : ''}</span></button>
@@ -115,8 +119,8 @@ function setupRulesTab(draft) {
 
   const style = playStyle(draft);
   const classicSubtitle = style === 'teams'
-    ? '60 сек · −1 пропуск · перехваты'
-    : '60 сек · −1 пропуск · до 30 оч.';
+    ? '60\u00a0сек · −1\u00a0пропуск · перехваты'
+    : '60\u00a0сек · −1\u00a0пропуск · до\u00a030\u00a0оч.';
   const partyCadence = custom ? normalizePartyMode(draft.partyMode) : 'off';
   const showStealToggle = custom && style === 'teams' && draft.scoreMode === 'target';
 
@@ -151,7 +155,7 @@ function setupWordsTab(draft, wordPool, { isOnline = false } = {}) {
     : breakdown.totalPlayable;
   const fresh = wordPool.countFresh(draft);
   const pct = Math.min(100, Math.max(fresh ? 4 : 0, Math.round((fresh / Math.max(1, poolBase)) * 100)));
-  return `<div class="field"><span>Какие слова попадут в игру</span>
+  return `<div class="field"><span>Темы слов</span>
       <button class="category-select" type="button" data-action="open-categories" aria-haspopup="dialog" aria-controls="categories-dialog">
         <span id="category-button-label">${esc(categoryLabel(draft))}</span>
         <span class="cat-chev">Выбрать ›</span>
@@ -159,17 +163,17 @@ function setupWordsTab(draft, wordPool, { isOnline = false } = {}) {
     </div>
     ${draft.mode === 'custom' ? `<div class="wizard-option" style="margin-top:10px"><span class="field-label">Сложность</span><div class="segmented">${[['mixed', 'Любая'], ['easy', 'Лёгко'], ['medium', 'Средне'], ['hard', 'Сложно']].map(([id, name]) => `<button type="button" class="${draft.difficulty === id ? 'active' : ''}" data-action="set-difficulty" data-value="${id}" aria-pressed="${draft.difficulty === id}">${name}</button>`).join('')}</div></div>` : ''}
     <div class="wizard-option" style="margin-top:10px">
-      <span class="field-label">Сыгранные</span>
-      <div class="segmented" role="group" aria-label="Сыгранные ранее слова">
-        <button type="button" class="${!draft.allowRepeats ? 'active' : ''}" data-action="set-allow-repeats" data-value="0" aria-pressed="${!draft.allowRepeats}">Только новые</button>
-        <button type="button" class="${draft.allowRepeats ? 'active' : ''}" data-action="set-allow-repeats" data-value="1" aria-pressed="${Boolean(draft.allowRepeats)}">Разрешить</button>
+      <span class="field-label">Слова, угаданные раньше</span>
+      <div class="segmented" role="group" aria-label="Слова, угаданные раньше">
+        <button type="button" class="${!draft.allowRepeats ? 'active' : ''}" data-action="set-allow-repeats" data-value="0" aria-pressed="${!draft.allowRepeats}">Не брать</button>
+        <button type="button" class="${draft.allowRepeats ? 'active' : ''}" data-action="set-allow-repeats" data-value="1" aria-pressed="${Boolean(draft.allowRepeats)}">Можно брать</button>
       </div>
     </div>
     ${isOnline ? '' : `<div class="word-gauge">
       <div class="word-gauge-head"><span>Подходящих слов</span><strong id="setup-word-count">${fresh.toLocaleString('ru')}</strong></div>
       <div class="word-gauge-track"><div class="word-gauge-fill" style="width:${pct}%"></div></div>
     </div>`}
-    ${draft.allowRepeats ? '<p class="field-note">Повторы включены: слова не повторятся в этой партии, а запас в «Словаре» не изменится.</p>' : ''}`;
+    <p class="field-note">${draft.allowRepeats ? 'В этой партии слова не повторяются. Игра не запомнит, какие вы угадали.' : 'Пропущенные слова могут вернуться в другой партии.'}</p>`;
 }
 
 export function renderSetupView({ draft, wordPool, unifyPlayers = [], companyPlayers = [], hideAdult = false, isOnline = false }) {
@@ -181,12 +185,16 @@ export function renderSetupView({ draft, wordPool, unifyPlayers = [], companyPla
       : setupWordsTab(draft, wordPool, { isOnline });
 
   return `${renderHeader('setup', 'Новая игра')}<main class="setup-wizard">
-    <div class="board-wrap">
+    <div class="board-wrap${step === 0 ? ' is-participants' : ''}">
       <section class="sd-panel wizard-panel">
         ${PIXEL_SNOW_CAP}
         <div class="holly-tr">${HOLLY_SVG}</div>
+        ${step === 0 ? `<div class="participants-format-rail">
+          <h2 class="setup-section-title">${SETUP_STEPS[step]}<small aria-hidden="true">${step + 1}&nbsp;/&nbsp;${SETUP_STEPS.length}</small></h2>
+          ${setupPlayStyleBar(draft)}
+        </div>` : ''}
         <div class="wizard-scroll">
-          <h2 class="setup-section-title">${SETUP_STEPS[step]}<small aria-hidden="true">${step + 1} / ${SETUP_STEPS.length}</small></h2>
+          ${step !== 0 ? `<h2 class="setup-section-title">${SETUP_STEPS[step]}<small aria-hidden="true">${step + 1}&nbsp;/&nbsp;${SETUP_STEPS.length}</small></h2>` : ''}
           <div class="wizard-content">${content}</div>
           <div id="setup-error" tabindex="-1"></div>
         </div>

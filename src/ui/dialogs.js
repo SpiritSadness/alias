@@ -1,6 +1,6 @@
 import { TEAM_COLORS, teamColor } from '../../game-rules.js?v=82';
 import { getWordDefinitions } from '../services/definitions-loader.js?v=82';
-import { esc } from './dom.js?v=90';
+import { esc } from './dom.js?v=93';
 
 export function openColorsDialog(root, draft, colorTeamIndex) {
   const team = draft.teams[colorTeamIndex];
@@ -28,11 +28,11 @@ export async function openDefinitionDialog(root, word) {
     if (!dialog.open || title.textContent !== word.text) return;
     body.innerHTML = (meanings.length
       ? meanings.map(text => `<p>${esc(text)}</p>`).join('')
-      : '<p>Короткое толкование для этого слова пока не добавлено.</p>') +
+      : '<p>Для этого слова пока нет пояснения.</p>') +
       `<p class="definition-source"><a href="https://ru.wiktionary.org/wiki/${encodeURIComponent(word.text)}" target="_blank" rel="noopener">Открыть в Викисловаре ↗</a></p>`;
   } catch {
     if (!dialog.open || title.textContent !== word.text) return;
-    body.innerHTML = '<p>Не удалось загрузить словарь толкований. Проверьте подключение или обновите офлайн-кэш.</p>' +
+    body.innerHTML = '<p>Не удалось загрузить значение слова. Проверьте интернет и попробуйте ещё раз.</p>' +
       `<p class="definition-source"><a href="https://ru.wiktionary.org/wiki/${encodeURIComponent(word.text)}" target="_blank" rel="noopener">Открыть в Викисловаре ↗</a></p>`;
   }
 }

@@ -1,5 +1,5 @@
-import { renderGameGuide } from './game-guides.js?v=87';
-import { renderPreferences } from '../../preferences.js?v=90';
+import { renderGameGuide } from './game-guides.js?v=93';
+import { renderPreferences } from '../../preferences.js?v=93';
 
 export const PX_STAR = '<svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="5" y="1" width="2" height="10" fill="#ffe16b"/><rect x="1" y="5" width="10" height="2" fill="#ffe16b"/><rect x="3" y="3" width="6" height="6" fill="#ffbf36"/><rect x="5" y="4" width="2" height="4" fill="#fff8cf"/></svg>';
 export const PX_PINE = '<svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="5" y="1" width="2" height="2" fill="#8be082"/><rect x="3" y="3" width="6" height="3" fill="#4da653"/><rect x="2" y="6" width="8" height="3" fill="#2f7d38"/><rect x="5" y="9" width="2" height="2" fill="#5c3018"/></svg>';
@@ -79,6 +79,23 @@ export function esc(value) {
   })[character]);
 }
 
+// Only generated-looking, exact short roster labels get a nonbreaking
+// space in their *display* copy. Never transform user data, inputs or aria.
+export function aliasNameText(value) {
+  const name = String(value ?? '');
+  return /^(?:Команда (?:[А-ЯЁA-Z]|[1-9])|Игрок [1-9]\d?)$/u.test(name)
+    ? name.replace(' ', '\u00a0') : name;
+}
+export function aliasNameHtml(value) { return esc(aliasNameText(value)); }
+export function aliasDirectionHtml(from, to) {
+  return `${aliasNameHtml(from)} →&nbsp;${aliasNameHtml(to)}`;
+}
+export function aliasTurnTitle(value) {
+  const title = String(value ?? '');
+  return /^(?:Ход|Раунд|Доп\. раунд) \d+(?: \/ \d+)?$/u.test(title)
+    ? title.replaceAll(' ', '\u00a0') : title;
+}
+
 export function formatTime(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -95,14 +112,15 @@ export function renderHeader(view, centerTitle = '') {
     ? '<button class="sd-icon-btn unify-back-pill" type="button" data-action="back-unify" aria-label="К играм: вернуться в главное меню">‹ К играм</button>'
     : '<button class="sd-icon-btn" type="button" data-action="back" aria-label="Назад">←</button>';
   const center = centerTitle
-    ? `<div class="sd-wood top-plaque">${esc(centerTitle)}</div>`
+    ? `<div class="sd-wood top-plaque">${esc(aliasTurnTitle(centerTitle))}</div>`
     : (view !== 'home' ? '<a class="sd-wood top-plaque" href="#home" data-action="home"><span>Alias</span></a>' : '');
-  return `<header class="topbar">
+  return `<header class="topbar game-nav alias-game-nav">
     <div class="top-left">${left}</div>
     ${center}
     <div class="top-actions">
+      <div class="preference-buttons" data-preference-slot="theme">${renderPreferences('theme')}</div>
       <button class="sd-icon-btn" type="button" data-action="open-info" aria-label="Правила и установка приложения" title="Правила и приложение">${PX_SCROLL}</button>
-      <div class="preference-buttons">${renderPreferences()}</div>
+      <div class="preference-buttons" data-preference-slot="sound">${renderPreferences('sound')}</div>
     </div>
   </header>`;
 }

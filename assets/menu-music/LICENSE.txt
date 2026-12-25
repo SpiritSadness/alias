@@ -1,0 +1,5 @@
+Melodic Autumn — Blue Lava. Six complete author-supplied recordings.
+Source: https://blue-lava.itch.io/melodic-autumn-free-music-pack
+Creative Commons Zero 1.0 Universal Public Domain Dedication: https://creativecommons.org/publicdomain/zero/1.0/
+The publisher explicitly dedicated the music files; brand, logo and visual assets are not included.
+Files converted to Opus with constant level adjustment only. Individual provenance and SHA-256 are in source-manifest.json.

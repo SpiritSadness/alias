@@ -49,7 +49,7 @@ try {
     await p.evaluate(()=>window.bootPings[0]());
     if(mode==='failure'||mode==='slow-font'){
       await p.waitForFunction(()=>!document.querySelector('.unify-note-reserve')&&getComputedStyle(document.querySelector('.unify-offline-note')).visibility==='visible');
-      assert.match(await p.locator('.unify-hub-panel').textContent(),/Офлайн · локальная база/);
+      assert.match(await p.locator('.unify-hub-panel').textContent(),/Встроенные карточки/);
     }
     await p.waitForTimeout(220);
     // App resume/passive refresh must actually rebuild the catalogue without

@@ -16,8 +16,6 @@ export async function handleSystemAction({
   winterCanvas,
   playSound,
   triggerHaptic,
-  isSoundEnabled,
-  setAmbientEnabled,
   renderInstallHint,
   handleInstallAction,
   clearAllDatabaseData,
@@ -79,7 +77,7 @@ export async function handleSystemAction({
       // Write + read back before the *first* irreversible operation, including IndexedDB.
       finish = contentProvider.beginReset();
     } catch {
-      return warn('Сброс не начат: не удалось подтвердить доступ к хранилищу. Данные не удалялись. Проверьте доступ и повторите.');
+      return warn('Не удалось начать сброс. Игровые данные не удалялись. Проверьте доступ к памяти и попробуйте ещё раз.');
     }
     setResetDataConfirm(false);
     try {
@@ -104,13 +102,13 @@ export async function handleSystemAction({
       finish();
     } catch {
       finish(false);
-      return warn('Завершение сброса не подтверждено. Часть данных могла быть удалена. Проверьте доступ к хранилищу и повторите.');
+      return warn('Не удалось завершить сброс. Часть данных могла быть удалена. Проверьте доступ к памяти и попробуйте ещё раз.');
     }
     transitionToHub();
     syncSystemRuntime();
     root.querySelector('#unify-settings-dialog')?.close();
     render(true);
-    showToast('Все локальные данные удалены');
+    showToast('Игровые данные удалены');
     return true;
   }
   if (action === 'toggle-app-setting') {
@@ -126,21 +124,15 @@ export async function handleSystemAction({
       showToast(appSettings.familyWriteConfirmed()
         ? (next.hideAdult ? 'Семейный режим: темы 18+ скрыты' : 'Темы 18+ снова доступны')
         : 'Не удалось сохранить выбор. В этой вкладке темы 18+ скрыты; после перезапуска проверьте настройку.');
-    } else if (key === 'ambientEnabled') {
-      setAmbientEnabled(next.ambientEnabled);
-      if (next.ambientEnabled && !isSoundEnabled()) {
-        showToast('Включите звук, чтобы слышать фоновый уют');
-      }
     } else if (key === 'offlineOnly') {
       contentProvider?.syncSetting?.();
       const choice = appSettings.readOfflineOnly();
       if (!appSettings.offlineWriteConfirmed()) {
-        const failed = displayed === 'true' ? 'Не удалось сохранить авто-режим.' : 'Не удалось сохранить «Только офлайн».';
-        showToast(failed + ' Только в этой вкладке запросы отключены. После повторного открытия проверьте настройку.');
+        showToast('Не удалось сохранить выбор. Сейчас карточки не загружаются. После перезапуска проверьте настройку.');
       } else {
         showToast(choice === null || choice !== next.offlineOnly
-          ? 'Не удалось подтвердить режим сети. Пока используем только локальные карточки.'
-          : choice ? 'Режим: только офлайн' : 'Авто-режим: подстраиваемся под сеть');
+          ? 'Не удалось подтвердить выбор. Пока игра берёт карточки с устройства.'
+          : choice ? 'Игра берёт карточки с устройства' : 'С интернетом игра может загружать карточки');
       }
     } else if (key === 'hapticsEnabled' && next.hapticsEnabled) {
       triggerHaptic('tap');

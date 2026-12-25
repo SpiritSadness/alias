@@ -1,3 +1,4 @@
+import { MENU_MUSIC_TRACKS } from '../src/services/menu-music-tracks.js?v=93';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -301,7 +302,7 @@ test('ToD & Never views expose clear rules summaries and inherit mood colors for
     assert.match(html, /data-action="open-never-info"/);
     assert.match(html, /id="never-info-dialog"/);
     assert.match(html, /class="guide-kicker">Я никогда не…</);
-    assert.match(html, /никогда этого не делали/);
+    assert.match(html, /Если с вами такое было, поднимите руку. Если нет, оставьте её опущенной./);
     assert.match(html, /class="unify-mini-btn is-icon-only unify-sound-btn"/);
   }
 
@@ -318,17 +319,16 @@ test('AppSettings, Entitlements, WakeLock, and Family Mode filter work cleanly a
     largeCards: false, calmMotion: false, guardExit: false,
     keepAwake: true,
     hapticsEnabled: true,
-    ambientEnabled: false,
     hideAdult: false,
     offlineOnly: false,
-    masterVolume: 80, buttonVolume: 25, effectsVolume: 60, ambientVolume: 65
+    masterVolume: 80, buttonVolume: 25, effectsVolume: 60, ...(MENU_MUSIC_TRACKS.length ? {musicEnabled:true,musicVolume:40} : {})
   });
   settings.toggle('hideAdult');
-  settings.set('ambientEnabled', true);
+  settings.set('hapticsEnabled', false);
 
   const reloaded = createAppSettings({ storage });
   assert.equal(reloaded.get().hideAdult, true);
-  assert.equal(reloaded.get().ambientEnabled, true);
+  assert.equal(reloaded.get().hapticsEnabled, false);
 
   const entitlements = createEntitlementService({ storage });
   assert.equal(entitlements.getPlan(), UNIFY_PLANS.FREE);
@@ -428,7 +428,7 @@ test('Unify Hub explains project & shared Company cleanly, and ToD pops Truth/Da
     companyPlayers: [{ name: 'Саша' }, { name: 'Катя' }]
   });
   assert.match(hubHtml, /Об Игролампе/);
-  assert.match(hubHtml, /Игровой хаб для живой компании/);
+  assert.match(hubHtml, /Четыре игры для компании на одном телефоне/);
   assert.match(hubHtml, /class="unify-company-bar"[^>]*data-action="open-company"/);
   assert.match(hubHtml, /Саша, Катя/);
   assert.match(hubHtml, /2 игрока · Изменить/);
@@ -703,13 +703,13 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
   // Browser frame regression verifies its computed visibility and geometry.
   const visibleOnlineHub = onlineHub.replace(/<span class="unify-caption-reserve" aria-hidden="true">[^<]*<\/span>/g,'').replace(/<p class="unify-offline-note unify-note-reserve" aria-hidden="true">[^<]*<\/p>/g,'');
   assert.equal((onlineHub.match(/class="unify-caption-reserve" aria-hidden="true"/g)||[]).length,3);
-  assert.doesNotMatch(visibleOnlineHub, /4\s?164|164\s+карт|150\s+карт|Офлайн · локальная база/);
-  assert.match(onlineHub, /Только офлайн/);
+  assert.doesNotMatch(visibleOnlineHub, /4\s?164|164\s+карт|150\s+карт|Встроенные карточки/);
+  assert.match(onlineHub, /Без загрузки карточек/);
   const offlineHub = renderUnifyHubView({ isOnline: false, settings: { offlineOnly: true } });
   assert.match(offlineHub, /4\s?164/);
   assert.match(offlineHub, /Как играть без интернета/);
-  assert.match(offlineHub, /дождитесь загрузки файлов для офлайн-игры/);
-  assert.match(offlineHub, /Офлайн · локальная база/);
+  assert.match(offlineHub, /дождитесь загрузки/);
+  assert.match(offlineHub, /Встроенные карточки/);
 
   const onlineTodSetup = renderTodSetupView({
     tod: { heat: 'party', turnMode: 'wheel', timerEnabled: false, customDraftKind: 'truth' },
@@ -733,7 +733,7 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
   assert.doesNotMatch(onlineSetup, /setup-word-count|Подходящих слов/);
 
   const onlineWords = renderWordsView({ wordPool, isOnline: true });
-  assert.doesNotMatch(onlineWords, /stats-kpi-grid|Запас слов|word-gauge-track/);
+  assert.doesNotMatch(onlineWords, /stats-kpi-grid|Сколько слов осталось|word-gauge-track/);
   assert.match(onlineWords, /Темы слов/);
 
   provider.clearCache();
@@ -747,8 +747,8 @@ test('One narrator action and a separate empty-then-named polite output; no stan
  const initial=make(''),picked=make('seat-1'),unsafe=make('seat-1',[{name:'<Ника>'},{name:'Лев'}]);
  const row=s=>s.split('<div class="never-narrator">')[1].split('</div>')[0];
  const btn=row(picked).split('</button>')[0];
- assert.match(btn,/aria-label="Кто пояснит\? Выбрать или сменить рассказчика"/);
- assert.match(btn,/<span>Кто пояснит\?<\/span>$/);assert.doesNotMatch(btn,/Ника|·/);
+ assert.match(btn,/aria-label="Кто расскажет\? Выбрать рассказчика"/);
+ assert.match(btn,/<span>Кто расскажет\?<\/span>$/);assert.doesNotMatch(btn,/Ника|·/);
  assert.equal(row(picked).split('<button').length-1,1);
  assert.match(row(picked),/--narrator-color:#e86858/);assert.match(row(make('seat-2')),/--narrator-color:#58b8e8/);
  assert.match(row(initial),/<output[^>]+aria-live="polite"[^>]*><\/output>/);
