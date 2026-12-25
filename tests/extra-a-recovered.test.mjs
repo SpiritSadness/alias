@@ -91,12 +91,13 @@ test('croc: all rounds and timeout, rematch with fresh score',()=>{
  const c=fresh();let s=setup(croc,c);s=action(croc,s,c,'rounds',{value:'1'});s=action(croc,s,c,'start');
  for(let n=0;n<3;n++){
   s=action(croc,s,c,'peek');s=action(croc,s,c,'go');
-  c.now+=60000;s=action(croc,s,c,n===0?'guess':'timeout');s=action(croc,s,c,'next');
+  c.now+=60000;if(n===0){c.now-=1000;s=action(croc,s,c,'guess');}else{s=action(croc,s,c,'timeout');assert.equal(s.step,'judge');s=action(croc,s,c,'no');}
+  s=action(croc,s,c,'next');
  }
  assert.equal(s.phase,'finished');assert.equal(s.score,1);assert.equal(s.card,null);s=action(croc,s,c,'again');assert.equal(s.score,0);
 });
 test('who: private voting, ties, stable IDs, no individual ballots or persisted result after next',()=>{
- const c=fresh();let s=setup(who,c);s=action(who,s,c,'rounds',{value:'3'});s=action(who,s,c,'start');const old=s.card;
+ const c=fresh();let s=setup(who,c);s=action(who,s,c,'questions',{value:'4'});s=action(who,s,c,'start');const old=s.card;
  s=action(who,s,c,'skip');assert.notEqual(s.card,old);s=action(who,s,c,'poll');
  for(const [i,id] of ['p-a','p-b',null].entries()){
   s=action(who,s,c,'ballot');const html=who.render(s,c).body;
@@ -115,4 +116,24 @@ test('all four refuse malformed IDs, illegal card indices and invalid phases',()
   assert.ok(!game.validate(s,{...c,players:c.players.slice(1)}));
   assert.equal(game.reduce(s,{type:'invalid'},c),s);
  }
+});
+
+test('five early answer completes immediately and timeout remains reviewable',()=>{
+ const c=fresh();let s=setup(five,c);s=action(five,s,c,'circles',{value:'1'});
+ for(const type of ['start','peek','go'])s=action(five,s,c,type);c.now+=1200;
+ s=action(five,s,c,'answered');assert.equal(s.phase,'result');assert.equal(s.success,true);assert.equal(s.scores[0],1);
+});
+test('spy selectable multi-round round progress, unique locations and cleared rematch',()=>{
+ const c=fresh();let s=setup(spy,c);s=action(spy,s,c,'rounds',{value:'5'});s=action(spy,s,c,'start');const used=new Set();
+ for(let i=0;i<5;i++){
+  assert.equal(s.round,i);assert.equal(s.step,'places');assert.ok(!used.has(s.card));used.add(s.card);
+  for(const type of ['deal','peek','hide','peek','hide','peek','hide','draw','confirmDraw','next'])s=action(spy,s,c,type);
+ }
+ assert.equal(s.phase,'finished');assert.deepEqual(s.wins,[0,0,5]);assert.equal(s.spy,null);
+ s=action(spy,s,c,'again');assert.deepEqual(s.wins,[0,0,0]);assert.equal(s.rounds,5);
+});
+test('croc timeout verdict grants fair grace after signal, no hidden prompt leak',()=>{
+ const c=fresh();let s=setup(croc,c);s=action(croc,s,c,'seconds',{value:'30'});
+ for(const type of ['start','peek','go'])s=action(croc,s,c,type);c.now+=31000;s=croc.conceal(s,c);s=action(croc,s,c,'resume');assert.equal(s.step,'judge');
+ assert.ok(!croc.render(s,c).body.includes(crocCards[s.card]));s=action(croc,s,c,'yes');assert.equal(s.score,1);assert.equal(s.success,true);
 });

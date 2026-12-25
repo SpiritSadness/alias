@@ -153,13 +153,13 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page1.waitForSelector('.unify-launch-card');
 
     const cardCount = await page1.locator('.unify-launch-card').count();
-    assert.equal(cardCount, 4, 'Hub should render four launch cards');
+    assert.equal(cardCount, 12, 'Hub should render twelve launch cards');
 
     // Online default mode hides all deck counts and shows zero network clutter
     const hubPanelOnline = page1.locator('.unify-hub-panel');
     const hubTextOnline = await hubPanelOnline.innerText();
-    assert.doesNotMatch(hubTextOnline || '', /слов|карт|Офлайн/i, 'Online hub must hide database counts and offline banner');
-    assert.doesNotMatch(await hubPanelOnline.ariaSnapshot(), /слов|карт|Офлайн/i, 'Hidden catalogue layout reserves must not leak into accessibility');
+    assert.doesNotMatch(hubTextOnline || '', /\d[\d\s]*\s+(?:слов|карт)|Офлайн/i, 'Online hub must hide database counts and offline banner');
+    assert.doesNotMatch(await hubPanelOnline.ariaSnapshot(), /\d[\d\s]*\s+(?:слов|карт)|Офлайн/i, 'Hidden catalogue layout reserves must not leak into accessibility');
     const reserves = await hubPanelOnline.locator('.unify-caption-reserve,.unify-note-reserve').evaluateAll(nodes=>nodes.map(node=>({hidden:getComputedStyle(node).visibility==='hidden',aria:node.getAttribute('aria-hidden')})));
     assert.equal(reserves.length,4);
     assert.ok(reserves.every(node=>node.hidden&&node.aria==='true'),'Layout reserves must remain invisible and accessibility-excluded');
@@ -171,7 +171,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     assert.ok(migrated.company && migrated.company.includes('Аня'), 'Legacy key should migrate to unify-company-v1');
     assert.equal(migrated.legacy, null, 'Legacy unify-tod-players-v1 should be removed after migration');
 
-    await onCheck('Хаб: четыре игры, скрытые онлайн-счётчики и миграция Компании');
+    await onCheck('Хаб: двенадцать игр, скрытые онлайн-счётчики и миграция Компании');
     // Open info dialog and verify privacy link
     await page1.click('[data-action="open-unify-info"]');
     await page1.waitForSelector('#unify-info-dialog[open]');

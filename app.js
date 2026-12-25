@@ -44,9 +44,9 @@ import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content
 import { createEntitlementService } from './src/services/entitlements.js?v=87';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=95';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=97';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=93';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=95';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=97';
 import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=97';
 import {extraIdForView,isExtraView,EXTRA_META} from './src/games/extra/meta.js?v=97';
 import {EXTRA_MODULES} from './src/games/extra/modules.js?v=97';
@@ -61,12 +61,12 @@ import { createGameStore } from './src/services/game-store.js?v=93';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=95';
+} from './src/controllers/setup-actions.js?v=97';
 import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=93';
 import { renderHomeView } from './src/ui/home-view.js?v=93';
 import { renderStatsView } from './src/ui/stats-view.js?v=93';
 import { renderWordsView } from './src/ui/words-view.js?v=93';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=95';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=97';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
@@ -344,6 +344,7 @@ function commitScene(nextView,targetPos,beforeArrive,preview=null){
 }
 function transitionExtraTo(nextView,beforeArrive,allowNoJourney=false){
   const fromId=extraIdForView(view),toId=extraIdForView(nextView);
+  if(fromId)concealExtra();
   if(toId&&!extraRuntime.has(toId))return;
   const targetPos=targetWorldForView(nextView),reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||appSettings.get().calmMotion||document.hidden;
   const wantJourney=!reduced&&!allowNoJourney,routeId=toId||fromId;
@@ -358,7 +359,6 @@ function transitionExtraTo(nextView,beforeArrive,allowNoJourney=false){
     });return;
   }
   if(reduced||allowNoJourney||(fromId&&toId)) {commitScene(nextView,targetPos,beforeArrive);return;}
-  if(fromId)concealExtra();
   const kind=toId||fromId,change={extra:true,nextView,targetPos,beforeArrive,kind,timer:null,handoffRaf:0,applied:false,keyboardFocus:root.contains(document.activeElement)&&Boolean(document.activeElement?.matches?.(':focus-visible'))};
   const complete=()=>{if(pendingScene===change)finishSceneImmediately({reveal:true});};
   const started=extraWorld.travel({fromId,toId,returning:!toId,duration:EXTRA_ROUTE_DURATION,onProgress:p=>{
@@ -1101,6 +1101,7 @@ function guardUnfinished(target,leave) {
 
 async function handleAction(action, button, confirmedLeave=false) {
   if(sceneArrival)return;
+  if(extraPendingArt)cancelExtraPendingArt();
   if(document.documentElement.dataset.startup!=='ready')return;
   if(!confirmedLeave && ['tod-back-setup','never-back-setup','back-unify'].includes(action) &&
     guardUnfinished(action,()=>handleAction(action,button,true))) return;
@@ -1131,6 +1132,7 @@ async function handleAction(action, button, confirmedLeave=false) {
   const sandboxMode = store.isSandbox();
   const extraId=extraIdForView(view);
   if(extraId){
+    if(action==='open-company'||action==='open-extra-info')concealExtra();
     if(action==='open-extra-info'){root.querySelector('#extra-info-dialog')?.showModal();return;}
     if(action==='open-unify-settings')root.querySelector('#extra-info-dialog[open]')?.close();
     if(action==='extra-reset'){root.querySelector('#extra-reset-dialog')?.showModal();return;}
@@ -1141,6 +1143,7 @@ async function handleAction(action, button, confirmedLeave=false) {
       const sensitive=new Set(['peek','ballot','private-ready','voter-ready','reveal','confirmDraw','confirmGuess']);
       if(sensitive.has(type)&&performance.now()-extraRevealAt<350)return;
       const shown=button.closest('.extra-shell')?.dataset.extraRevision,fields=collectExtraFields(root),prior=extraRuntime.visible(extraId);
+      const field=document.activeElement?.dataset?.extraField,cursor=document.activeElement?.selectionStart;
       const apply=()=>{
         partyController.syncCompanyFromStorage();
         const changed=extraRuntime.refresh(extraId),current=extraRuntime.visible(extraId);
@@ -1149,7 +1152,9 @@ async function handleAction(action, button, confirmedLeave=false) {
         }
         if(view!==`extra-${extraId}`)return;
         const acted=extraRuntime.dispatch(type,extraId,{value:button.dataset.value,playerId:button.dataset.playerId,index:button.dataset.index==null?undefined:Number(button.dataset.index),fields});
-        if(acted){const after=extraRuntime.visible(extraId),step=after.state?.stage||after.state?.step||'';if(/pass|handoff|hidden|ballot|ready|waiting/.test(step))extraRevealAt=performance.now();if(type==='reset-roster')extraDeferredDrafts.delete(extraId);render(true);if(after.state===current.state)restoreExtraFields(root,fields);}
+        if(acted){const after=extraRuntime.visible(extraId),step=after.state?.stage||after.state?.step||'';if(/pass|handoff|hidden|ballot|ready|waiting/.test(step))extraRevealAt=performance.now();if(type==='reset-roster')extraDeferredDrafts.delete(extraId);
+          const retain=type!=='reset-roster'&&Object.values(fields).some(Boolean)&&extraDraftStamp(after)===extraDraftStamp(current);
+          render(true);if(retain){restoreExtraFields(root,fields);const f=[...root.querySelectorAll('[data-extra-field]')].find(x=>x.dataset.extraField===(field||Object.keys(fields)[0]));f?.focus({preventScroll:true});if(field&&cursor!=null)f?.setSelectionRange?.(cursor,cursor);}}
         else if(Object.values(fields).some(Boolean)){restoreExtraFields(root,fields);}
       };
       if(navigator.locks?.request)await navigator.locks.request(`unify-extra-game-${extraId}`,apply);else apply();return;

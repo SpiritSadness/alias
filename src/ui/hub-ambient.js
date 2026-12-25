@@ -70,10 +70,10 @@ const scenes = {
     warm(ctx,t,[[150,56,10,1],[153,58,5,2]]);
     steam(ctx,t,36,132);
   },
-  cafe(ctx,t) {
-    if(!WINTER_EDITION)cafeRain(ctx,t);
+  cafe(ctx,t,winter) {
+    if(!winter)cafeRain(ctx,t);
     warm(ctx,t,[[36,96,3,3]]);
-    ripples(ctx,t,[[115,154,12],[137,160,20],[151,169,18]],'#c8a9a0');
+    if(!winter)ripples(ctx,t,[[115,154,12],[137,160,20],[151,169,18]],'#c8a9a0');
   },
   campfire(ctx,t) {
     ripples(ctx,t,[[35,117,25],[74,123,24],[120,120,18]],'#bcc4c4');
@@ -90,9 +90,9 @@ const scenes = {
     ripples(ctx,t,[[66,122,16],[91,123,17]],'#dab9a2');
     steam(ctx,t,107,137);
   },
-  winterVillage(ctx,t) {
+  winterVillage(ctx,t,winter) {
     // Classic village flakes are replaced by the seasonal full field.
-    if(!WINTER_EDITION)for(let i=0;i<9;i++){
+    if(!winter)for(let i=0;i<9;i++){
       const p=cycle(t,.11+i%3*.013,i*.147);
       const x=(i%2?124:24)+((i*11)%25)+Math.round(Math.sin(p*5+i)*2);
       pixel(ctx,i%3?'#dce4f1':'#fff4d5',x,76+Math.floor(p*29),1,1,.57*fade(p));
@@ -101,10 +101,10 @@ const scenes = {
       [86,129,2,4],[89,129,1,4],[123,139,2,4],[126,139,1,4],[105,127,3,3]]);
   }
 };
-export function drawHubAmbient(ctx, scene, seconds) {
+export function drawHubAmbient(ctx, scene, seconds,{winter=WINTER_EDITION}={}) {
   ctx.clearRect(0,0,180,380);
-  scenes[scene]?.(ctx,seconds);
-  if(WINTER_EDITION){const zones={cabin:[[10,58,87,52,10]],cafe:[[0,0,180,158,24]],campfire:[[0,0,180,162,20]],veranda:[[20,68,135,58,13]],winterVillage:[[0,0,180,163,25]]};paintSnowField(ctx,seconds,zones[scene]||[],{seed:7});}
+  scenes[scene]?.(ctx,seconds,winter);
+  if(winter){const zones={cabin:[[14,57,87,54,10]],cafe:[[0,0,180,158,24]],campfire:[[0,0,180,162,20]],veranda:[[20,68,135,58,13]],winterVillage:[[0,0,180,163,25]]};const mask=scene==='cabin'?(x,y)=>!(x>=44&&x<47)&&!(x>=72&&x<75):null;paintSnowField(ctx,seconds,zones[scene]||[],{seed:7,mask});}
   ctx.globalAlpha=1;
 }
 export function createHubAmbient(layer) {

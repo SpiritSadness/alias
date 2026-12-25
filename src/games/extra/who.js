@@ -1,13 +1,13 @@
 import cards from '../../data/extra/who.js?v=97';
 import {ids,int,label,validIds,validBag,draw,esc,btn,grid,note,face,stats,choices,mark,rendered,validScores} from './party-a-kit.js?v=97';
-const minPlayers=3,numbers=[3,5,8];
-function create(ctx){return {phase:'setup',step:'setup',ids:ids(ctx),rounds:5,turn:0,bag:[],last:null,card:null,seat:0,counts:ids(ctx).map(()=>0),abstained:0};}
+const minPlayers=3,numbers=[4,6,8];
+function create(ctx){return {phase:'setup',step:'setup',ids:ids(ctx),rounds:6,turn:0,bag:[],last:null,card:null,seat:0,counts:ids(ctx).map(()=>0),abstained:0};}
 function begin(s,ctx){const [card,bag]=draw(s.bag,s.last,cards.length,ctx);return {...s,phase:'play',step:'question',card,bag,last:card,seat:0,counts:s.ids.map(()=>0),abstained:0};}
 function conceal(s){return s.step==='vote'?{...s,step:'pass'}:s;}
 function reduce(s,a,ctx){
  if(a.type==='conceal')return conceal(s);
  if(s.phase==='setup'){
-  if(a.type==='rounds'&&numbers.includes(Number(a.value)))return {...s,rounds:Number(a.value)};
+  if(['rounds','questions'].includes(a.type)&&numbers.includes(Number(a.value)))return {...s,rounds:Number(a.value)};
   if(a.type==='start'&&s.ids.length>=minPlayers)return begin(s,ctx);
  }
  if(s.phase==='play'){
@@ -41,7 +41,7 @@ function validate(s,ctx){
 }
 function render(s,ctx){
  const progress=mark(s.turn+1,s.rounds);
- if(s.phase==='setup')return rendered('Кто из нас?',note('Узнайте, насколько по-разному вы видите вашу компанию. Каждый голосует тайно, а в конце видны только общие результаты.')+note('Вопросов')+choices('rounds',numbers.map(n=>[n,String(n)]),s.rounds),btn('start','Начать игру'),'setup');
+ if(s.phase==='setup')return rendered('Кто из нас?',note('Узнайте, насколько по-разному вы видите вашу компанию. Каждый голосует тайно, а в конце видны только общие результаты.')+note('Вопросов')+choices('questions',numbers.map(n=>[n,String(n)]),s.rounds),btn('start','Начать игру'),'setup');
  if(s.phase==='finished')return rendered('Спасибо за игру!',face('Вот и познакомились ещё лучше')+note('Никто не видит историю индивидуальных голосов.'),btn('again','Сыграть ещё'),'finished');
  if(s.phase==='result'){
    const max=Math.max(...s.counts),leaders=s.ids.filter((id,i)=>s.counts[i]===max);

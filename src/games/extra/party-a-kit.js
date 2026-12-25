@@ -36,7 +36,7 @@ export const face=t=>'<div class="extra-card"><h2 class="extra-card-title">'+esc
 export const title=t=>'<h2>'+esc(t)+'</h2>';
 export const stats=(...pairs)=>'<div class="extra-grid">'+pairs.map(([value,name])=>'<div class="extra-stat"><strong>'+esc(value)+'</strong><span>'+esc(name)+'</span></div>').join('')+'</div>';
 export function choices(type,options,chosen){return grid(...options.map(([value,text])=>'<button type="button" class="extra-choice'+(value===chosen?' is-selected':'')+'" aria-pressed="'+(value===chosen)+'" data-action="extra-act" data-extra-type="'+esc(type)+'" data-value="'+esc(value)+'">'+esc(text)+'</button>'));}
-export const clockFace='<div class="extra-stat extra-timer"><span data-extra-clock></span><span>секунд</span></div>';
+export const clockFace='<div class="extra-stat extra-timer"><span data-extra-clock></span><span>Осталось</span></div>';
 export const mark=(n,m)=>'<p class="extra-lead">Ход '+esc(n)+' из '+esc(m)+'</p>';
 export const rendered=(title,body,footer,step)=>({title,body,footer,step});
 export const scoreList=(scores,players,ctx)=>players.map((id,i)=>'<div class="extra-stat"><strong>'+esc(label(id,ctx))+'</strong><span>'+esc(scores[i])+'</span></div>').join('');

@@ -4,6 +4,8 @@
  * while handing back seamlessly to Alias's native village when settled at -1.
  */
 
+import {WINTER_EDITION} from '../services/season.js?v=97';
+
 const clamp01 = v => Math.min(1, Math.max(0, v));
 const smoothstep = (a, b, x) => {
   const t = clamp01((x - a) / Math.max(0.0001, b - a));
@@ -610,6 +612,54 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     });
   }
 
+  function drawWinterWindowLandscape(ctx,wx,wy,ww,wh){
+    const floor=wy+wh-1;
+    ctx.save();ctx.beginPath();ctx.rect(wx,wy,ww,wh);ctx.clip();
+    for(let i=0;i<5;i++){
+      const cx=wx+Math.round((i+.4)*ww/5),hh=Math.max(5,Math.round(wh*(.15+(i%3)*.035)));
+      for(let y=0;y<hh;y+=2){const span=Math.max(1,Math.floor(y*.58));px(ctx,cx-span,floor-hh+y-5,span*2+1,2,'#31465b');}
+      px(ctx,cx-1,floor-hh-5,3,2,'#9bafc0');
+      px(ctx,cx-3,floor-hh-1,6,1,'#c7d7e4');
+    }
+    for(let x=0;x<ww;x+=3){
+      const hill=Math.round(3*Math.sin(x*.15)+2*Math.cos(x*.09));
+      px(ctx,wx+x,floor-8+hill,4,10-hill,'#91a7bb');
+      px(ctx,wx+x,floor-8+hill,4,3,'#c9dbe7');
+      px(ctx,wx+x,floor-3,4,4,'#a8bfd0');
+    }
+    // In the corners the frost belongs to the glass, not a floating flake.
+    px(ctx,wx,wy,5,1,'#b1c6d3');px(ctx,wx,wy,1,4,'#b1c6d3');
+    px(ctx,wx+ww-5,wy,5,1,'#b1c6d3');px(ctx,wx+ww-1,wy,1,4,'#b1c6d3');
+    ctx.restore();
+  }
+  function drawWinterWindowSnow(ctx,wx,wy,ww,wh,elapsed,reduceMotion){
+    if(reduceMotion)return;
+    ctx.save();ctx.beginPath();ctx.rect(wx,wy,ww,wh);ctx.clip();
+    for(let i=0;i<11;i++){
+      const lane=(i+.35)*ww/11,phase=((i*19+3)%(wh+6));
+      const y=wy-3+(phase+elapsed*(7+(i%4)*2.5))%(wh+6);
+      const x=wx+lane+Math.sin(elapsed*.62+i*.8)*1.6;
+      px(ctx,x,y,i%4===0?2:1,1,i%3===0?'rgba(224,239,250,.72)':'rgba(185,209,225,.52)');
+    }
+    ctx.restore();
+  }
+  function drawLakeIce(ctx,vW,vH,horizonY,pierY){
+    // Frozen far shoreline and uneven edges leave a broad open-water corridor
+    // (moon reflection and the interactive fish remain in the same positions).
+    for(let x=0;x<vW;x+=4){
+      const y=horizonY+Math.round(Math.sin(x*.17)*1.5+Math.cos(x*.068)*1.5);
+      px(ctx,x,y,5,4,'#7f9baa');px(ctx,x,y,5,1,'#c3d6e0');
+    }
+    for(let y=horizonY+4;y<vH;y+=3){
+      const t=(y-horizonY)/Math.max(1,vH-horizonY);
+      const left=Math.round(vW*(.045+t*.078)+Math.sin(y*.2)*2+Math.cos(y*.11)*2);
+      const right=Math.round(vW*(.052+t*.087)+Math.sin(y*.18+1)*2);
+      px(ctx,0,y,Math.max(1,left),4,'#7794a7');
+      px(ctx,Math.max(0,left-2),y,2,4,'#c3d9e3');
+      px(ctx,vW-right,y,right,4,'#6c8b9e');px(ctx,vW-right,y,2,4,'#b7d0de');
+      if(y%19===0){px(ctx,1,y,Math.max(2,left-5),1,'#a4bfce');px(ctx,vW-right+3,y,Math.max(2,right-4),1,'#a4bfce');}
+    }
+  }
   function drawLakesideWorld(ctx, vW, vH, dt, elapsed, reduceMotion, heatMood, wLake, grouped=false) {
     if (wLake <= 0.01) return;
     ctx.save();
@@ -684,13 +734,17 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       const mh = Math.round(vH * hr);
       for (let row = 0; row < mh; row += 2) {
         const span = Math.round(row * 1.4);
-        px(ctx, mcx - span, horizonY - mh + row, span * 2, 2, ridgeCol);
+        if(WINTER_EDITION&&row<mh*.30){
+          px(ctx,mcx-span,horizonY-mh+row,span,2,'#a8bfd3');
+          px(ctx,mcx,horizonY-mh+row,span,2,'#c4d6e6');
+        }else px(ctx, mcx - span, horizonY - mh + row, span * 2, 2, ridgeCol);
       }
     }
     for (let tx = 0; tx < vW; tx += 8) {
       const h = 4 + ((tx * 7) % 7);
       px(ctx, tx, horizonY - h, 6, h + 2, treeCol);
       px(ctx, tx + 2, horizonY - h - 2, 2, 3, treeCol);
+      if(WINTER_EDITION){px(ctx,tx+2,horizonY-h-2,2,1,'#b0c2d0');if(tx%16===0)px(ctx,tx+1,horizonY-h+3,4,1,'#93aebd');}
     }
     px(ctx, Math.round(vW * 0.62), horizonY - 3, 2, 2, '#ffcf6e');
     px(ctx, Math.round(vW * 0.85), horizonY - 4, 2, 2, '#ff9c54');
@@ -704,6 +758,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     for (let i = 0; i < wBands; i++) {
       px(ctx, 0, horizonY + i * wbH, vW, wbH + 1, mixColor(waterTop, waterDeep, i / (wBands - 1)));
     }
+    if(WINTER_EDITION)drawLakeIce(ctx,vW,vH,horizonY,pierY);
     // Broken shimmering moon reflection column
     for (let ry = horizonY + 3; ry < vH - 40; ry += 4) {
       const t = (ry - horizonY) / Math.max(1, vH - horizonY);
@@ -717,7 +772,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     for (let r = 0; r < 9; r++) {
       const rx = ((r * 37 + Math.round(elapsed * (4 + (r % 3)))) % Math.max(20, vW - 16));
       const ry = horizonY + 6 + r * 5;
-      if (ry < pierY + 28) px(ctx, rx, ry, 10 + (r % 4) * 3, 1, 'rgba(180, 232, 255, 0.22)');
+      if (ry < pierY + 28 && (!WINTER_EDITION||(rx>vW*.12&&rx+10+(r%4)*3<vW*.88))) px(ctx, rx, ry, 10 + (r % 4) * 3, 1, 'rgba(180, 232, 255, 0.22)');
     }
 
     // Interactive Jumping Fish & Water Ripple Ring
@@ -752,6 +807,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       px(ctx, pxPost, pierY + 4, 6, 22, '#3d1e0e');
       px(ctx, pxPost + 1, pierY + 4, 2, 20, '#592e18');
       px(ctx, pxPost - 3, waterEdgeFoamY + 9, 12, 1, 'rgba(180, 232, 255, 0.35)');
+      if(WINTER_EDITION){px(ctx,pxPost,waterEdgeFoamY+8,6,2,'#a8c1cf');px(ctx,pxPost-1,waterEdgeFoamY+10,8,1,'#d0e0e9');}
     }
     px(ctx, 0, pierY, pierEnd, 14, '#592c14');
     px(ctx, 0, pierY, pierEnd, 3, '#9a5a2d');
@@ -759,12 +815,19 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
       px(ctx, bx, pierY + 3, 2, 10, '#3e1d0d');
     }
     px(ctx, 0, pierY + 12, pierEnd, 4, '#2a1207');
+    if(WINTER_EDITION){
+      for(let x=0;x<pierEnd;x+=8){
+        const fireX=vW*.67;if(Math.abs(x-fireX)<19)continue;
+        if(x%24!==8){px(ctx,x,pierY-1,5+(x%3),2,'#bdd0df');px(ctx,x+1,pierY-2,3,1,'#e2edf4');}
+      }
+    }
 
     // Left & Right Pier Lantern Posts + Draping String Lights
     const postLeft = Math.round(vW * 0.08);
     const postRight = Math.round(vW * 0.82);
     px(ctx, postLeft, 20, 4, pierY - 14, '#4e2712');
     px(ctx, postRight, 20, 4, pierY - 14, '#4e2712');
+    if(WINTER_EDITION){px(ctx,postLeft-1,20,6,2,'#c2d1dc');px(ctx,postRight-1,20,6,2,'#c2d1dc');}
     for (let sx = postLeft + 2; sx <= postRight; sx += 3) {
       const spanFrac = (sx - postLeft) / Math.max(1, postRight - postLeft);
       const sag = Math.round(Math.sin(spanFrac * Math.PI) * 10);
@@ -1171,7 +1234,8 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
         px(ctx, wx + 8, wy + 10, 2, 2, '#fff4bd');
         px(ctx, wx + ww - 14, wy + 14, 1, 1, '#fff4bd');
         drawCrescent(ctx, wx + ww - 17, wy + Math.round(wh * 0.46), 0.9, mixMultiStop([[0, '#d8f0ff'], [0.5, '#ffda88'], [1, '#ff737d']], heatMood));
-        for (let sn = 0; sn < 5; sn++) {
+        if(WINTER_EDITION){drawWinterWindowLandscape(ctx,wx,wy,ww,wh);drawWinterWindowSnow(ctx,wx,wy,ww,wh,elapsed,reduceMotion);}
+        else for (let sn = 0; sn < 5; sn++) {
           const sx = wx + 4 + ((sn * 13 + Math.floor(elapsed * 7)) % Math.max(8, ww - 8));
           const sy = wy + 4 + ((sn * 17 + Math.floor(elapsed * 14)) % Math.max(8, wh - 16));
           px(ctx, sx, sy, 2, 2, 'rgba(235, 246, 255, 0.7)');
@@ -1180,7 +1244,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
           const mp = 1 - roomAnim.windowMeteor;
           px(ctx, wx + 6 + mp * (ww - 14), wy + 6 + mp * (wh - 22), 3, 2, '#fff7cf');
         }
-        px(ctx, wx, wy + wh - 12, ww, 12, '#26233c');
+        if(!WINTER_EDITION)px(ctx, wx, wy + wh - 12, ww, 12, '#26233c');
         px(ctx, wx + Math.floor(ww / 2) - 1, wy, 2, wh, '#4a2210');
         px(ctx, wx, wy + Math.round(wh * 0.48), ww, 2, '#4a2210');
         px(ctx, wx - 4, wy + wh, ww + 8, 4, '#6e3819');

@@ -6,8 +6,10 @@ export function snowParticle(seconds,index,[left,top,width,height,count],seed=0)
   const speed=near?17+(index*7+seed)%7:10+(index*3+seed)%7;
   const fall=seconds*speed+(index*.61803398875+seed*.127)*span;
   const lap=Math.floor(fall/span),distance=mod(fall,span);
-  const lane=mod((index+.5)*width/count+lap*11+seed*3,width);
-  const x=left+mod(lane+distance*.09+Math.sin(seconds*.58+index*2.35)*1.3,width);
+  const horizontalSpan=width+span*.09+5;
+  const jitter=mod(index*97+lap*53+seed*11,9)-4;
+  const lane=(index+.5)*horizontalSpan/count-span*.09-2+jitter*.5;
+  const x=left+lane+distance*.09+Math.sin(seconds*.58+index*2.35)*1.3;
   return {x,y:top-2-size+distance,size,near};
 }
 export function paintSnowField(g,t,zones,{mask=null,seed=0}={}){

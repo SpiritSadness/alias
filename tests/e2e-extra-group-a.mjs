@@ -5,11 +5,12 @@ import {chromium} from 'playwright-core';
 import {startDistServer,findChromeExecutable} from './e2e-smoke.mjs';
 
 const {url,server}=await startDistServer(process.env.E2E_WEB_ROOT||undefined);
+const offline=process.env.E2E_OFFLINE!=='0';
 let browser;
 try{
  browser=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true,args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
  for(const [id,width,height]of [['five',393,873],['spy',320,640],['croc',640,360],['who',360,800],['spy',393,873],['spy',700,350]]){
-  const c=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,locale:'ru-RU',reducedMotion:'reduce',serviceWorkers:'block'}),outside=[],errors=[];
+  const c=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,locale:'ru-RU',reducedMotion:'reduce',serviceWorkers:offline?'allow':'block'}),outside=[],errors=[];
   try{
    await c.route('**/*',r=>{if(new URL(r.request().url()).origin!==new URL(url).origin){outside.push(r.request().url());return r.abort()}return r.continue()});
    await c.addInitScript(()=>{if(!sessionStorage.getItem('prepared')){localStorage.setItem('unify-offline-choice-v1','1');localStorage.setItem('unify-company-prompted-v1','1');localStorage.setItem('unify-company-v1',JSON.stringify([{id:'qa-a',name:'Александра-Ярослава',slot:0},{id:'qa-b',name:'Александра-Ярослава',slot:3},{id:'qa-c',name:'',slot:8}]));sessionStorage.setItem('prepared','1');}});
@@ -35,10 +36,22 @@ try{
      await button('peek').waitFor();
      assert.equal(await shell.getAttribute('data-extra-step'),'pass','same physical double tap must not reveal next role');
    };
-   await p.goto(url);await open();await inspect();await tap('start');
+   await p.goto(url);
+   if(offline){
+    await p.waitForFunction(()=>document.documentElement.dataset.startup==='ready');
+    await p.waitForFunction(()=>navigator.serviceWorker.controller,{},{timeout:25000});
+    await c.setOffline(true);
+    const cached=await p.reload({waitUntil:'domcontentloaded'});
+    assert.ok(cached.fromServiceWorker(),'the actual hub document must load from the service worker');
+   }
+   await open();await inspect();
+   if(id==='spy')await tap('rounds','[data-value="'+(width===393?3:1)+'"]');
+   if(id==='croc')await tap('seconds','[data-value="30"]');
+   await tap('start');
    if(id==='five'){
     await deliberate('peek');await inspect();await tap('go');await tap('pause');await tap('resume');
     await button('yes').waitFor({timeout:8500});await tap('yes');await tap('next');await button('peek').waitFor();
+    await deliberate('peek');await tap('go');await button('answered').waitFor();await tap('answered');await button('next').waitFor();
    }else if(id==='spy'){
     await tap('deal');
     for(let i=0;i<3;i++){
@@ -50,7 +63,15 @@ try{
      if(i<2)await without(secret);
     }
     await tap('discuss');await tap('accuse','[data-player-id="qa-b"]');await tap('back');await tap('back');await tap('draw');await tap('confirmDraw');
-    await button('next').waitFor();await inspect();await tap('next');await button('again').waitFor();
+    await button('next').waitFor();await inspect();await tap('next');
+    if(width===393){
+      for(let round=1;round<3;round++){
+       await button('deal').waitFor();await tap('deal');
+       for(let i=0;i<3;i++){await deliberate('peek');await tap('hide');await button(i<2?'peek':'discuss').waitFor();}
+       await tap('draw');await tap('confirmDraw');await button('next').waitFor();await tap('next');
+      }
+    }
+    await button('again').waitFor();
    }else if(id==='croc'){
     await deliberate('peek');await tap('swap');await button('swap').waitFor({state:'detached'});
     const secret=await shell.locator('h2').first().innerText();
@@ -60,6 +81,8 @@ try{
     await tap('guess');await button('reveal').waitFor();await without(secret);await deliberate('reveal');await button('hide').waitFor();
     assert.ok((await shell.innerText()).includes(secret));await tap('hide');await button('reveal').waitFor();await without(secret);
     await tap('next');await button('peek').waitFor();
+    await deliberate('peek');await tap('go');
+    await button('yes').waitFor({timeout:35000});await tap('yes');await button('next').waitFor();
    }else if(id==='who'){
     await tap('skip');await tap('poll');for(let i=0;i<3;i++){
      await deliberate('ballot');if(i===0){await reload('ballot');await deliberate('ballot');}

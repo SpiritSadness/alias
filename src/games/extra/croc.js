@@ -13,7 +13,7 @@ function reduce(s,a,ctx){
  if(a.type==='conceal')return conceal(s,ctx);
  if(s.phase==='setup'){
   if(a.type==='seconds'&&times.includes(Number(a.value)))return {...s,seconds:Number(a.value)};
-  if(a.type==='rounds'&&rounds.includes(Number(a.value)))return {...s,rounds:Number(a.value)};
+  if(['circles','rounds'].includes(a.type)&&rounds.includes(Number(a.value)))return {...s,rounds:Number(a.value)};
   if(a.type==='start'&&s.ids.length>=minPlayers)return begin(s,ctx);
  }
  if(s.phase==='play'){
@@ -24,11 +24,12 @@ function reduce(s,a,ctx){
   }
   if(s.step==='countdown'){
    if(a.type==='pause')return stopClock(s,ctx);
-   if(a.type==='resume'&&s.clock.deadline===null)return s.clock.remainingMs>0?{...s,clock:running(s.clock.remainingMs,ctx.now)}:finish(s,false);
-   if(a.type==='timeout'&&s.clock.deadline!==null&&clockLeft(s.clock,ctx.now)===0)return finish(s,false);
-   if(a.type==='guess')return finish(s,true);
-   if(a.type==='skip')return finish(s,false);
+   if(a.type==='resume'&&s.clock.deadline===null)return s.clock.remainingMs>0?{...s,clock:running(s.clock.remainingMs,ctx.now)}:{...s,step:'judge',clock:null};
+   if(a.type==='timeout'&&s.clock.deadline!==null&&clockLeft(s.clock,ctx.now)===0)return {...s,step:'judge',clock:null};
+   if(a.type==='guess')return clockLeft(s.clock,ctx.now)>0?finish(s,true):{...s,step:'judge',clock:null};
+   if(['skip','pass'].includes(a.type))return finish(s,false);
   }
+  if(s.step==='judge'&&['yes','no'].includes(a.type))return finish(s,a.type==='yes');
  }
  if(s.phase==='result'){
   if(a.type==='reveal'&&s.step==='result')return {...s,step:'reveal'};
@@ -47,15 +48,16 @@ function validate(s,ctx){
  if(!int(s.card,0,cards.length-1)||s.card!==s.last)return false;
  if(s.phase==='result')return ['result','reveal'].includes(s.step)&&s.clock===null&&typeof s.success==='boolean';
  if(s.phase!=='play'||s.success!==null)return false;
- return s.step==='countdown'?validClock(s.clock,s.seconds*1000):['pass','secret'].includes(s.step)&&s.clock===null;
+ return s.step==='countdown'?validClock(s.clock,s.seconds*1000):['pass','secret','judge'].includes(s.step)&&s.clock===null;
 }
 function render(s,ctx){
  const player=label(s.ids[s.turn%s.ids.length],ctx),progress=mark(s.turn+1,s.rounds*s.ids.length);
- if(s.phase==='setup')return rendered('Крокодил',note('Показывай без слов. Остальные угадывают. У компании общий счёт.')+note('Секунд на показ')+choices('seconds',times.map(n=>[n,n+' с']),s.seconds)+note('Кругов по компании')+choices('rounds',rounds.map(n=>[n,String(n)]),s.rounds),btn('start','Начать игру'),'setup');
+ if(s.phase==='setup')return rendered('Крокодил',note('Показывай без слов. Остальные угадывают. У компании общий счёт.')+note('Секунд на показ')+choices('seconds',times.map(n=>[n,n+' с']),s.seconds)+note('Кругов по компании')+choices('circles',rounds.map(n=>[n,String(n)]),s.rounds),btn('start','Начать игру'),'setup');
  if(s.phase==='finished')return rendered('Итог игры',face(s.score+' из '+(s.rounds*s.ids.length))+note('Столько сцен вы угадали вместе.'),btn('again','Сыграть ещё'),'finished');
  if(s.phase==='result')return rendered('Итог хода',progress+face(s.success?'Угадали!':'Не угадали')+stats([s.score,'Общий счёт'])+(s.step==='reveal'?face(cards[s.card])+btn('hide','Скрыть карточку','','secondary'):btn('reveal','Показать карточку','','secondary')),btn('next',s.turn+1===s.rounds*s.ids.length?'Итоги игры':'Следующий ход'),s.step);
  if(s.step==='pass')return rendered('Передайте телефон',progress+face('Показывает: '+player)+note('Остальные не смотрят на карточку.'),btn('peek','Открыть карточку'),'pass');
  if(s.step==='secret')return rendered('Только для тебя',progress+face(cards[s.card])+note('Не произноси слова и звуки. Засчитывается угаданный смысл всей сцены.'),grid(...(s.swapped?[]:[btn('swap','Заменить один раз','','secondary')]),btn('go','Начать показ')),'secret');
- return rendered('Покажи без слов',progress+face(player)+clockFace+btn(s.clock.deadline===null?'resume':'pause',s.clock.deadline===null?'Продолжить':'Пауза','','secondary'),grid(btn('skip','Пропустить','','danger'),btn('guess','Угадали')),'countdown');
+ if(s.step==='judge')return rendered('Успели угадать?',progress+face('Время вышло')+note('Если смысл угадали до сигнала, засчитайте ответ.'),grid(btn('no','Нет','','danger'),btn('yes','Да')),'judge');
+ return rendered('Покажи без слов',progress+face(player)+clockFace+btn(s.clock.deadline===null?'resume':'pause',s.clock.deadline===null?'Продолжить':'Пауза','','secondary'),grid(btn('pass','Пропустить','','danger'),btn('guess','Угадали')),'countdown');
 }
 export default {id:'croc',title:'Крокодил',subtitle:'Покажи сцену без слов',minPlayers,rules:['Передай телефон показывающему. Он читает карточку, затем убирает её с экрана и запускает таймер.','Покажи сцену жестами и мимикой, без слов и звуков. Остальные угадывают. Точную формулировку повторять не нужно.','За верно угаданный смысл начисляется одно очко всей компании. После одинакового количества ходов посмотрите общий итог.'],create,reduce,render,validate,conceal};

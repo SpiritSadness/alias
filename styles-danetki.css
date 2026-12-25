@@ -148,3 +148,11 @@ dialog.dan-dialog{width:min(27rem,calc(100vw - max(14px,env(safe-area-inset-left
   }
 }
 @media (orientation:portrait){@container dan-stage (max-width:15rem){.dan-studio{--office-frame:clamp(36px,6dvh,60px);padding:3px 0 4px;flex-basis:calc(var(--office-frame) + 7px)}}}
+
+/* Winter window: continuously falling, clipped tiled snow, no static falling marks. */
+.dan-painting[data-season="winter"] .snow-far{animation:dan-snow-far 11s linear infinite}
+.dan-painting[data-season="winter"] .snow-near{animation:dan-snow-near 7.5s linear infinite}
+@keyframes dan-snow-far{from{transform:translate(0,0)}to{transform:translate(0,66px)}}
+@keyframes dan-snow-near{from{transform:translate(0,0)}to{transform:translate(0,66px)}}
+@media(prefers-reduced-motion:reduce){.dan-painting[data-season="winter"] .dan-snow,.dan-painting[data-season="winter"] .dan-steam{display:none;animation:none}}
+:root[data-calm-motion="true"] .dan-painting[data-season="winter"] .dan-snow,:root[data-calm-motion="true"] .dan-painting[data-season="winter"] .dan-steam,:root[data-scene-hidden="true"] .dan-painting[data-season="winter"] .dan-snow,:root[data-scene-hidden="true"] .dan-painting[data-season="winter"] .dan-steam{display:none;animation:none}

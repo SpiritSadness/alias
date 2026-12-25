@@ -5,7 +5,7 @@ const {server,url}=await startDistServer();let b;
 try{
  b=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true});
  const c=await b.newContext({viewport:{width:393,height:873},isMobile:true,hasTouch:true,locale:'ru-RU',reducedMotion:'no-preference'});
- // Observe rain scheduling without changing any frame, timing or game state.
+ // Observe winter weather scheduling without changing any frame, timing or game state.
  await c.addInitScript(()=>{
    const clear=CanvasRenderingContext2D.prototype.clearRect;
    window.__rainDrawTimes=[];
@@ -55,7 +55,7 @@ try{
         const rgba=ctx.getImageData(0,0,180,144).data;
         for(let y=0;y<144;y++)for(let x=0;x<180;x++){
           const i=4*(y*180+x),r=rgba[i],g=rgba[i+1],b=rgba[i+2],a=rgba[i+3];
-          if(a>=36&&b-r>=12&&b-g>=5)hits[Math.floor(y/48)][Math.floor(x/15)]++;
+          if(a>=36&&r>=160&&g>=180&&b>=180&&Math.abs(b-r)<40)hits[Math.floor(y/48)][Math.floor(x/15)]++;
         }
         await new Promise(r=>setTimeout(r,90));
       }
@@ -63,7 +63,7 @@ try{
     });
     for(const row of coverage){
       const mean=row.reduce((a,b)=>a+b)/row.length;
-      assert.ok(mean>50&&Math.min(...row)>=.25*mean,'Empty rain column in the live canvas: '+row.join(','));
+      assert.ok(mean>12&&Math.min(...row)>0,'Empty snow column in the live canvas: '+row.join(','));
     }
     console.log('cafe rain coverage across the full sky and street',coverage);
     const cadence=await p.evaluate(()=>{

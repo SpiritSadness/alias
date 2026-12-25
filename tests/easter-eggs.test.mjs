@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createUnifySceneEngine} from '../src/ui/unify-scene.js';
-const fakeCtx = () => ({save(){},restore(){},fillRect(){},createRadialGradient(){return{addColorStop(){}}}});
+const fakeCtx = () => ({save(){},restore(){},beginPath(){},rect(){},clip(){},fillRect(){},createRadialGradient(){return{addColorStop(){}}}});
 const roster = Array.from({length:6},(_,i)=>({id:'id'+i,slot:i,color:'#5685aa'}));
 for (const [w,h] of [[192,426],[192,384],[420,320]]) {
   for (const [name,target,required] of [

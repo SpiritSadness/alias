@@ -1,0 +1,690 @@
+{
+  "five": {
+    "hubRange": [
+      0.1,
+      0.39
+    ],
+    "palette": [
+      [
+        0,
+        "#614a62"
+      ],
+      [
+        0.27,
+        "#c38b82"
+      ],
+      [
+        0.46,
+        "#e7ac88"
+      ],
+      [
+        1,
+        "#655b66"
+      ]
+    ],
+    "layers": [
+      {
+        "name": "base",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0,
+          0.94
+        ],
+        "subject": "stable background"
+      },
+      {
+        "name": "far",
+        "dx": -10,
+        "dy": 0,
+        "scale": 0.98,
+        "pivot": [
+          40,
+          96
+        ],
+        "range": [
+          0.35,
+          0.84
+        ],
+        "subject": "train"
+      },
+      {
+        "name": "mid",
+        "dx": -13,
+        "dy": -3,
+        "scale": 1.02,
+        "pivot": [
+          24,
+          10
+        ],
+        "range": [
+          0.32,
+          0.9
+        ],
+        "subject": "station canopy with clock"
+      },
+      {
+        "name": "near",
+        "dx": -13,
+        "dy": 6,
+        "scale": 1.035,
+        "pivot": [
+          55,
+          149
+        ],
+        "range": [
+          0.43,
+          0.94
+        ],
+        "subject": "bench and suitcase"
+      }
+    ]
+  },
+  "spy": {
+    "hubRange": [
+      0.12,
+      0.42
+    ],
+    "palette": [
+      [
+        0,
+        "#213d47"
+      ],
+      [
+        0.34,
+        "#3c5a62"
+      ],
+      [
+        0.58,
+        "#517077"
+      ],
+      [
+        1,
+        "#293331"
+      ]
+    ],
+    "layers": [
+      {
+        "name": "base",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0,
+          0.94
+        ],
+        "subject": "stable background"
+      },
+      {
+        "name": "far",
+        "dx": -9,
+        "dy": 2,
+        "scale": 1,
+        "pivot": [
+          67,
+          119
+        ],
+        "range": [
+          0.37,
+          0.84
+        ],
+        "subject": "radio"
+      },
+      {
+        "name": "mid",
+        "dx": 10,
+        "dy": 2,
+        "scale": 1.015,
+        "pivot": [
+          141,
+          124
+        ],
+        "range": [
+          0.4,
+          0.9
+        ],
+        "subject": "desk lamp"
+      },
+      {
+        "name": "near",
+        "dx": -10,
+        "dy": 6,
+        "scale": 1.03,
+        "pivot": [
+          75,
+          130
+        ],
+        "range": [
+          0.46,
+          0.94
+        ],
+        "subject": "notes and key"
+      }
+    ]
+  },
+  "croc": {
+    "hubRange": [
+      0.1,
+      0.37
+    ],
+    "palette": [
+      [
+        0,
+        "#49333e"
+      ],
+      [
+        0.35,
+        "#71565a"
+      ],
+      [
+        0.56,
+        "#9b8272"
+      ],
+      [
+        1,
+        "#43313a"
+      ]
+    ],
+    "layers": [
+      {
+        "name": "base",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0,
+          0.94
+        ],
+        "subject": "stable background"
+      },
+      {
+        "name": "far",
+        "dx": 0,
+        "dy": -7,
+        "scale": 1.035,
+        "pivot": [
+          69,
+          60
+        ],
+        "range": [
+          0.35,
+          0.85
+        ],
+        "subject": "moon on the stage backdrop"
+      },
+      {
+        "name": "mid",
+        "dx": 6,
+        "dy": 5,
+        "scale": 1.035,
+        "pivot": [
+          92,
+          113
+        ],
+        "range": [
+          0.39,
+          0.92
+        ],
+        "subject": "theatrical masks"
+      },
+      {
+        "name": "near",
+        "dx": 0,
+        "dy": -3,
+        "scale": 1.065,
+        "pivot": [
+          90,
+          0
+        ],
+        "range": [
+          0.44,
+          0.94
+        ],
+        "subject": "curtains and valance"
+      }
+    ]
+  },
+  "who": {
+    "hubRange": [
+      0.11,
+      0.4
+    ],
+    "palette": [
+      [
+        0,
+        "#48606c"
+      ],
+      [
+        0.34,
+        "#a4bcc0"
+      ],
+      [
+        0.61,
+        "#b6c8c0"
+      ],
+      [
+        1,
+        "#6b8687"
+      ]
+    ],
+    "layers": [
+      {
+        "name": "base",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0,
+          0.94
+        ],
+        "subject": "stable background"
+      },
+      {
+        "name": "far",
+        "dx": 8,
+        "dy": 0,
+        "scale": 1.02,
+        "pivot": [
+          144,
+          105
+        ],
+        "range": [
+          0.34,
+          0.83
+        ],
+        "subject": "jetty"
+      },
+      {
+        "name": "mid",
+        "dx": 0,
+        "dy": -5,
+        "scale": 1.015,
+        "pivot": [
+          90,
+          46
+        ],
+        "range": [
+          0.36,
+          0.91
+        ],
+        "subject": "hanging lanterns and cord"
+      },
+      {
+        "name": "near",
+        "dx": -12,
+        "dy": 9,
+        "scale": 1.07,
+        "pivot": [
+          68,
+          143
+        ],
+        "range": [
+          0.41,
+          0.94
+        ],
+        "subject": "picnic blanket"
+      }
+    ]
+  },
+  "truths": {
+    "hubRange": [
+      0.1,
+      0.42
+    ],
+    "palette": [
+      [
+        0,
+        "#50454f"
+      ],
+      [
+        0.32,
+        "#7d6870"
+      ],
+      [
+        0.62,
+        "#ae8877"
+      ],
+      [
+        1,
+        "#3d333c"
+      ]
+    ],
+    "layers": [
+      {
+        "name": "base",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0,
+          0.94
+        ],
+        "subject": "stable background"
+      },
+      {
+        "name": "far",
+        "dx": -5,
+        "dy": 2,
+        "scale": 1.01,
+        "pivot": [
+          20,
+          114
+        ],
+        "range": [
+          0.35,
+          0.83
+        ],
+        "subject": "armchair"
+      },
+      {
+        "name": "mid",
+        "dx": 8,
+        "dy": 3,
+        "scale": 1.03,
+        "pivot": [
+          143,
+          103
+        ],
+        "range": [
+          0.38,
+          0.9
+        ],
+        "subject": "reading lamp"
+      },
+      {
+        "name": "near",
+        "dx": -11,
+        "dy": 7,
+        "scale": 1.05,
+        "pivot": [
+          90,
+          129
+        ],
+        "range": [
+          0.45,
+          0.94
+        ],
+        "subject": "envelopes and pencil"
+      }
+    ]
+  },
+  "twenty": {
+    "hubRange": [
+      0.12,
+      0.41
+    ],
+    "palette": [
+      [
+        0,
+        "#263b58"
+      ],
+      [
+        0.34,
+        "#4e637d"
+      ],
+      [
+        0.66,
+        "#788793"
+      ],
+      [
+        1,
+        "#35424f"
+      ]
+    ],
+    "layers": [
+      {
+        "name": "base",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0,
+          0.94
+        ],
+        "subject": "stable background"
+      },
+      {
+        "name": "far",
+        "dx": 5,
+        "dy": -3,
+        "scale": 1.015,
+        "pivot": [
+          117,
+          31
+        ],
+        "range": [
+          0.35,
+          0.85
+        ],
+        "subject": "crescent over the observatory"
+      },
+      {
+        "name": "mid",
+        "dx": 10,
+        "dy": 3,
+        "scale": 1.025,
+        "pivot": [
+          102,
+          102
+        ],
+        "range": [
+          0.38,
+          0.92
+        ],
+        "subject": "telescope"
+      },
+      {
+        "name": "near",
+        "dx": -10,
+        "dy": 8,
+        "scale": 1.06,
+        "pivot": [
+          50,
+          124
+        ],
+        "range": [
+          0.47,
+          0.94
+        ],
+        "subject": "observation notebook"
+      }
+    ]
+  },
+  "assoc": {
+    "hubRange": [
+      0.1,
+      0.39
+    ],
+    "palette": [
+      [
+        0,
+        "#43686d"
+      ],
+      [
+        0.34,
+        "#94b4af"
+      ],
+      [
+        0.55,
+        "#c9d6c1"
+      ],
+      [
+        1,
+        "#527079"
+      ]
+    ],
+    "layers": [
+      {
+        "name": "base",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0,
+          0.94
+        ],
+        "subject": "stable background"
+      },
+      {
+        "name": "far",
+        "dx": 5,
+        "dy": 4,
+        "scale": 1.04,
+        "pivot": [
+          86,
+          115
+        ],
+        "range": [
+          0.36,
+          0.82
+        ],
+        "subject": "stepping stones"
+      },
+      {
+        "name": "mid",
+        "dx": 0,
+        "dy": -1,
+        "scale": 1.013,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0.38,
+          0.9
+        ],
+        "subject": "snowy canopy and tree trunks"
+      },
+      {
+        "name": "near",
+        "dx": 3,
+        "dy": 5,
+        "scale": 1.03,
+        "pivot": [
+          90,
+          130
+        ],
+        "range": [
+          0.44,
+          0.94
+        ],
+        "subject": "fern clusters at the stream edge"
+      }
+    ]
+  },
+  "choice": {
+    "hubRange": [
+      0.11,
+      0.4
+    ],
+    "palette": [
+      [
+        0,
+        "#89696f"
+      ],
+      [
+        0.32,
+        "#c9927b"
+      ],
+      [
+        0.54,
+        "#e6b28a"
+      ],
+      [
+        1,
+        "#827871"
+      ]
+    ],
+    "layers": [
+      {
+        "name": "base",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "pivot": [
+          90,
+          90
+        ],
+        "range": [
+          0,
+          0.94
+        ],
+        "subject": "stable background"
+      },
+      {
+        "name": "far",
+        "dx": 4,
+        "dy": 0,
+        "scale": 1.01,
+        "pivot": [
+          90,
+          101
+        ],
+        "range": [
+          0.35,
+          0.83
+        ],
+        "subject": "bushes"
+      },
+      {
+        "name": "mid",
+        "dx": 0,
+        "dy": 8,
+        "scale": 1.04,
+        "pivot": [
+          90,
+          117
+        ],
+        "range": [
+          0.4,
+          0.91
+        ],
+        "subject": "fork sign"
+      },
+      {
+        "name": "near",
+        "dx": 0,
+        "dy": -1,
+        "scale": 1.013,
+        "pivot": [
+          90,
+          103
+        ],
+        "range": [
+          0.44,
+          0.94
+        ],
+        "subject": "winter maples"
+      }
+    ]
+  }
+}

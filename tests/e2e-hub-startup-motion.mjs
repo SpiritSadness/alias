@@ -57,7 +57,7 @@ try {
     await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
     await p.waitForTimeout(450);
     const frames=await p.evaluate(()=>window.bootFrames);
-    const seen=frames.filter(f=>['revealing','ready'].includes(f.phase)&&f.cover<.999&&f.boxes.length===4);
+    const seen=frames.filter(f=>['revealing','ready'].includes(f.phase)&&f.cover<.999&&f.boxes.length===12);
     assert.ok(seen.length>=10&&new Set(seen.map(f=>f.generation)).size>=2,'must sample initial and rebuilt visible hub');
     assert.ok(seen.every(f=>f.opacity===1&&f.transform==='none'&&f.animation==='none'),'hub reveal or repaint must not move/fade the card panel');
     const base=seen[0].boxes;

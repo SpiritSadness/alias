@@ -580,7 +580,8 @@ test('Store release readiness: privacy policy link, reset data confirm, native A
 
 test('Shared card-deck engine, game registry, and legacy company key migration work cleanly', () => {
   // Game registry contract
-  assert.equal(UNIFY_GAMES.length, 4);
+  assert.equal(UNIFY_GAMES.length, 12);
+  assert.equal(new Set(UNIFY_GAMES.map(game=>game.id)).size,12);
   assert.equal(findGameByOpenAction('open-danetki')?.entryView,'danetki');
   assert.equal(findGameByOpenAction('open-alias')?.entryView, 'home');
   assert.equal(findGameByOpenAction('open-tod')?.entryView, 'tod-setup');

@@ -96,8 +96,8 @@ function view(s,ctx){
   if(s.phase==='play'){
     const who=current(s),stats='<p class="extra-stat">В цепочке: '+s.chain.length+'</p>',head=stats+'<p class="extra-lead">'+esc(label(ctx,who))+'</p><div class="extra-card">'+esc(s.chain.at(-1))+'</div>';
     if(s.stage==='ready')return {title:'Твой ход',body:head+'<p>Придумай ассоциацию к слову.</p>',footer:btn('ready','Начать ход','extra-primary',{playerId:who})+btn('stop','Закончить')};
-    if(s.stage==='paused')return {title:'Пауза',body:head+'<p class="extra-stat">Осталось: '+timer(s,ctx)+' с</p>',footer:btn('resume','Продолжить','extra-primary',{playerId:who})+btn('stop','Закончить')};
-    return {title:'Назови ассоциацию',body:head+'<p class="extra-stat">Осталось: '+timer(s,ctx)+' с</p>'+input('word','Следующее слово')+
+    if(s.stage==='paused')return {title:'Пауза',body:head+'<p class="extra-stat">Осталось: '+timer(s,ctx)+'</p>',footer:btn('resume','Продолжить','extra-primary',{playerId:who})+btn('stop','Закончить')};
+    return {title:'Назови ассоциацию',body:head+'<p class="extra-stat">Осталось: '+timer(s,ctx)+'</p>'+input('word','Следующее слово')+
       (s.error?'<p role="status">'+(s.error==='repeat'?'Это слово уже было. Попробуй другое.':'Введите одно слово без цифр и пробелов.')+'</p>':''),
       footer:btn('add','Добавить слово','extra-primary',{playerId:who,value:s.chain.length})+btn('pause','Пауза')+btn('stop','Не знаю')};
   }

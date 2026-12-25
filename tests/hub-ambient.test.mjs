@@ -5,7 +5,7 @@ const scenes=['cabin','cafe','campfire','veranda','winterVillage'];
 function frame(scene,t) {
  const marks=[];
  const ctx={clearRect(...r){assert.deepEqual(r,[0,0,180,380])},fillRect(x,y,w,h){marks.push([x,y,w,h,this.fillStyle,this.globalAlpha])}};
- drawHubAmbient(ctx,scene,t);
+ drawHubAmbient(ctx,scene,t,{winter:false});
  for(const [x,y,w,h,color,a] of marks){
   assert.ok(x>=0&&y>=0&&x+w<=180&&y+h<=380,scene);
   // The café rain spans the sky behind the HTML wordmark, not a cutout.
@@ -72,4 +72,12 @@ test('cafe rain covers the entire exposed sky and air column over time',()=>{
    assert.ok(Math.min(...row)>=.52*mean,'Gap in the rain at this height: '+row.join(','));
    assert.ok(Math.max(...row)<=1.65*mean,'Rain concentrated in only a few lanes: '+row.join(','));
  }
+});
+
+// The winter field is a distinct, bounded full-width layer. Classic rain
+// remains under its original regression above (no reduced assertions).
+test('winter field moves everywhere outdoors and only within clipped indoor zones',()=>{
+ const fields={};
+ for(const scene of scenes){const changed=new Set();const bins=new Set();for(let i=0;i<=480;i++){const out=[];const ctx={clearRect(){},fillRect(x,y,w,h){out.push([x,y,w,h,this.fillStyle,this.globalAlpha]);assert.ok(x>=0&&y>=0&&x+w<=180&&y+h<=380);if(['#f4f1e7','#cedee6'].includes(this.fillStyle)){bins.add(Math.floor(x/15)+'/'+Math.floor(y/15));assert.ok(scene!=='cabin'||x>=14&&x<101&&y>=57&&y<111);}}};drawHubAmbient(ctx,scene,i*.04,{winter:true});changed.add(JSON.stringify(out));}assert.ok(changed.size>250,scene);fields[scene]=bins;}
+ for(const scene of ['cafe','campfire','winterVillage'])for(let x=0;x<12;x++)for(let y=0;y<10;y++)assert.ok(fields[scene].has(x+'/'+y),scene+' gap '+x+'/'+y);
 });
