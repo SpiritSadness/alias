@@ -1,4 +1,4 @@
-import { patchCustomDeckDialog, showCustomDeckDialog, renderTodCustomModal, renderNeverCustomModal } from '../ui/unify-view.js?v=93';
+import { patchCustomDeckDialog, showCustomDeckDialog, renderTodCustomModal, renderNeverCustomModal } from '../ui/unify-view.js?v=95';
 import { showCompanyDialog } from '../ui/company-viewport.js?v=90';
 import { visibleCustomCards } from '../services/family-policy.js?v=82';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
@@ -335,6 +335,12 @@ export function createPartyGamesController({
     tod.timerEndsAt = 0;
   }
 
+  function leaveTodTurn() {
+    stopWheelSpin(); stopTodActionTimer();
+    tod.wheelLanded = false;
+    tod.promptKind = ''; tod.promptId = ''; tod.promptText = '';
+  }
+
   function resetTodActionTimer(autoStart = false) {
     tod.timerLeftSec = PARTY_TIMER_SECONDS;
     tod.timerRunning = Boolean(autoStart);
@@ -663,10 +669,7 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'tod-back-setup') {
-      stopWheelSpin();
-      stopTodActionTimer();
-      tod.wheelLanded = false;
-      tod.promptKind = '';
+      leaveTodTurn();
       setView('tod-setup');
       render(true);
       return true;
@@ -1073,6 +1076,7 @@ export function createPartyGamesController({
     neverDeck,
     stopWheelSpin,
     stopTodActionTimer,
+    leaveTodTurn,
     syncScene,
     enforceFamilyFilter,
     flushLegacyMigration,

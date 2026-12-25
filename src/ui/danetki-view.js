@@ -1,10 +1,10 @@
 import { renderGameGuide } from './game-guides.js?v=93';
 import { esc } from './dom.js?v=93';
-import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=93';
+import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=95';
 
 // A decorative 248×112 pixel office. The case and all clues are real HTML below.
 // Keep all artwork local: no raster downloads, hidden answer text, or SVG scripts.
-const STUDIO = `<svg class="dan-painting" viewBox="0 0 248 112" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
+const STUDIO = `<svg class="dan-painting" viewBox="0 0 248 112" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
   <defs><clipPath id="dan-window"><rect x="7" y="12" width="70" height="66"/></clipPath></defs>
   <rect width="248" height="112" fill="#192d30"/><path fill="#21373a" d="M0 0h248v4H0zM1 7h3v74H1zM82 7h3v74h-3zM175 7h3v74h-3zM239 7h3v74h-3z"/>
   <path fill="#112429" d="M0 76h248v9H0zM3 9h78v72H3z"/><path fill="#715b48" d="M4 8h76v72H4z"/><path fill="#a0835b" d="M4 8h76v2H4zM4 9h2v68H4z"/>

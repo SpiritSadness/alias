@@ -2,7 +2,7 @@
 export const FEATURE_PAGES = Object.freeze({
   type: { title: 'Читаемость', parent: 'device' },
   motion: { title: 'Анимация', parent: 'device' },
-  exit: { title: 'Выход из задания', parent: 'game' }
+  exit: { title: 'Выход из игры', parent: 'game' }
 });
 
 function panel(label,content,selected,extra='') {
@@ -27,20 +27,20 @@ export function featurePanels(settings,row) {
     panel('Без эффектов',scene(true),calm,'sample-motion-calm'))+
     block('exit',row('guardExit','Подтверждать выход')+
     line(settings.guardExit
-      ? 'Игра спросит перед выходом из задания «Правды или действия».'
-      : 'Из задания «Правды или действия» можно выйти сразу, без вопроса.')+
-    '<details class="settings-feature-help"><summary>Как это работает</summary><p>Если подтверждение включено, «Остаться» сохранит карточку и идущий таймер. «Выйти» закроет задание.</p></details>');
+      ? 'Игра спросит, если ход не сохранится.'
+      : 'Можно выйти без вопроса, даже если ход не сохранится.')+
+    '<details class="settings-feature-help"><summary>Как это работает</summary><p>Если можно вернуться к тому же ходу, игра не спрашивает.</p></details>');
 }
 
 // Native dialog supplies focus trapping, Escape and screen-reader semantics.
 // A permission to leave is valid for this navigation only, never for a future card.
-export function askBeforeLeave(root,onLeave,running) {
+export function askBeforeLeave(root,onLeave,kind) {
   if(root.querySelector('#unfinished-task-dialog[open]')) return true;
   const dialog=document.createElement('dialog');
   dialog.className='unify-dialog unfinished-task';dialog.id='unfinished-task-dialog';
   dialog.setAttribute('aria-labelledby','unfinished-task-title');
   dialog.innerHTML='<h2 id="unfinished-task-title">Прервать ход?</h2><p>'+
-    (running?'Таймер остановится, задание закроется.':'Текущее задание закроется.')+
+    (kind==='timer'?'Таймер остановится, задание закроется.':kind==='card'?'Текущая карточка и ответы не сохранятся.':'Текущее задание закроется.')+
     '</p><form method="dialog"><button class="settings-done" value="stay" autofocus>Остаться</button><button class="tod-mode-pill" value="leave">Выйти</button></form>';
   dialog.addEventListener('close',()=>{dialog.remove();if(dialog.returnValue==='leave')onLeave();},{once:true});
   root.append(dialog);dialog.showModal();return true;

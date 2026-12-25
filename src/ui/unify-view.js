@@ -1,6 +1,6 @@
 import { MENU_MUSIC_TRACKS } from '../services/menu-music-tracks.js?v=93';
 import { renderGameGuide } from './game-guides.js?v=93';
-import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=93';
+import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=95';
 import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=86';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
 import { esc } from './dom.js?v=93';

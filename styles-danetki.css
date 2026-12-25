@@ -132,3 +132,19 @@ dialog.dan-dialog{width:min(27rem,calc(100vw - max(14px,env(safe-area-inset-left
 }
 .dan-dialog-card{padding-inline:clamp(10px,3vw,16px)}
 .dan-dialog .guide-extra dl{margin-inline:min(.4rem,4px)}
+
+/* A case can gain two paragraphs while the office and action rail stay put.
+   Reserve the illustration by viewport, never by leftover story height. */
+@media (orientation:portrait) {
+  .dan-studio{--office-room:min(270px,calc(100cqw * 112 / 248));--office-frame:min(var(--office-room),24dvh);container-type:normal;flex:1 0 calc(var(--office-frame) + 18px);padding:8px 0 10px;overflow:hidden}
+  .dan-painting{width:min(100%,36rem);height:var(--office-frame);max-height:none;object-fit:cover;object-position:center}
+}
+@media (orientation:portrait) and (max-height:680px) {
+  .dan-studio{--office-frame:clamp(44px,8.2dvh,62px);padding:3px 0 4px;flex-basis:calc(var(--office-frame) + 7px)}
+  @container dan-stage (min-width:16rem){
+    .dan-dossier:has(.dan-tools){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto minmax(6rem,1fr) auto auto auto;column-gap:6px;align-content:start}
+    .dan-dossier:has(.dan-tools)>:not(.dan-primary,.dan-link){grid-column:1/-1}
+    .dan-dossier:has(.dan-tools)>.dan-primary,.dan-dossier:has(.dan-tools)>.dan-link{align-self:stretch;width:100%;margin:.4rem 0 0}
+  }
+}
+@media (orientation:portrait){@container dan-stage (max-width:15rem){.dan-studio{--office-frame:clamp(36px,6dvh,60px);padding:3px 0 4px;flex-basis:calc(var(--office-frame) + 7px)}}}

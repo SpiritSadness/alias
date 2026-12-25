@@ -317,15 +317,15 @@ function renderWordReview(game, scope = 'all', { drawer = false, extra = '', las
     const tone = guessed ? 'is-guessed' : 'is-skipped';
     const markIcon = guessed ? PX_CHECK : PX_CROSS;
     if (editable) {
-      return `<div class="word-review-group ${tone}"><button class="word-review-chip" type="button" data-action="open-definition" data-word="${esc(word.text)}"><span>${esc(word.text)}</span></button><button class="chip-toggle" type="button" data-action="toggle-round-word" data-word="${esc(word.text)}" title="Изменить ответ" aria-label="Изменить ответ для слова ${esc(word.text)}">${markIcon}</button></div>`;
+      return `<div class="word-review-group ${tone}"><button class="word-review-chip" type="button" data-action="open-definition" aria-label="Значение слова: ${esc(word.text)}" data-word="${esc(word.text)}"><span>${esc(word.text)}</span></button><button class="chip-toggle" type="button" data-action="toggle-round-word" data-word="${esc(word.text)}" title="Изменить ответ" aria-label="Изменить ответ для слова ${esc(word.text)}">${markIcon}</button></div>`;
     }
-    return `<button class="word-review-chip ${tone}" type="button" data-action="open-definition" data-word="${esc(word.text)}"><span>${esc(word.text)}</span><span class="chip-mark">${markIcon}</span></button>`;
+    return `<button class="word-review-chip ${tone}" type="button" data-action="open-definition" aria-label="Значение слова: ${esc(word.text)}" data-word="${esc(word.text)}"><span>${esc(word.text)}</span><span class="chip-mark">${markIcon}</span></button>`;
   }).join('');
 
   const label = scope === 'turn' ? 'Слова хода' : scope === 'round' ? 'Слова раунда' : 'Слова партии';
-  const review = words.length ? `<div class="word-review-list">${list}</div><p class="field-note">${editable ? '✓ / ✕ — исправить ответ. Нажмите на слово, чтобы узнать значение.' : 'Нажмите на слово, чтобы узнать значение.'}</p>` : '';
+  const review = words.length ? `<div class="word-review-list">${list}</div>` : '';
   return drawer
-    ? `<details class="review-box alias-review-drawer"><summary><span class="review-open-label">${PX_SCROLL}<span>${label} (${words.length + lastWordCount})</span><span class="review-cue" aria-hidden="true">⌃</span></span><span class="review-close-label">Закрыть слова <span aria-hidden="true">⌄</span></span></summary><div class="alias-review-content">${editable ? '<p class="alias-review-note">Ответы можно исправить до следующего хода.</p>' : ''}${extra}${review}</div></details>`
+    ? `<details class="review-box alias-review-drawer"><summary aria-expanded="false">${PX_SCROLL}<span class="review-open-label">${label} (${words.length + lastWordCount})</span><span class="review-close-label">Скрыть слова</span></summary><div class="alias-review-content">${extra}${review}</div></details>`
     : `<details class="review-box"><summary>${PX_SCROLL}<span>${label} (${words.length})</span></summary>${review}</details>`;
 
 }

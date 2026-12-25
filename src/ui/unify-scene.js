@@ -1210,7 +1210,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
         const pendSwing = Math.sin(elapsed * (roomAnim.cuckooPop > 0 ? 11 : 3.1)) * 2.5;
         px(ctx, cx - 1 + pendSwing * 0.5, cy + 4, 2, 9, '#80451b');
         px(ctx, cx - 2 + pendSwing, cy + 12, 3, 3, '#ffd45e');
-        clockHandAngle += dt * (1.2 + transitVel * 24);
+        if (!reduceMotion) clockHandAngle += dt * (1.2 + transitVel * 24);
         px(ctx, cx, cy - 1, 1, 1, '#3b1908');
         px(ctx, cx + Math.round(Math.cos(clockHandAngle) * 3), cy - 1 + Math.round(Math.sin(clockHandAngle) * 3), 2, 2, '#3b1908');
         if (roomAnim.cuckooPop > 0) {

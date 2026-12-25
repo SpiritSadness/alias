@@ -74,15 +74,21 @@ try{
   await tap('resume-timer');await tap('pause-timer');await tap('end-turn');
   await p.locator('.alias-turn-results').waitFor();await settle();
   const d=p.locator('.alias-review-drawer'),summary=d.locator('summary'),stage=p.locator('.alias-result-stage .turn-card');
+  assert.equal(await summary.getAttribute('aria-expanded'),'false');assert.match((await summary.innerText()).trim(),/^Слова хода \(\d+\)$/);
   assert.equal(await d.evaluate(e=>e.open),false);const center=await stage.boundingBox();
   assert.equal(await d.evaluate(e=>e.closest('.sd-panel')===document.querySelector('.alias-result-stage .turn-card')),true);
   const closed=await p.evaluate(()=>{let b=document.querySelector('[data-action=next-turn]').getBoundingClientRect(),q=document.querySelector('.alias-review-drawer>summary').getBoundingClientRect();return q.top-b.bottom;});assert.ok(closed>=0&&closed<30,'same card, no detached gap: '+closed);
   let m=await measure('turn-real','next-turn',width<height);if(width<height)assert.ok(m.stage.y+m.stage.h/2>height*.33&&m.stage.y+m.stage.h/2<height*.72,JSON.stringify(m));
   await summary.tap();await p.locator('.alias-review-content').waitFor();assert.equal(await stage.isVisible(),true);
   await settle();
+  assert.equal(await summary.getAttribute('aria-expanded'),'true');
+  assert.equal((await summary.innerText()).trim(),'Скрыть слова');
+  assert.equal(await summary.locator('svg').count(),1);
+  assert.equal(await d.locator('.alias-review-note,.field-note,.review-cue').count(),0);
+  assert.equal(await summary.evaluate(el=>el.clientWidth>=el.scrollWidth),true);
   const expanded=await stage.boundingBox();
   if(width===393)assert.ok(Math.abs((expanded.y+expanded.height/2)-(center.y+center.height/2))<8,JSON.stringify({center,expanded}));
-  const contained=await p.evaluate(()=>{const card=document.querySelector('.alias-result-stage .turn-card').getBoundingClientRect(),list=document.querySelector('.alias-review-content').getBoundingClientRect(),close=document.querySelector('.alias-review-drawer>summary').getBoundingClientRect();return list.top>=card.top&&close.bottom<=card.bottom&&list.bottom<=close.top+1;});
+  const contained=await p.evaluate(()=>{const card=document.querySelector('.alias-result-stage .turn-card').getBoundingClientRect(),list=document.querySelector('.alias-review-content').getBoundingClientRect(),close=document.querySelector('.alias-review-drawer>summary').getBoundingClientRect();return Math.min(list.top,close.top)>=card.top&&Math.max(list.bottom,close.bottom)<=card.bottom&&(list.bottom<=close.top+1||close.bottom<=list.top+1);});
   assert.equal(contained,true,'review and close are inside the same border');
   let t=p.locator('[data-action=toggle-round-word]:visible').first();const label=await t.getAttribute('data-word');const n=t.locator('..');const old=await n.getAttribute('class');let scores=await p.locator('.score-item strong').allTextContents();
   await t.tap();await p.waitForFunction(([w,old])=>[...document.querySelectorAll('[data-action=toggle-round-word]')].find(e=>e.dataset.word===w)?.parentElement.className!==old,[label,old]);
@@ -105,6 +111,7 @@ try{
   for(const [id,fixture,action] of fixtures){await setFixture(fixture);await measure(id,action,width===393);if(id==='round-result'||id==='round-finished')await shot('alias-'+id);if(width<height){await enlarge();await measure(id+'-2x',action);}}
   await setFixture(begin(make('teams')));await measure('playing-team','correct',width<height);assert.equal(await p.locator('.hud-team').innerText(),await p.locator('.hud-team strong').innerText());await setFixture(begin(make('pairs',true)));await measure('playing-pairs-long','correct');
   await setFixture(many);await measure('turn-many','next-turn');await p.locator('.alias-review-drawer>summary').scrollIntoViewIfNeeded();await p.locator('.alias-review-drawer>summary').tap();
+  await p.waitForFunction(()=>{const q=document.querySelector('.alias-review-drawer[open]>summary');if(!q || q.getAttribute('aria-expanded')!=='true')return false;const b=q.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight+1;});
   const sw=p.locator('[data-action=set-round-last-word][data-index="-1"]');assert.equal(await sw.count(),1);await sw.scrollIntoViewIfNeeded();const scoreBefore=await p.locator('.score-item strong').allTextContents();await sw.tap();await p.waitForFunction(()=>document.querySelector('[data-action=set-round-last-word][data-index="-1"]')?.classList.contains('active'));assert.notDeepEqual(await p.locator('.score-item strong').allTextContents(),scoreBefore);
   const sc=p.locator('.alias-review-content');await sc.evaluate(e=>e.scrollTop=e.scrollHeight);assert.ok(await sc.evaluate(e=>e.scrollTop)>0);await p.locator('.alias-review-drawer>summary').scrollIntoViewIfNeeded();await shot('alias-turn-long-review');
   const edit=p.locator('[data-action=toggle-round-word]:visible').last();await edit.scrollIntoViewIfNeeded();const top=await sc.evaluate(e=>e.scrollTop);await edit.tap();assert.equal(await p.locator('.alias-review-drawer').evaluate(e=>e.open),true);assert.ok((await sc.evaluate(e=>e.scrollTop))>Math.max(0,top-100));

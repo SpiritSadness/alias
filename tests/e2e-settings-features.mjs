@@ -38,7 +38,7 @@ try {
     assert.equal(await help.locator('p').isVisible(),false);
     assert.equal(await exitPanel.locator('.exit-sample').count(),0);
     await geom();await snap('exit-off');await help.locator('summary').click();
-    assert.equal(await help.locator('p').isVisible(),true);assert.match(await help.locator('p').textContent(),/Остаться.*карточку и идущий таймер.*Выйти/);
+    assert.equal(await help.locator('p').isVisible(),true);assert.match(await help.locator('p').textContent(),/можно вернуться к тому же ходу/);
     await help.locator('summary').click();
     await toggle('guardExit');assert.match(await exitPanel.locator('.setting-explain').textContent(),/Игра спросит/);
     assert.equal(await help.getAttribute('open'),null);await geom();await snap('exit');await back();await back();
@@ -54,17 +54,32 @@ try {
     const prompt=await p.locator('.tod-prompt-text').textContent();await click('tod-toggle-action-timer');await click('tod-back-setup');
     const guard=p.locator('#unfinished-task-dialog[open]');await guard.waitFor();await snap('guard');await guard.getByText('Остаться').click();await pause(1100);assert.equal(await p.locator('.tod-prompt-text').textContent(),prompt);assert.match(await p.locator('#tod-timer-chip').getAttribute('aria-label'),/Приостановить/);
     await p.evaluate(()=>history.back());await guard.waitFor();await p.keyboard.press('Escape');await guard.waitFor({state:'hidden'});assert.equal(await p.locator('.tod-prompt-text').textContent(),prompt);
-    await click('tod-back-setup');await guard.waitFor();await guard.getByText('Выйти').click();await click('back-unify');await act('open-never').waitFor();
-    await click('open-never');await click('never-start');assert.ok(await font('.reading-copy')>await font('.tod-prompt-text'));await click('never-back-setup');await click('back-unify');await act('open-alias').waitFor();assert.equal(await p.locator('#unfinished-task-dialog').count(),0);
+    await p.evaluate(()=>history.back());await guard.waitFor();await guard.getByText('Выйти').click();await act('tod-start-table').waitFor();
+    await p.evaluate(()=>history.forward());await act('tod-skip-spin').waitFor();assert.equal(await p.locator('#tod-timer-chip').count(),0,'Forward cannot restore a discarded prompt or running timer');await click('tod-back-setup');
+    await click('back-unify');await act('open-never').waitFor();
+    await click('open-never');await click('never-start');assert.ok(await font('.reading-copy')>await font('.tod-prompt-text'));await click('never-hands-inc');
+    const card=await p.locator('.tod-prompt-text').innerText();await click('never-pick-victim');await click('never-narrator-toggle');await click('never-narrator-confirm');
+    const narrator=await p.locator('#never-narrator-result').innerText();assert.ok(narrator.trim());
+    await click('never-back-setup');await guard.waitFor();await guard.getByText('Остаться').click();
+    assert.equal(await p.locator('.tod-prompt-text').innerText(),card);assert.equal(await p.locator('#never-hands-val').innerText(),'1');assert.equal(await p.locator('#never-narrator-result').innerText(),narrator);
+    await p.evaluate(()=>history.back());await guard.waitFor();await guard.getByText('Выйти').click();await act('never-start').waitFor();
+    await click('never-start');assert.equal(await p.locator('#never-hands-val').innerText(),'0');assert.equal((await p.locator('#never-narrator-result').innerText()).trim(),'');
+    await click('never-back-setup');await guard.getByText('Выйти').click();await click('back-unify');await act('open-alias').waitFor();assert.equal(await p.locator('#unfinished-task-dialog').count(),0);
     if(w===393) {
       await click('open-alias');await click('new-game');await p.locator('[data-action=setup-step][data-step="2"]').click();await click('start-game');await click('start-turn');
       await act('correct').waitFor({timeout:15000});assert.ok(await font('.w-main .reading-copy')>await font('.w-main'));
       const old=await p.locator('.w-main').textContent();await pause(350);await click('correct');await p.waitForFunction(old=>document.querySelector('.w-main')?.textContent!==old,old);
       assert.ok(await font('.w-main .reading-copy')>await font('.w-main'),'Alias live word replacement retains the enlargement');
+      const currentWord=await p.locator('.w-main').innerText();
       await p.evaluate(()=>history.back());await act('start-game').waitFor();assert.equal(await p.locator('#unfinished-task-dialog').count(),0);
-      await p.goto(url);await applyScale();
+      // Starting a replacement is destructive; its independent prompt must remain.
+      await click('start-game');const replace=p.locator('#new-game-dialog[open]');await replace.waitFor();await p.keyboard.press('Escape');
+      await click('back');await click('resume-game');await act('resume-timer').waitFor();await click('resume-timer');await act('correct').waitFor();assert.equal(await p.locator('.w-main').innerText(),currentWord);
+      await click('back');await act('resume-game').waitFor();await click('back-unify');await act('open-alias').waitFor();
     }
-    await open();await page('device');await page('type');await toggle('largeCards');await done();await click('open-tod');await click('tod-start-table');await click('tod-skip-spin');await p.locator('[data-action=tod-pick][data-kind=truth]').click();assert.ok(await font('.reading-copy')<sizes[0]);assert.equal(await font('[data-action=tod-swap]'),sizes[2]);
+    await open();await page('device');await page('type');await toggle('largeCards');await back();await back();await page('game');await page('exit');await toggle('guardExit');await done();await click('open-tod');await click('tod-start-table');await click('tod-skip-spin');await p.locator('[data-action=tod-pick][data-kind=truth]').click();assert.ok(await font('.reading-copy')<sizes[0]);assert.equal(await font('[data-action=tod-swap]'),sizes[2]);
+    await click('tod-back-setup');await act('tod-start-table').waitFor();await click('back-unify');await click('open-never');await click('never-start');await click('never-hands-inc');
+    await p.evaluate(()=>history.back());await act('never-start').waitFor();assert.equal(await guard.count(),0,'Off: immediate exit from both real cards');
     assert.deepEqual(errors,[]);await ctx.close();console.log('PASS '+[w,h,scale,theme].join('/')+' real signal/mute/zero, storage, ToD back/setup/history, reading-only text, system motion and geometry');
   }
   {

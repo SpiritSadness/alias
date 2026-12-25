@@ -11,9 +11,10 @@ const dest=process.env.UNIFY_DANETKI_SCROLL_EVIDENCE;
 const probe=process.env.UNIFY_DANETKI_SCROLL_PROBE==='1';
 const short=cards.slice().sort((a,b)=>a.story.length-b.story.length)[0];
 const long=cards.slice().sort((a,b)=>b.story.length+b.hints.join('').length-a.story.length-a.hints.join('').length)[0];
+const candle=cards.find(card=>card.title==='Девятый огонёк');assert.ok(candle);
 if(dest)await mkdir(dest,{recursive:true});
 try {
- for(const [w,h,scale,card,extra,top=0,bottom=0] of [[393,873,100,short,false],[393,873,100,long,true],[393,780,100,long,true,24,20],[320,568,100,short,false],[320,568,100,long,true],[320,568,200,long,true],[700,350,100,short,false],[700,350,200,long,true]]){
+ for(const [w,h,scale,card,extra,top=0,bottom=0] of [[393,873,100,candle,true,24,16],[360,800,100,candle,true],[393,873,100,short,false],[393,873,100,long,true],[393,780,100,long,true,24,20],[320,568,100,short,false],[320,568,100,long,true],[320,568,200,long,true],[700,350,100,short,false],[700,350,200,long,true]]){
   const id=[w,h,scale,card.id,extra?'expanded':'ordinary',top,bottom].join('-');
   const ctx=await browser.newContext({viewport:{width:w,height:h},isMobile:true,hasTouch:true,locale:'ru-RU',serviceWorkers:'block',reducedMotion:'reduce'});
   const errors=[];const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
@@ -27,8 +28,8 @@ try {
   await p.evaluate(()=>document.fonts.ready);
   await p.waitForTimeout(100);
   const measure=()=>p.evaluate(()=>{
-   const geom=q=>{const e=document.querySelector(q);const g=e.getBoundingClientRect();return {top:Math.round(g.top),bottom:Math.round(g.bottom),height:Math.round(g.height),content:e.scrollHeight,client:e.clientHeight,overflow:getComputedStyle(e).overflowY,scroll:e.scrollTop}};
-   return {inner:innerHeight,viewport:visualViewport.height,root:document.documentElement.scrollHeight,body:document.body.scrollHeight,windowY:scrollY,shell:geom('.dan-shell'),nav:geom('.dan-nav'),studio:geom('.dan-studio'),paper:geom('.dan-paper'),dossier:geom('.dan-dossier'),hint:geom('[data-action=dan-hint]'),solve:geom('[data-action=dan-solved]'),skip:geom('[data-action=dan-skip]')};
+   const geom=q=>{const e=document.querySelector(q);const g=e.getBoundingClientRect();return {width:Math.round(g.width),top:Math.round(g.top),bottom:Math.round(g.bottom),height:Math.round(g.height),content:e.scrollHeight,client:e.clientHeight,overflow:getComputedStyle(e).overflowY,scroll:e.scrollTop}};
+   return {inner:innerHeight,viewport:visualViewport.height,root:document.documentElement.scrollHeight,body:document.body.scrollHeight,windowY:scrollY,shell:geom('.dan-shell'),nav:geom('.dan-nav'),studio:geom('.dan-studio'),painting:geom('.dan-painting'),paper:geom('.dan-paper'),dossier:geom('.dan-dossier'),hint:geom('[data-action=dan-hint]'),solve:geom('[data-action=dan-solved]'),skip:geom('[data-action=dan-skip]')};
   });
   const snap=async label=>{if(dest)await p.screenshot({path:`${dest}/${id}-${label}.png`});};
   const before=await measure();await snap('ordinary');
@@ -44,6 +45,8 @@ try {
   stable(before);
   const rail=w<h&&scale===100;
   if(!probe&&rail){
+    assert.ok(before.painting.width>=before.dossier.width-2,'Office must fill the scene, not shrink to a miniature '+id);
+    assert.ok(before.painting.height>=(h>=700?120:40),'Reserve real office space '+id);
     assert.ok(before.skip.bottom<=before.dossier.bottom,fail('Action rail not visible',before));
     for(const k of ['hint','solve','skip'])assert.ok(before[k].height>=48,fail('Touch target shrunk',before));
   }
@@ -67,6 +70,7 @@ try {
   if(extra){
    for(let i=0;i<2;i++){await a('dan-hint').click();await p.locator('.dan-hints li').nth(i).waitFor();}
    await p.waitForTimeout(100);const expanded=await measure();stable(expanded);await snap('hints');
+   if(!probe&&rail){assert.equal(expanded.painting.width,before.painting.width,'Clues must not shrink the office');assert.equal(expanded.painting.height,before.painting.height,'Clues must not steal painting space');}
    if(!probe&&rail)for(const k of ['hint','solve','skip'])assert.ok(Math.abs(before[k].top-expanded[k].top)<=1,fail('Action rail jumped: '+k,expanded));
    // Both clues can be reached by scrolling and remain inside the scrollable
    // content. The host modal and solving still work with enlarged text.

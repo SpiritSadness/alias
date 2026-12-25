@@ -145,7 +145,7 @@ test('pairs and versus enforce last-word eligibility and show accurate explainer
   const pairsRoundHtml = renderGameView({ game: pairsFresh, wordPool });
   assert.match(pairsRoundHtml.replace(/\u00a0/g, ' '), new RegExp(`Объяснял\\(а\\): ${pairsFresh.teams[pairsExplainerIdx].name}`));
   assert.match(pairsRoundHtml.replace(/\u00a0/g, ' '), new RegExp(`<h1>${pairsFresh.teams[pairsGuesserIdx].name}</h1>`));
-  assert.match(pairsRoundHtml, /class="review-box alias-review-drawer"><summary>/);
+  assert.match(pairsRoundHtml, /class="review-box alias-review-drawer"><summary aria-expanded="false">/);
 
   assert.doesNotMatch(
     pairsRoundHtml,

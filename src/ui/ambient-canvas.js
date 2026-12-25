@@ -1,4 +1,4 @@
-import { createUnifySceneEngine, paintAliasPath } from './unify-scene.js?v=92';
+import { createUnifySceneEngine, paintAliasPath } from './unify-scene.js?v=95';
 
 /**
  * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:
@@ -831,12 +831,18 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     const r=office?.rect,img=office?.image;
     if(r&&img?.naturalWidth){
       const x=r.x*vW,y=r.y*vH-(1-q)*10*vH/screenH,w=r.w*vW,h=r.h*vH;
-      pxRect(x,y+3,w,h,'#111c1a',target);target.imageSmoothingEnabled=true;target.drawImage(img,x,y,w,h);target.imageSmoothingEnabled=false;
+      pxRect(x,y+3,w,h,'#111c1a',target);
+      // Match the live SVG's centre crop on short screens, never squash it.
+      // The plate contains no rain or steam: those move in the pass below.
+      const scale=Math.max(w/248,h/112),ww=248*scale,hh=112*scale,ox=x+(w-ww)/2,oy=y+(h-hh)/2;
+      target.save();target.beginPath();target.rect(x,y,w,h);target.clip();
+      target.imageSmoothingEnabled=true;target.drawImage(img,ox,oy,ww,hh);target.imageSmoothingEnabled=false;
       if(!reduceMotion()){
         // Existing desk/window positions; tiny local rain and steam only.
-        for(let i=0;i<5;i++){const rx=x+(10+i*12)*w/248,ry=y+(14+(i*11+elapsed*11)%48)*h/112;pxRect(rx,ry,1,2,'rgba(151,175,175,.42)',target);}
-        const sx=x+58*w/248,sy=y+(65-Math.floor((elapsed*3)%6))*h/112;pxRect(sx,sy,1,2,'rgba(210,205,175,.32)',target);
+        for(let i=0;i<5;i++){const rx=ox+(10+i*12)*scale,ry=oy+(14+(i*11+elapsed*11)%48)*scale;pxRect(rx,ry,1,2,'rgba(151,175,175,.42)',target);}
+        const sx=ox+58*scale,sy=oy+(65-Math.floor((elapsed*3)%6))*scale;pxRect(sx,sy,1,2,'rgba(210,205,175,.32)',target);
       }
+      target.restore();
     }
   }
   function step(now) {

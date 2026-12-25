@@ -10,7 +10,9 @@ test('office route preview reads layout without writes or answer; arrival consum
  g.open(preview);assert.equal(writes,1);assert.equal(g.get().card.id,preview.id);assert.equal(g.get().answer,'');
  const p2=g.previewOpen();assert.equal(p2.round.card.id,g.get().card.id);assert.equal(writes,1);
 });
-test('office route image matches the exact decor SVG, not an unrelated room',async()=>{
+test('office route plate matches all settled decor except the two particles animated by canvas',async()=>{
  const view=await readFile(new URL('../src/ui/danetki-view.js',import.meta.url),'utf8');const asset=await readFile(new URL('../assets/danetki-office-route.svg',import.meta.url),'utf8');
- const svg=view.match(/const STUDIO = `([\s\S]*?)`;/)?.[1];assert.ok(svg);assert.equal(asset.trim(),svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
+ const svg=view.match(/const STUDIO = `([\s\S]*?)`;/)?.[1];assert.ok(svg);const plate=svg.replace(/<g class="dan-rain"[^>]*><path [^>]*\/><\/g>/,'').replace(/<path class="dan-steam"[^>]*\/>/,'');
+ assert.notEqual(plate,svg);assert.doesNotMatch(asset,/class="dan-(rain|steam)"/);
+ assert.equal(asset.trim(),plate.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
 });

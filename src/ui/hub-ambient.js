@@ -17,31 +17,59 @@ function ripples(ctx, t, spans, tint) {
   });
 }
 function steam(ctx, t, x, y) {
-  // Above the baked steam, never across the cup or table.
+  // The cup is on the plate; vapour starts at the rim and rises independently.
   for (let i=0;i<2;i++) {
-    const p=cycle(t,.24,i*.48);
-    pixel(ctx,'#c7bac0',x+Math.round(Math.sin(p*4.5)*2),y-Math.floor(p*5),1,2,.34*fade(p));
+    const p=cycle(t,.38,i*.49);
+    pixel(ctx,'#c7bac0',x+Math.round(Math.sin(p*5+i)*1.5),y-1-Math.floor(p*9),1,2,.56*fade(p));
   }
 }
 function warm(ctx,t,rects) {
   rects.forEach(([x,y,w,h],i) =>
     pixel(ctx,'#fff0ad',x,y,w,h,.10+.22*pulse(t,i*.96)));
 }
+// All rain falls along one wind vector. The slope of the two-pixel-wide
+// pixel-art streak agrees with this trajectory (one horizontal pixel per
+// four vertical pixels), rather than moving almost vertically while tilted.
+const rainWind=.25, rainTop=-8;
+export const cafeRainCount=24;
+export function cafeRainParticle(t,i) {
+  const near=i%3===0, length=near?6:4;
+  const ground=near?154+(i*11)%8:146+(i*11)%5;
+  const speed=near?50+(i*5)%9:42+(i*7)%8;
+  const span=ground-rainTop;
+  const travel=t*speed+i*.61803398875*span;
+  const lap=Math.floor(travel/span), distance=travel%span;
+  // The domain extends past the right edge to replenish rain moving left.
+  // The tiny lane offset changes only between falls, while above the screen.
+  const jitter=(((i*97+lap*53)%11)-5)*.5;
+  const xStart=(i+.5)*230/cafeRainCount-4+jitter;
+  return {x:xStart-distance*rainWind,y:rainTop+distance,lap,speed,ground,length,
+    opacity:near?.46:.34};
+}
+function cafeRain(ctx,t) {
+  for(let i=0;i<cafeRainCount;i++){
+    const drop=cafeRainParticle(t,i), x=Math.round(drop.x), y=Math.floor(drop.y);
+    // A distant four-pixel streak needs no extra horizontal pixel; the
+    // longer near streak steps left once after four rows, matching the
+    // wind at native resolution. Clip at
+    // the frame and the wet pavement, like a drop actually hitting the
+    // ground. No visible respawn, alpha pulsing, or lateral teleport.
+    const segment=(color,xx,yy,h,a)=>{
+      const top=Math.max(0,yy), bottom=Math.min(drop.ground,yy+h);
+      if(xx>=0&&xx<180&&bottom>top)pixel(ctx,color,xx,top,1,bottom-top,a);
+    };
+    segment('#adbbcc',x,y,4,drop.opacity);
+    if(drop.length>4)segment('#a6b6c8',x-1,y+4,drop.length-4,drop.opacity*.7);
+  }
+}
 const scenes = {
   cabin(ctx,t) {
     ripples(ctx,t,[[16,107,21],[49,110,23],[79,107,19]],'#b7d1cd');
     warm(ctx,t,[[150,56,10,1],[153,58,5,2]]);
-    steam(ctx,t,36,128);
+    steam(ctx,t,36,132);
   },
   cafe(ctx,t) {
-    // All rain remains on the exterior, away from the façade, lamp and bench.
-    const zones=[[3,76,26,47],[44,76,37,43],[45,119,35,18],[101,73,71,2]];
-    for(let i=0;i<12;i++){
-      const [x,y,w,h]=zones[i%zones.length],p=cycle(t,.32+(i%3)*.035,i*.173);
-      const xx=x+((i*17+3)%(w-3)), yy=y+Math.floor(p*h);
-      pixel(ctx,'#9bb2c6',xx,yy,1,2,.42*fade(p));
-      pixel(ctx,'#9bb2c6',xx-1,yy+2,1,1,.28*fade(p));
-    }
+    cafeRain(ctx,t);
     warm(ctx,t,[[36,96,3,3]]);
     ripples(ctx,t,[[115,154,12],[137,160,20],[151,169,18]],'#c8a9a0');
   },
@@ -58,7 +86,7 @@ const scenes = {
     const bulbs=[22,44,145,160].map(x=>[x,59+Math.round(10*Math.sin(Math.PI*(x-12)/157)),1,2]);
     warm(ctx,t,bulbs);
     ripples(ctx,t,[[66,122,16],[91,123,17]],'#dab9a2');
-    steam(ctx,t,107,133);
+    steam(ctx,t,107,137);
   },
   winterVillage(ctx,t) {
     // Snow above rooftops, away from the wordmark and navigation.
@@ -89,27 +117,39 @@ export function createHubAmbient(layer) {
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   layer.append(canvas);
-  let timer=null,elapsed=0,last=0;
+  let timer=null,frameScheduled=false,elapsed=0,last=0;
   const allowed=()=>root.dataset.startup==='ready' && !layer.hidden &&
     layer.dataset.artReady==='decoded' && !img.hidden && !!scenes[layer.dataset.scene] &&
     !doc.hidden && !media.matches && root.dataset.calmMotion!=='true';
   function stop(){
-    if(timer!==null)win.clearTimeout(timer);
+    if(timer!==null){
+      if(frameScheduled)win.cancelAnimationFrame(timer);
+      else win.clearTimeout(timer);
+    }
     timer=null;canvas.hidden=true;
   }
-  function tick(){
+  function schedule(){
+    frameScheduled=layer.dataset.scene==='cafe';
+    timer=frameScheduled?win.requestAnimationFrame(()=>tick()):win.setTimeout(()=>tick(),84);
+  }
+  function tick(force=false){
     timer=null;
     if(!allowed()){stop();return;}
     const now=win.performance.now();
+    // Match the rain to display refresh (about 60Hz on a 60Hz screen;
+    // skip excess frames on fast displays). A logical pixel moves about
+    // one step per frame instead of making a two/three-pixel jump at 25Hz.
+    // Other paintings retain their original 84ms timer.
+    if(!force&&layer.dataset.scene==='cafe'&&now-last<14){schedule();return;}
     elapsed+=Math.min(.2,Math.max(0,(now-last)/1000));
     last=now;
     drawHubAmbient(ctx,layer.dataset.scene,elapsed);
-    timer=win.setTimeout(tick,84);
+    schedule();
   }
   function sync(){
     if(!allowed()){stop();return;}
     if(timer!==null)return;
-    canvas.hidden=false;last=win.performance.now();tick();
+    canvas.hidden=false;last=win.performance.now();tick(true);
   }
   const observer=new win.MutationObserver(sync);
   observer.observe(layer,{attributes:true,attributeFilter:['hidden','data-scene','data-art-ready']});

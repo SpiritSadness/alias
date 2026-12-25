@@ -5420,26 +5420,24 @@ html.roster-open #hub-backdrop :is(img,canvas){object-position:50% var(--roster-
   border:0; border-top:1px solid rgba(120,59,24,.34); background:none; position:relative;
 }
 .alias-review-drawer>summary {
-  display:grid; place-items:center; min-height:48px; width:100%; margin:0; padding:8px 10px;
+  display:flex; justify-content:center; align-items:center; gap:8px; min-height:48px; width:100%; margin:0; padding:8px 10px;
   border:2px solid rgba(120,59,24,.64); background:var(--parchment-muted); color:var(--wood-dark);
   font-size:14px; line-height:1.28; list-style:none; cursor:pointer;
 }
+.alias-review-drawer>summary { scroll-margin-block-end:max(6px,env(safe-area-inset-bottom,0px)); }
 .alias-review-drawer>summary::-webkit-details-marker { display:none; }
-.alias-review-drawer :is(.review-open-label,.review-close-label) {
-  display:flex; justify-content:center; align-items:center; gap:8px; max-width:100%; overflow-wrap:anywhere;
-}
-.alias-review-drawer .review-cue { font-family:var(--font-body); font-size:18px; font-weight:700; margin-inline-start:auto; }
-.alias-review-drawer>summary .review-open-label { width:100%; }
-.alias-review-drawer>summary .review-open-label>span:nth-child(2) { flex:1; text-align:center; }
+.alias-review-drawer>summary .px-icon { width:16px; height:16px; flex:none; }
+.alias-review-drawer :is(.review-open-label,.review-close-label) { min-width:0; overflow-wrap:break-word; }
 .alias-review-drawer:not([open]) .review-close-label,.alias-review-drawer[open] .review-open-label { display:none; }
 .alias-results-layout .alias-review-drawer[open] { min-height:0; padding-bottom:56px; }
 .alias-review-drawer[open]>summary { position:absolute; z-index:1; bottom:0; min-height:48px; }
+.alias-results-layout .alias-review-drawer[open][data-toggle-position=top]{padding-bottom:0;}
+.alias-review-drawer[open][data-toggle-position=top]>summary{position:static;margin-bottom:8px;}
 .alias-review-content {
   position:relative; max-height:min(34dvh,300px); overflow:auto; overscroll-behavior:contain;
   min-width:0; padding:4px 2px 6px; border:0; background:transparent; color:var(--wood-dark);
   text-align:left; scrollbar-color:rgba(120,59,24,.56) transparent;
 }
-.alias-review-content .alias-review-note { margin:0 0 10px; font-size:13px; line-height:1.35; color:var(--ink-muted); }
 .alias-review-content .word-review-list { max-height:none; overflow:visible; margin:0 0 8px; }
 .alias-review-content .word-review-group,.alias-review-content .word-review-chip { max-width:100%; white-space:normal; overflow-wrap:anywhere; min-width:0; }
 .alias-review-content .word-review-group .word-review-chip { flex:1; min-width:48px; }
@@ -5740,3 +5738,24 @@ dialog.never-narrator-dialog {
 }
 .custom-deck-dialog .tod-custom-item-text {min-inline-size:0;word-break:normal;overflow-wrap:break-word;text-wrap:pretty}
 .custom-deck-dialog :is(h3,.custom-deck-lead){word-break:normal;overflow-wrap:break-word;text-wrap:balance}
+
+/* Rules reserve one medium-height card for either preset. The selector and
+   bottom actions are outside the scroller: expanded options cannot move them,
+   while a short preset leaves more of the scenery than a full-height board. */
+.setup-wizard > .board-wrap.is-rules { flex:0 1 490px; }
+.setup-wizard .is-rules .wizard-panel { flex:1 1 0; }
+.setup-wizard .rules-mode-rail { flex:none; min-width:0; }
+.setup-wizard .rules-mode-rail .mode-grid { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:8px; }
+.setup-wizard .rules-mode-rail .mode-card { min-width:0; min-height:48px; }
+.setup-wizard .is-rules .wizard-scroll { flex:1 1 0; }
+.setup-wizard .is-rules:has([data-action=set-mode][data-value=classic].active) .wizard-scroll {
+  display:flex; flex-direction:column; justify-content:safe center;
+}
+@media (orientation:landscape) and (max-height:420px) {
+  .setup-wizard .rules-mode-rail { display:grid; grid-template-columns:minmax(5.5rem,1fr) minmax(0,3fr); align-items:center; gap:5px; }
+  .setup-wizard .rules-mode-rail .setup-section-title { display:block; margin:0; font-size:.95rem; }
+  .setup-wizard .rules-mode-rail .setup-section-title small { display:block; }
+}
+.app-shell.setup-very-short:has(>.setup-wizard) .setup-wizard > .board-wrap.is-rules { flex:none; }
+.app-shell.setup-very-short:has(>.setup-wizard) .is-rules .wizard-panel { flex:none; }
+.app-shell.setup-very-short:has(>.setup-wizard) .is-rules .wizard-scroll { flex:none; }

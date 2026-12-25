@@ -100,7 +100,9 @@ try {
             await hit('tod-back-setup');const guard=p.locator('#unfinished-task-dialog[open]');await guard.waitFor();
             await guard.getByRole('button',{name:'Остаться',exact:true}).tap();await guard.waitFor({state:'hidden'});assert.equal(await p.locator('.tod-prompt-text').innerText(),before);
             await hit('tod-back-setup');await guard.waitFor();await guard.getByRole('button',{name:'Выйти',exact:true}).tap();
-          }else await hit('never-back-setup');
+          }else {
+            await hit('never-back-setup');await p.locator('#unfinished-task-dialog[open] [value=leave]').tap();
+          }
           await a(game==='tod'?'tod-start-table':'never-start').waitFor();await sample('back-setup');await hit('back-unify');await a('open-'+game).waitFor();
         }else{
           await p.locator('#dan-case-title').waitFor();

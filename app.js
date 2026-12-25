@@ -3,8 +3,8 @@ import { MENU_MUSIC_TRACKS } from './src/services/menu-music-tracks.js?v=93';
 import { finishStartup } from './startup.js?v=90';
 import { DANETKI_CARDS } from './src/data/danetki-cards.js?v=86';
 import { createDanetki,DANETKI_KEY } from './src/services/danetki.js?v=92';
-import { renderDanetkiView } from './src/ui/danetki-view.js?v=93';
-import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=93';
+import { renderDanetkiView } from './src/ui/danetki-view.js?v=95';
+import { FEATURE_PAGES, askBeforeLeave } from './src/ui/settings-features.js?v=95';
 import { readHistoryFile } from './history.js?v=82';
 import { createAliasFamilyGuard } from './src/services/family-policy.js?v=82';
 import { PACKS, WORDS } from './words.js?v=82';
@@ -44,9 +44,9 @@ import { CONTENT_RESET_KEY, createContentProvider } from './src/services/content
 import { createEntitlementService } from './src/services/entitlements.js?v=87';
 import { createWakeLockManager } from './src/services/wake-lock.js?v=82';
 import { bindNativeBackButton } from './src/services/native-bridge.js?v=82';
-import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=93';
+import { createPartyGamesController, COMPANY_PLAYERS_STORAGE_KEY } from './src/controllers/party-games-controller.js?v=95';
 import { handleSystemAction } from './src/controllers/app-system-actions.js?v=93';
-import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=93';
+import { handleAliasAction } from './src/controllers/alias-game-actions.js?v=95';
 import { findGameByOpenAction, resolveWorldPosForView } from './src/games/registry.js?v=92';
 import { createActionRunner } from './src/services/action-queue.js?v=82';
 import { installGlobalDiagnostics, recordDiagnostic } from './src/services/diagnostics.js?v=82';
@@ -54,24 +54,24 @@ import { createGameStore } from './src/services/game-store.js?v=93';
 import {
   handleSetupInput, handleSetupChange,
   applyCompanyToAliasDraft, hasOnlyGenericAliasPlayers
-} from './src/controllers/setup-actions.js?v=93';
+} from './src/controllers/setup-actions.js?v=95';
 import { esc, renderDefinitionDialogShell, renderInfoDialogShell } from './src/ui/dom.js?v=93';
 import { renderHomeView } from './src/ui/home-view.js?v=93';
 import { renderStatsView } from './src/ui/stats-view.js?v=93';
 import { renderWordsView } from './src/ui/words-view.js?v=93';
-import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=93';
+import { renderSetupView, setupSummaryDetails } from './src/ui/setup-view.js?v=95';
 import {
   renderGameView, renderStaleView, updateTimerDom,
   getRenderSignature, patchPlayingDom, currentStreak,
   COUNTDOWN_RING_CIRCUMFERENCE, countdownCue
-} from './src/ui/game-view.js?v=93';
+} from './src/ui/game-view.js?v=95';
 import {
   SETTINGS_TITLES, renderUnifyHubView, renderTodSetupView, renderTodPlayView,
   renderNeverSetupView, renderNeverPlayView
-} from './src/ui/unify-view.js?v=93';
+} from './src/ui/unify-view.js?v=95';
 import { getScreenScrollKey, captureUiViewport, restoreUiViewport } from './src/ui/scroll-preserve.js?v=93';
 import { openDefinitionDialog } from './src/ui/dialogs.js?v=93';
-import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=92';
+import { createWinterCanvas } from './src/ui/ambient-canvas.js?v=95';
 import {
   triggerHaptic, animateScreenEnter,
   animateWordFlyOut, spawnScorePopup, bind3dTilt, animateScoreBars
@@ -79,7 +79,7 @@ import {
 import { bindWordDeckSwipe } from './src/ui/deck-controller.js?v=83';
 
 import { chooseHubScene } from './src/services/hub-scenery.js?v=87';
-import { createHubBackdrop } from './src/ui/hub-backdrop.js?v=90';
+import { createHubBackdrop } from './src/ui/hub-backdrop.js?v=95';
 
 const ALIAS_WORD_COUNT = WORDS.filter(isAliasWord).length;
 const root = document.querySelector('#app');
@@ -319,6 +319,7 @@ function finishSceneImmediately({reveal=false}={}){
   if(animate)sceneArrivalTimer=setTimeout(clearSceneArrival,fastArrival?100:160);
 }
 function commitScene(nextView,targetPos,beforeArrive,preview=null){
+  if(view==='tod-play'&&nextView!=='tod-play')partyController.leaveTodTurn();
   if(nextView==='danetki'&&view!=='danetki')danetki.open(preview);
   if(view==='danetki'&&nextView!=='danetki')danetki.close();
   if(typeof beforeArrive==='function')beforeArrive();
@@ -1023,16 +1024,20 @@ const aliasActionState = {
 };
 
 function guardUnfinished(target,leave) {
-  if(view!=='tod-play' || target==='tod-play' || !appSettings.get().guardExit) return false;
-  const {tod}=partyController.getRenderState();
-  if(!['truth','dare','fant'].includes(tod.promptKind)) return false;
-  return askBeforeLeave(root,leave,tod.timerRunning);
+  if(view===target || !appSettings.get().guardExit) return false;
+  // Alias pauses and persists its turn; Danetki persists the case and clues.
+  // Never store personal answers just to make exiting the screen reversible.
+  const {tod,never}=partyController;
+  if(view==='tod-play' && ['truth','dare','fant'].includes(tod.promptKind))
+    return askBeforeLeave(root,leave,tod.timerRunning ? 'timer' : 'task');
+  if(view==='never-play' && never.cardId) return askBeforeLeave(root,leave,'card');
+  return false;
 }
 
 async function handleAction(action, button, confirmedLeave=false) {
   if(sceneArrival)return;
   if(document.documentElement.dataset.startup!=='ready')return;
-  if(!confirmedLeave && ['tod-back-setup','back-unify'].includes(action) &&
+  if(!confirmedLeave && ['tod-back-setup','never-back-setup','back-unify'].includes(action) &&
     guardUnfinished(action,()=>handleAction(action,button,true))) return;
   const settingsDialog = button?.closest?.('#unify-settings-dialog[open]');
   if (settingsDialog && action === 'settings-section') {
@@ -1275,6 +1280,24 @@ root.addEventListener('cancel', event => {
 }, true);
 
 root.addEventListener('toggle', event => {
+  if (event.target.matches?.('details.alias-review-drawer')) {
+    const drawer=event.target,summary=drawer.querySelector('summary');
+    summary?.setAttribute('aria-expanded', String(drawer.open));
+    // Keep the established bottom control when it fits. On a constrained
+    // result card use the disclosure as a header above the scrollable words.
+    if (!drawer.open) delete drawer.dataset.togglePosition;
+    else if (summary) requestAnimationFrame(() => {
+      if (!drawer.isConnected || !drawer.open) return;
+      const lowerEdge=()=>window.visualViewport ? visualViewport.offsetTop+visualViewport.height : innerHeight;
+      if(summary.getBoundingClientRect().bottom+6<=lowerEdge()) return;
+      drawer.dataset.togglePosition='top';
+      requestAnimationFrame(()=>{
+        if(!drawer.isConnected || !drawer.open)return;
+        const box=summary.getBoundingClientRect();
+        if(box.bottom+6>lowerEdge() || box.top<0)summary.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      });
+    });
+  }
   if (event.target.id === 'rules-more') {
     draft.rulesExpanded = event.target.open;
     store.persistUi();
@@ -1578,7 +1601,8 @@ async function init() {
       if (dest.x !== src.x || dest.y !== src.y || targetView==='danetki' || view==='danetki') {
         transitionWorldTo(targetView);
       } else {
-        partyController.stopWheelSpin();
+        if(view==='tod-play' && targetView!=='tod-play') partyController.leaveTodTurn();
+        else partyController.stopWheelSpin();
         view = targetView;
         render(true);
       }

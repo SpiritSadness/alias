@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawHubAmbient} from '../src/ui/hub-ambient.js';
+import {drawHubAmbient,cafeRainCount,cafeRainParticle} from '../src/ui/hub-ambient.js';
 const scenes=['cabin','cafe','campfire','veranda','winterVillage'];
 function frame(scene,t) {
  const marks=[];
@@ -8,7 +8,9 @@ function frame(scene,t) {
  drawHubAmbient(ctx,scene,t);
  for(const [x,y,w,h,color,a] of marks){
   assert.ok(x>=0&&y>=0&&x+w<=180&&y+h<=380,scene);
-  assert.ok(y>=72 || x+w<50 || x>130,'Wordmark exclusion: '+scene);
+  // The café rain spans the sky behind the HTML wordmark, not a cutout.
+  if(scene!=='cafe')assert.ok(y>=72 || x+w<50 || x>130,'Wordmark exclusion: '+scene);
+  else assert.ok(a<=.58,'Rain must remain a translucent detail');
   assert.ok(w*h<=18&&a>=0&&a<=1,scene);
  }
  assert.equal(ctx.globalAlpha,1);
@@ -21,7 +23,53 @@ test('all five hub paintings have distinct, deterministic localized movement',()
   assert.deepEqual(frame(scene,.5),frame(scene,.5));
   const frames=Array.from({length:61},(_,i)=>frame(scene,i/12));
   assert.ok(new Set(frames.map(JSON.stringify)).size>40,scene);
-  assert.ok(frames.every(m=>m.length<=30&&m.length>0),scene);
+  assert.ok(frames.every(m=>m.length<=(scene==='cafe'?52:30)&&m.length>0),scene);
  }
 });
 test('unknown/fallback painting has no localized overlay',()=>assert.deepEqual(frame('unknown',2),[]));
+
+test('each rain drop falls with a fixed vector and respawns outside the sky',()=>{
+ assert.equal(cafeRainCount,24);
+ for(let i=0;i<cafeRainCount;i++){
+   const track=Array.from({length:721},(_,n)=>cafeRainParticle(n/60,i));
+   assert.ok(Math.min(...track.map(m=>m.y))<-6,'drop born inside frame');
+   assert.ok(Math.max(...track.map(m=>m.y))>140,'drop does not reach the pavement');
+   let lastGrid=null, stationary=0;
+   for(let j=1;j<track.length;j++){
+     const [a,b]=[track[j-1],track[j]];
+     assert.equal(a.length,b.length);assert.equal(a.opacity,b.opacity);
+     if(a.lap!==b.lap){
+       assert.ok(a.y>=a.ground-a.speed/60-1&&b.y+b.length<0,'visible respawn of '+i);
+       stationary=0;lastGrid=null;continue;
+     }
+     const dy=b.y-a.y,dx=b.x-a.x;
+     assert.ok(Math.abs(dy-a.speed/60)<1e-8,'nonconstant vertical speed '+i);
+     assert.ok(Math.abs(dx+.25*dy)<1e-8,'inconsistent wind direction '+i);
+     assert.ok(dy>0&&dy<=1,'excessive pixel travel '+i);
+     const grid=Math.floor(b.y);
+     stationary=grid===lastGrid?stationary+1:0;lastGrid=grid;
+     assert.ok(stationary<2,'pixel stuck for more than two display frames');
+   }
+ }
+});
+// A moving canvas is not enough: the previous implementation animated each
+// drop but left a 52px-wide empty center. Cover every column at every height
+// across several full cycles; period and phase are not tied to wall-clock.
+test('cafe rain covers the entire exposed sky and air column over time',()=>{
+ const coverage=Array.from({length:10},()=>Array(12).fill(0));
+ for(let tick=0;tick<=300;tick++){
+   const drops=frame('cafe',tick*.04).filter(mark=>['#adbbcc','#a6b6c8'].includes(mark[4]));
+   const seen=new Set();
+   for(const [x,y,w,h,color,a] of drops){
+     if(a>=.14)for(let yy=y;yy<Math.min(y+h,150);yy++)seen.add(Math.floor(yy/15)*12+Math.floor(x/15));
+   }
+   for(const cell of seen)coverage[Math.floor(cell/12)][cell%12]++;
+ }
+ for(const row of coverage){
+   const mean=row.reduce((a,b)=>a+b)/row.length;
+   assert.ok(mean>40,'Rain contrast/amount is too low');
+   assert.ok(Math.min(...row)>=.07*301,'A rain cell remains empty for too long: '+row.join(','));
+   assert.ok(Math.min(...row)>=.52*mean,'Gap in the rain at this height: '+row.join(','));
+   assert.ok(Math.max(...row)<=1.65*mean,'Rain concentrated in only a few lanes: '+row.join(','));
+ }
+});

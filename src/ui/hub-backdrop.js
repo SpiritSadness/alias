@@ -1,4 +1,4 @@
-import { createHubAmbient } from './hub-ambient.js?v=90';
+import { createHubAmbient } from './hub-ambient.js?v=95';
 // These literal paths are packed with the app and integrity-pinned by the SW.
 const scenes = Object.freeze({
   cabin: './assets/hub/hub-01-dom-v2.webp',

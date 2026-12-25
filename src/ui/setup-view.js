@@ -4,7 +4,7 @@ import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=82';
 import { SETUP_STEPS } from '../engine/game-state.js?v=93';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
 import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=93';
-import { renderCompanyModal } from './unify-view.js?v=93';
+import { renderCompanyModal } from './unify-view.js?v=95';
 
 export function categoryLabel(draft) {
   const selected = selectedCategories(draft);
@@ -111,6 +111,21 @@ function setupPlayersTab(draft, unifyPlayers = []) {
     ${addBtn}`;
 }
 
+function setupRulesModeBar(draft) {
+  const custom = draft.mode === 'custom';
+  const classicSubtitle = playStyle(draft) === 'teams'
+    ? '60\u00a0сек · −1\u00a0пропуск · перехваты'
+    : '60\u00a0сек · −1\u00a0пропуск · до\u00a030\u00a0оч.';
+  return `<div class="mode-grid" role="group" aria-label="Правила игры">
+      <button class="mode-card ${!custom ? 'active' : ''}" type="button" data-action="set-mode" data-value="classic" aria-pressed="${!custom}">
+        <strong>Классика</strong><small>${classicSubtitle}</small>
+      </button>
+      <button class="mode-card ${custom ? 'active' : ''}" type="button" data-action="set-mode" data-value="custom" aria-pressed="${custom}">
+        <strong>Свои правила</strong><small>Время, очки и штраф</small>
+      </button>
+    </div>`;
+}
+
 function setupRulesTab(draft) {
   const custom = draft.mode === 'custom';
   const timerField = draft.timerMode === 'round' ? 'round-seconds' : 'word-seconds';
@@ -118,20 +133,10 @@ function setupRulesTab(draft) {
   const timerPresets = draft.timerMode === 'round' ? [45, 60, 90, 120] : [15, 30, 45, 60];
 
   const style = playStyle(draft);
-  const classicSubtitle = style === 'teams'
-    ? '60\u00a0сек · −1\u00a0пропуск · перехваты'
-    : '60\u00a0сек · −1\u00a0пропуск · до\u00a030\u00a0оч.';
   const partyCadence = custom ? normalizePartyMode(draft.partyMode) : 'off';
   const showStealToggle = custom && style === 'teams' && draft.scoreMode === 'target';
 
-  return `<div class="mode-grid">
-      <button class="mode-card ${!custom ? 'active' : ''}" type="button" data-action="set-mode" data-value="classic" aria-pressed="${!custom}">
-        <strong>Классика</strong><small>${classicSubtitle}</small>
-      </button>
-      <button class="mode-card ${custom ? 'active' : ''}" type="button" data-action="set-mode" data-value="custom" aria-pressed="${custom}">
-        <strong>Свои правила</strong><small>Время, очки и штраф</small>
-      </button>
-    </div>
+  return `
     ${custom ? `<div class="wizard-option"><span class="field-label">Таймер</span><div class="segmented"><button type="button" class="${draft.timerMode === 'round' ? 'active' : ''}" data-action="set-timer-mode" data-value="round" aria-pressed="${draft.timerMode === 'round'}">На ход</button><button type="button" class="${draft.timerMode === 'word' ? 'active' : ''}" data-action="set-timer-mode" data-value="word" aria-pressed="${draft.timerMode === 'word'}">На слово</button></div></div>
       <div class="wizard-option"><span class="field-label">Победа</span><div class="segmented"><button type="button" class="${draft.scoreMode === 'round' ? 'active' : ''}" data-action="set-score-mode" data-value="round" aria-pressed="${draft.scoreMode === 'round'}">По раундам</button><button type="button" class="${draft.scoreMode === 'target' ? 'active' : ''}" data-action="set-score-mode" data-value="target" aria-pressed="${draft.scoreMode === 'target'}">До очков</button></div></div>` : ''}
     <div class="field-grid">
@@ -185,16 +190,19 @@ export function renderSetupView({ draft, wordPool, unifyPlayers = [], companyPla
       : setupWordsTab(draft, wordPool, { isOnline });
 
   return `${renderHeader('setup', 'Новая игра')}<main class="setup-wizard">
-    <div class="board-wrap${step === 0 ? ' is-participants' : ''}">
+    <div class="board-wrap${step === 0 ? ' is-participants' : step === 1 ? ' is-rules' : ''}">
       <section class="sd-panel wizard-panel">
         ${PIXEL_SNOW_CAP}
         <div class="holly-tr">${HOLLY_SVG}</div>
         ${step === 0 ? `<div class="participants-format-rail">
           <h2 class="setup-section-title">${SETUP_STEPS[step]}<small aria-hidden="true">${step + 1}&nbsp;/&nbsp;${SETUP_STEPS.length}</small></h2>
           ${setupPlayStyleBar(draft)}
+        </div>` : step === 1 ? `<div class="rules-mode-rail">
+          <h2 class="setup-section-title">${SETUP_STEPS[step]}<small aria-hidden="true">${step + 1}&nbsp;/&nbsp;${SETUP_STEPS.length}</small></h2>
+          ${setupRulesModeBar(draft)}
         </div>` : ''}
         <div class="wizard-scroll">
-          ${step !== 0 ? `<h2 class="setup-section-title">${SETUP_STEPS[step]}<small aria-hidden="true">${step + 1}&nbsp;/&nbsp;${SETUP_STEPS.length}</small></h2>` : ''}
+          ${step === 2 ? `<h2 class="setup-section-title">${SETUP_STEPS[step]}<small aria-hidden="true">${step + 1}&nbsp;/&nbsp;${SETUP_STEPS.length}</small></h2>` : ''}
           <div class="wizard-content">${content}</div>
           <div id="setup-error" tabindex="-1"></div>
         </div>

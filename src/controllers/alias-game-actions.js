@@ -18,7 +18,7 @@ import {
   getSeen, exportSeen, importSeen, deleteMatchHistoryEntry, clearMatchHistory
 } from '../../storage.js?v=93';
 import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=93';
-import { handleSetupAction } from './setup-actions.js?v=93';
+import { handleSetupAction } from './setup-actions.js?v=95';
 
 /**
  * Alias game lifecycle, setup wizard, dictionary, history, and stats actions.

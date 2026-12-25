@@ -79,6 +79,14 @@ try{
     await p.waitForFunction(()=>!document.querySelector('#app').inert&&!document.body.classList.contains('scene-switching'));
     await p.waitForTimeout(32);
     if(dest&&mode==='normal'&&w===393)await p.screenshot({path:dest+'/'+action+'-'+currentAction+'-6.png'});
+    if(mode!=='normal'&&direction==='enter'&&route==='tod'){
+      // A stopped decorative clock must not continue ticking after arrival
+      // while the actual game's timer remains independent of visual settings.
+      await p.waitForTimeout(300);
+      const sample=()=>p.locator('#winter-canvas').evaluate(canvas=>canvas.toDataURL());
+      const still=await sample();
+      for(let j=0;j<3;j++){await p.waitForTimeout(330);assert.equal((await sample())===still,true,'Decorative clock moved in '+mode);}
+    }
     if(animated&&direction==='enter'&&['tod','never'].includes(route)){
       // Regression: ending parent fade used to restart the nested CSS
       // entrance, exposing the game background again after controls arrived.

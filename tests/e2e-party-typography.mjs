@@ -146,7 +146,7 @@ try{
   }
   await checkLongPrompt('never-reading');await matrix('never',neverText);
   await hit('never-hands-inc');await hit('never-pick-victim');await sample('never-narrator','#never-narrator-dialog[open]');await hit('never-narrator-toggle');await hit('never-narrator-confirm');
-  await checkLongPrompt('never-result');await hit('never-back-setup');await hit('back-unify');
+  await checkLongPrompt('never-result');await hit('never-back-setup');await p.locator('#unfinished-task-dialog[open] [value=leave]').tap();await hit('back-unify');
   await hit('open-danetki');await p.locator('#dan-case-title').waitFor();
   await sample('dan-reading','.dan-shell');await hit('dan-hint');await p.locator('.dan-hints li').nth(0).waitFor();await hit('dan-hint');await p.locator('.dan-hints li').nth(1).waitFor();await sample('dan-hints','.dan-shell');
   await hit('dan-rules');await p.locator('#dan-dialog details summary').tap();await sample('dan-rules','#dan-dialog[open]');await close();

@@ -34,7 +34,7 @@
     "test:scenery": "node tests/e2e-hub-scenery.mjs",
     "test:viewport": "node tests/e2e-v87-viewport.mjs",
     "test:guides": "node tests/e2e-guides.mjs && node tests/e2e-copy-ui.mjs",
-    "test:alias-format": "node tests/e2e-alias-format-stable.mjs",
+    "test:alias-format": "node tests/e2e-alias-format-stable.mjs && node tests/e2e-alias-rule-rail.mjs",
     "test:alias-play-results": "node tests/e2e-alias-play-results.mjs",
     "test:never-narrator": "node tests/e2e-never-narrator.mjs",
     "test:header-contract": "node tests/e2e-game-header-contract.mjs",

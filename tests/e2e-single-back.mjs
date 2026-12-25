@@ -61,7 +61,12 @@ try {
         await back();await guard.waitFor({state:'hidden'});assert.equal(await page.locator('.tod-prompt-text').innerText(),text);
         await tap('tod-back-setup');await guard.waitFor();await guard.getByRole('button',{name:'Выйти'}).tap();
       }else if(before)await tap(game+'-back-setup');
-      else await back();
+      else {
+        const card=await page.locator('.tod-prompt-text').innerText();await tap('never-hands-inc');await back();
+        const guard=page.locator('#unfinished-task-dialog[open]');await guard.waitFor();await back();await guard.waitFor({state:'hidden'});
+        assert.equal(await page.locator('.tod-prompt-text').innerText(),card);assert.equal(await page.locator('#never-hands-val').innerText(),'1');
+        await back();await guard.getByRole('button',{name:'Выйти'}).tap();
+      }
       await a(start).waitFor();if(before)await tap('back-unify');else await back();
       await a('open-'+game).waitFor();
     }
