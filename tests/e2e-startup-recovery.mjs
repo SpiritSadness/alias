@@ -16,13 +16,23 @@ try {
   const sw=await fs.readFile(worker,'utf8');
   const needle='    if(navigation){';
   assert.ok(sw.includes(needle));
-  const injected=`    if(!navigation&&u.pathname.endsWith('/app.js')&&requested===VERSION){
+  // The graph uses immutable per-resource URLs: a CSS-only release can keep
+  // its previously verified app module URL. Fault the exact URL imported by
+  // the shipped entry and require it to be present in this worker's file kit.
+  const entry=await fs.readFile(path.join(tmp,'entry.js'),'utf8');
+  const imports=[...entry.matchAll(/import\(['"](\.\/app\.js\?v=\d+)['"]\)/g)].map(m=>m[1]);
+  assert.equal(imports.length,1,'expected one shipped main module import');
+  const listed=sw.match(/const FILES = \[([\s\S]*?)\];/)[1];
+  assert.ok([...listed.matchAll(/'([^']+)'/g)].some(m=>m[1]===imports[0]),'entry and worker must agree on exact app URL');
+  const injected=`    if(!navigation&&u.href===new URL(${JSON.stringify(imports[0])},scope).href){
       const qa=await caches.open('qa-boot-fault');
       const key=new URL('.qa-boot-fault',scope);
       const data=await qa.match(key);
       if(data){
         const fault=await data.json();
         if(fault.count>0){
+          const counter=new URL('.qa-boot-fault-count',scope),seen=await qa.match(counter);
+          await qa.put(counter,new Response(String(Number(seen?await seen.text():0)+1)));
           if(fault.count===1)await qa.delete(key);
           else await qa.put(key,new Response(JSON.stringify({...fault,count:fault.count-1})));
           if(fault.incomplete)await (await caches.open(CACHE)).delete(new URL(FILES.find(f=>f.startsWith('./preferences.js?v=')),scope));
@@ -83,7 +93,7 @@ try {
     ['wrong generation',{count:1,wrong:true},'error',1],
     ['incomplete kit',{count:1,incomplete:true},'error',1]
   ]){
-    await p.evaluate(async fault=>{const cache=await caches.open('qa-boot-fault');await cache.put(new URL('.qa-boot-fault',location.origin),new Response(JSON.stringify(fault)));},fault);
+    await p.evaluate(async fault=>{const cache=await caches.open('qa-boot-fault');await cache.delete(new URL('.qa-boot-fault-count',location.origin));await cache.put(new URL('.qa-boot-fault',location.origin),new Response(JSON.stringify(fault)));},fault);
     const cold=await c.newPage(),navs=[];
     cold.on('response',r=>{if(r.request().isNavigationRequest()&&r.url()===url)navs.push([r.status(),r.fromServiceWorker()]);});
     await cold.goto(url,{waitUntil:'domcontentloaded'});
@@ -91,6 +101,8 @@ try {
     await cold.waitForFunction(expected=>document.documentElement.dataset.startup===expected,expected,{polling:100,timeout:16000});
     if(expected==='ready')await cold.locator('[data-action=resume-timer]').waitFor();
     await cold.waitForTimeout(300);
+    const injectedCount=await p.evaluate(async()=>{const q=await caches.open('qa-boot-fault'),r=await q.match(new URL('.qa-boot-fault-count',location.origin));return r?Number(await r.text()):0;});
+    assert.equal(injectedCount,fault.count,name+': every requested network fault reached the actual module');
     assert.deepEqual(navs,Array.from({length:count},()=>[200,true]),name);
     assert.equal(await cold.evaluate(()=>Number(sessionStorage.getItem('qa-loads'))),count,name+' reload limit');
     assert.equal(await cold.locator('meta[name=unify-build]').getAttribute('content'),sw.match(/unify-static-v(\d+)/)[1]);
