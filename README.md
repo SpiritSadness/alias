@@ -9,7 +9,7 @@
 <p align="center">
   <a href="docs/updates.md">Что нового</a> ·
   <a href="release-kit/showcase/README.md">Все игровые экраны</a>
-  <br><sub>2.0 — зимний кандидат для Android-тестирования. Кнопка открывает действующую опубликованную веб-версию.</sub>
+  <br><sub>2.1 — музыка и удобство зимних посиделок; кандидат для Android-тестирования. Кнопка открывает действующую опубликованную веб-версию.</sub>
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/SpiritSadness/alias/actions/workflows/android-build.yml?query=branch%3Amain"><img src="https://github.com/SpiritSadness/alias/actions/workflows/android-build.yml/badge.svg?branch=main&event=push" alt="Статус автоматической проверки основной ветки"></a>
-  <br><sub>Веб v97 · Android 2.0 кандидат для тестирования, не магазин.</sub>
+  <br><sub>Веб v98 · Android 2.1 кандидат для тестирования, не магазин.</sub>
 </p>
 
 ## Зимние посиделки
@@ -29,7 +29,7 @@
   <a href="release-kit/showcase/01-hub.png"><img src="release-kit/showcase/01-hub.png" width="286" alt="Зимнее главное меню, первые игры и кнопка общей компании"></a>
 </p>
 
-[Посмотреть остальные плитки](release-kit/showcase/02-hub-more.png) · [Что изменилось в 2.0](docs/updates.md)
+[Посмотреть остальные плитки](release-kit/showcase/02-hub-more.png) · [Что нового в 2.1](docs/updates.md)
 
 ## Выбирайте игру
 
