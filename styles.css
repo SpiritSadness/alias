@@ -5797,7 +5797,7 @@ dialog.never-narrator-dialog {
 
 /* Service information, not prompts or editable dialogs: all use the same
    bottom rail as Settings. Preserve each game's distinctive panel styling. */
-:is(#unify-info-dialog,#unify-privacy-dialog,#tod-info-dialog,#never-info-dialog,#info-dialog,#extra-info-dialog,#dan-dialog:has(.game-guide)) {
+:is(#unify-info-dialog,#unify-privacy-dialog,#tod-info-dialog,#never-info-dialog,#info-dialog,#extra-info-dialog,#install-dialog,#dan-dialog:has(.game-guide)) {
   position:fixed;inset:var(--service-sheet-top) env(safe-area-inset-right,0px) var(--service-sheet-rail) env(safe-area-inset-left,0px);
   box-sizing:border-box;margin:auto auto 0;height:fit-content;
   max-block-size:var(--service-sheet-room);overflow-x:hidden;overflow-y:auto;
@@ -5835,7 +5835,7 @@ dialog:is(#unify-info-dialog,#unify-privacy-dialog) {
   border:1px solid #e8ba74;border-top:2px solid #ffe6ae;box-shadow:0 3px #80562e;
 }
 #unify-info-dialog .unify-about-list {font-size:.9375rem;line-height:1.45;}
-#unify-info-dialog .unify-privacy-link {display:inline-flex;align-items:center;min-block-size:48px;font-size:.875rem;}
+#unify-info-dialog .unify-privacy-link {display:inline-block;align-content:center;max-inline-size:100%;min-block-size:48px;font-size:.875rem;overflow-wrap:anywhere;}
 #unify-info-dialog #unify-install-panel :is(p,.install-hint) {font-size:.875rem;line-height:1.4;overflow-wrap:break-word;}
 #unify-info-dialog #unify-install-panel :is(.install-link,.install-dismiss) {min-block-size:48px;}
 #unify-privacy-dialog .unify-privacy-content {font-size:.9375rem;line-height:1.5;}
@@ -5846,3 +5846,9 @@ dialog:is(#unify-info-dialog,#unify-privacy-dialog) {
 #dan-dialog:has(.game-guide) .dan-dialog-card {display:flex;flex-direction:column;max-block-size:calc(var(--service-sheet-room) - 4px);}
 #dan-dialog:has(.game-guide) .game-guide {flex:0 1 auto;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;}
 #dan-dialog:has(.game-guide) .dan-dialog-card > :is(h2,.dan-dialog-tag,.dan-dialog-actions) {flex:none;}
+/* The web installation hint is a flex row: let enlarged copy actually
+   shrink and wrap rather than leaving unseen text outside the scrollpane. */
+#unify-info-dialog #unify-install-panel .install-hint > div {flex:1;min-inline-size:0;padding-inline-end:44px;}
+#unify-info-dialog #unify-install-panel .install-icon {flex:none;}
+#unify-info-dialog #unify-install-panel .install-link {max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;text-align:start;font-size:.875rem;}
+#unify-info-dialog #unify-install-panel .install-dismiss {min-inline-size:48px;}
