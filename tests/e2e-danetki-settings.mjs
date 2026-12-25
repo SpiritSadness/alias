@@ -5,6 +5,7 @@ import {chromium} from 'playwright-core';
 import {findChromeExecutable,startDistServer} from './e2e-smoke.mjs';
 import {DANETKI_KEY} from '../src/services/danetki.js?v=86';
 import {DANETKI_CARDS} from '../src/data/danetki-cards.js?v=86';
+import {WINTER_EDITION} from '../src/services/season.js';
 const {server,url}=await startDistServer();
 const browser=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true});
 try {
@@ -15,12 +16,19 @@ try {
  const pane=p.locator('#unify-settings-dialog'),sec=k=>pane.locator('[data-section='+k+']:visible').click();
  const toggle=k=>pane.locator('[data-setting='+k+']:visible').click(),back=()=>pane.locator('.settings-back').click();
  const size=q=>p.locator(q).first().evaluate(n=>parseFloat(getComputedStyle(n).fontSize));
- const fx=()=>p.locator('.dan-rain,.dan-steam,.dan-light').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).animationName));
+ const fx=()=>p.locator('.dan-rain,.dan-snow,.dan-steam,.dan-light').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).animationName));
  const persisted=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),DANETKI_KEY);
  await p.goto(url);await p.waitForFunction(()=>navigator.serviceWorker.controller);
  await tap('open-danetki');await p.locator('#dan-case-title').waitFor();
  const old=await size('.dan-story .reading-copy'),nav=await size('[data-action=dan-hint]'),animations=await fx();
- assert.ok(animations.length>=3&&animations.every(s=>s!=='none'));
+ // In winter the rain is replaced by two live snow layers, not a
+ // stationary plate or a missing weather effect. Classic remains covered.
+ assert.equal(await p.locator('.dan-rain').count(),WINTER_EDITION?0:1);
+ assert.equal(await p.locator('.dan-snow').count(),WINTER_EDITION?2:0);
+ assert.equal(await p.locator('.dan-steam').count(),1);assert.equal(await p.locator('.dan-light').count(),1);
+ assert.equal(animations.length,WINTER_EDITION?4:3);assert.ok(animations.every(s=>s!=='none'));
+ const weather=p.locator(WINTER_EDITION?'.dan-snow':'.dan-rain').first(),position=()=>weather.evaluate(e=>getComputedStyle(e).transform);
+ const beforeWeather=await position();await p.waitForTimeout(WINTER_EDITION?250:530);assert.notEqual(await position(),beforeWeather,'Weather actually moves');
  const id=(await persisted()).current,card=DANETKI_CARDS.find(x=>x.id===id);assert.ok(card);
  await tap('dan-hint');await p.locator('.dan-hints li').waitFor();
  await tap('back-unify');await tap('open-unify-settings');
