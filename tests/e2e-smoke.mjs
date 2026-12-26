@@ -232,7 +232,14 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page1.waitForSelector('[data-action="never-hands-inc"]');
     await page1.click('[data-action="never-hands-inc"]');
     assert.equal((await page1.locator('#never-hands-val').textContent())?.trim(), '1');
+    const previousNeverCard = await page1.locator('.tod-prompt-card.is-never .reading-copy').textContent();
     await page1.click('[data-action="never-next"]');
+    // The draw is serialized with the actual IndexedDB deck transaction.
+    // Wait for the user-visible new card and reset counter, not just the click.
+    await page1.waitForFunction(old => {
+      const card = document.querySelector('.tod-prompt-card.is-never .reading-copy');
+      return card && card.textContent !== old && document.querySelector('#never-hands-val')?.textContent.trim() === '0';
+    }, previousNeverCard, {timeout: 5000});
     assert.equal((await page1.locator('#never-hands-val').textContent())?.trim(), '0');
     await page1.click('[data-action="never-back-setup"]');
     await page1.click('[data-action="back-unify"]');
@@ -300,8 +307,9 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page2.click('[data-action="setup-step"][data-step="2"]');
     await page2.waitForSelector('[data-action="set-allow-repeats"]');
     await checkAliasScroll(page2);
-    assert.equal(await page2.locator('#setup-word-count').count(), 0, 'Online Alias setup must hide word count gauge');
-    await onCheck('Alias: онлайн-режим скрывает запас слов');
+    assert.equal(await page2.locator('#setup-word-count').count(), 1, 'Alias uses its local word count even while party-card API is online');
+    assert.ok((await page2.locator('#setup-word-count').textContent()).match(/\d/), 'Local word count must be shown');
+    await onCheck('Alias: запас локальных слов доступен и в онлайн-режиме');
     await page2.click('[data-action="start-game"]');
     await page2.waitForSelector('[data-action="start-turn"]');
     await page2.click('[data-action="start-turn"]');
@@ -334,6 +342,9 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await page2.waitForSelector('[data-action="resume-timer"]');
     await page2.click('[data-action="resume-timer"]');
     await page2.waitForSelector('[data-action="pause-timer"]');
+    // This is a full-motion repaint regression. Reduced-motion mode is
+    // intentionally static and tested separately.
+    await page2.emulateMedia({ reducedMotion: 'no-preference' });
     const victoryCorner = await page2.evaluate(async () => {
       const { createWinterCanvas } = await import(performance.getEntriesByType('resource').find(e=>new URL(e.name).pathname.endsWith('/src/ui/ambient-canvas.js')).name);
       const canvas = document.createElement('canvas');
@@ -351,6 +362,7 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
       } finally { winter.destroy(); }
     });
     assert.deepEqual(victoryCorner, [22, 33, 66, 255], 'Victory zoom must repaint stale edge pixels');
+    await page2.emulateMedia({ reducedMotion: 'reduce' });
     await onCheck('Alias: начало хода, верно, пропуск, отмена, пауза и продолжение');
     await page2.click('[data-action="pause-timer"]');
     await page2.click('[data-action="back"]');
@@ -365,8 +377,10 @@ export async function run({ contextOptions = {}, onBrowser = () => {}, onPage = 
     await onCheck('Alias: одинаковый масштаб меню с партией и после её удаления');
     await page2.click('[data-action="open-words"]');
     await page2.waitForSelector('.pack-list');
-    assert.equal(await page2.locator('[data-action="set-words-filter"]').count(), 0);
-    assert.equal(await page2.locator('.setup-more').count(), 0);
+    assert.equal(await page2.locator('[data-action="set-words-filter"]').count(), 4, 'Local Alias difficulty filters remain available online');
+    assert.equal(await page2.locator('.setup-more').count(), 1, 'Local Alias history remains available online');
+    await page2.click('[data-action="set-words-filter"][data-value=hard]');
+    await page2.waitForFunction(()=>document.querySelector('[data-action="set-words-filter"][data-value=hard]')?.getAttribute('aria-pressed')==='true');
     await ctx2.close();
 
     assert.equal(errors.length, 0, `Browser errors detected:\n${errors.join('\n')}`);

@@ -17,7 +17,7 @@ try{
   const p=await c.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(String(e)));
   const shell=p.locator('.extra-shell[data-extra-game="'+game+'"]');
   const act=(type,value)=>shell.locator('[data-action=extra-act][data-extra-type="'+type+'"]'+(value===undefined?'':'[data-value="'+value+'"]')+':visible').first();
-  const tap=(type,value)=>act(type,value).tap(),deliberate=async(type,value)=>{await p.waitForTimeout(440);await tap(type,value)};
+  const tap=async(type,value)=>{await p.waitForTimeout(300);await act(type,value).tap();},deliberate=async(type,value)=>{await p.waitForTimeout(440);await tap(type,value)};
   const geometry=async(name)=>{const q=await shell.evaluate(e=>{const panel=e.querySelector('.extra-panel'),body=e.querySelector('.extra-body'),footer=e.querySelector('.extra-footer');const P=panel.getBoundingClientRect(),F=footer.getBoundingClientRect();return {width:innerWidth,height:innerHeight,doc:document.documentElement.scrollWidth,body:[body.clientWidth,body.scrollWidth],panel:{left:P.left,right:P.right,top:P.top,bottom:P.bottom},footer:{height:F.height,bottom:F.bottom}}});assert.ok(q.doc<=w+1&&q.body[1]<=q.body[0]+1,name+' horizontal overflow '+JSON.stringify(q));assert.ok(q.panel.left>=0&&q.panel.right<=w+1&&q.panel.bottom<=h+1,name+' panel outside viewport '+JSON.stringify(q));if(q.footer.height>0)assert.ok(q.footer.bottom<=h+1,name+' footer offscreen');};
   const step=async(expected)=>{await shell.locator(':scope[data-extra-step="'+expected+'"]').waitFor();await geometry(expected)};
   const shot=async label=>{if(evidence){await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:join(evidence,'b-'+w+'-'+game+'-'+label+'.png')})}};

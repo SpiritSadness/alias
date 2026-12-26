@@ -24,7 +24,7 @@ try {
       if(u.origin===location.origin || u.protocol!=='https:' || !/^\/v1\/(ping|cards)$/.test(u.pathname) || init?.method!=='POST')return realFetch(input,init);
       const action=u.pathname.split('/').pop();
       return new Promise((resolve,reject)=>{
-        const job={action,signal:init.signal,respond:body=>resolve(body instanceof Response?body:new Response(JSON.stringify(body),{status:200})),reject};
+        const job={action,startedAt:Date.now(),signal:init.signal,respond:body=>resolve(body instanceof Response?body:new Response(JSON.stringify(body),{status:200})),reject};
         jobs.push(job);
         // Only the two designated actors in the stale-mirror scenario must
         // start healthy. Their boot ACK belongs to this mock, not to the
@@ -86,7 +86,7 @@ try {
     }
     await click(p,'never-start');await p.locator('[data-action=never-next]').first().waitFor();};
   const leaveGame=async p=>{await click(p,'never-back-setup');await click(p,'back-unify');};
-  const marker=id=>({ok:true,cards:[{id,vibe:'company',text:'Synthetic '+id}]});
+  const marker=id=>({ok:true,cards:[{id,vibe:'company',kind:'never',text:'Synthetic '+id}]});
   const cached=p=>p.evaluate(k=>localStorage.getItem(k),key);
   const fence=p=>p.evaluate(()=>localStorage.getItem('unify-content-reset-v1'));
   // Cross-tab persistence is established by the actual writer and by a matching
@@ -114,7 +114,7 @@ try {
   // Prepare the real confirmation before holding B's response. Its production
   // 2.5 s deadline remains unchanged; do not race three unrelated UI clicks.
   await armReset(a);const oldFence=await fence(a);
-  const b=await open();await waitN(b,'ping',1);await complete(b,'ping',0,{ok:true});
+  let b=await open();await waitN(b,'ping',1);await complete(b,'ping',0,{ok:true});
   await start(b);await waitN(b,'cards',1);
   // Anti-race holds even if B doesn't handle the storage event/focus callback in time.
   await b.evaluate(()=>{window.holdNotifications=true;window.addEventListener('storage',e=>e.stopImmediatePropagation(),true);});
@@ -123,13 +123,17 @@ try {
   assert.equal(await fence(b),newFence,'B observed the exact completed reset generation');
   // Prove the old response is genuinely still pending *after* the reset;
   // otherwise a timeout, not the generation guard, could reject it.
-  await stillPending(b,'cards',0);
+  assert.ok(await b.evaluate(()=>Date.now()-window.syntheticRequests.find(j=>j.action==='cards').startedAt<2500),'late response was not a timeout');
   await complete(b,'cards',0,marker('obsolete-sibling'));assert.equal(await cached(a),null);
-  await click(b,'never-next');await waitN(b,'cards',2);await complete(b,'cards',1,marker('new-after-reset'));
+  await b.locator('[data-reset-stale]').waitFor();
+  assert.equal(await b.locator('[data-action=never-next]').count(),0,'stale table cannot continue after reset');
+  await b.getByRole('button',{name:'Открыть Игролампу заново'}).click();await b.locator('.unify-launch-card').first().waitFor();
+  await waitN(b,'ping',1);await complete(b,'ping',0,{ok:true});await start(b);await waitN(b,'cards',1);await complete(b,'cards',0,marker('new-after-reset'));
   await committedCard(a,'new-after-reset');
   const current=JSON.parse(await cached(a));assert.deepEqual(current.never.map(x=>x.id),['new-after-reset']);
   assert.ok(!JSON.stringify(current).includes('obsolete'));assert.deepEqual(unexpectedNetwork,[]);assert.deepEqual(errors,[]);
   await b.evaluate(()=>{window.holdNotifications=false;});
+  const reopenPeer=async (id='fresh-peer')=>{await b.close();b=await open();await waitN(b,'ping',1);await complete(b,'ping',0,{ok:true});await start(b);await waitN(b,'cards',1);await complete(b,'cards',0,marker(id));await committedCard(a,id);};
   console.log('PASS F3/F4 (Chromium): late ping, manual-mode draw, full reset and delayed cards in same / sibling tabs, fresh legitimate request; zero external requests.');
   // Failed prepare may not delete even one key or the actual IndexedDB seen word.
   for(const kind of ['throw','silent']){
@@ -149,6 +153,7 @@ try {
     await a.evaluate(()=>{window.fenceFault=null});
     await click(a,'confirm-reset-app-data');await checkDone(a);
     assert.equal(await hasSeen(a),false);assert.equal(await cached(b),null);
+    await b.locator('[data-reset-stale]').waitFor();await reopenPeer('fresh-peer-'+kind);
   }
   // Verified prepare, failed finish: direct read sees pending even in an independent cold document.
   for(const kind of ['throw','silent']){
@@ -159,15 +164,16 @@ try {
     assert.match(await fence(a),/^pending:/);assert.equal(await hasSeen(a),false);
     assert.doesNotMatch(await a.locator('#toast').innerText(),/Игровые данные удалены/);
     await complete(b,'cards',i,marker('must-not-return'));assert.equal(await cached(a),null);
-    const cold=await open();await start(cold);
+    const cold=await open();await click(cold,'open-never');
+    assert.equal(await cold.locator('[data-action=never-next]').count(),0,'pending reset cold launch does not restore stale play');
     assert.equal(await actionCount(cold,'ping'),0);assert.equal(await actionCount(cold,'cards'),0);
     assert.equal(await cached(cold),null);
     await a.evaluate(()=>{window.fenceFault=null});
     await click(a,'confirm-reset-app-data');await checkDone(a);
     assert.match(await fence(a),/^done:/);
-    await click(cold,'never-next');await waitN(cold,'cards',1);await complete(cold,'cards',0,marker('fresh-after-retry'));
-    await committedCard(b,'fresh-after-retry');
-    assert.deepEqual(JSON.parse(await cached(b)).never.map(x=>x.id),['fresh-after-retry']);await cold.close();
+    await cold.locator('[data-reset-stale]').waitFor();await cold.close();
+    await reopenPeer('fresh-after-retry');
+    assert.deepEqual(JSON.parse(await cached(b)).never.map(x=>x.id),['fresh-after-retry']);
   }
   // A changes the real preference. B has already cached OFF and has a truly pending boot ping.
   const unreadable=await open();await waitN(unreadable,'ping',1);
@@ -248,11 +254,12 @@ try {
   await click(writer,'open-unify-settings');await writer.locator('[data-section=audio]').click();
   const volume=writer.locator('[data-volume=masterVolume]');await volume.press('Home');await volume.press('ArrowRight');
   await writer.waitForFunction(()=>typeof window.releaseGeneralWrite==='function');
+  assert.equal(await volume.inputValue(),'70','unconfirmed general preference rolls back rather than claiming success');
   await toggle(owner);assert.equal(await owner.evaluate(()=>localStorage.getItem('unify-offline-choice-v1')),'1');
   const legacy=await writer.evaluate(()=>{window.holdGeneralWrite=false;window.releaseGeneralWrite();
     return JSON.parse(localStorage.getItem('unify-app-settings-v1'));});
   assert.equal(legacy.offlineOnly,false,'the delayed old JSON really overwrote ONLY its mirror');
-  assert.equal(legacy.masterVolume,1);
+  assert.equal(legacy.masterVolume,71); // Home failed and rolled back to 70; ArrowRight tried 71.
   const cold=await open();
   await writer.locator('#unify-settings-dialog [data-action=close-dialog]').click();
   for(const t of [owner,writer,cold]){

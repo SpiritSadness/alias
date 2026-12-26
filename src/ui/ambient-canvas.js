@@ -1,4 +1,5 @@
-import { createUnifySceneEngine, paintAliasPath } from './unify-scene.js?v=97';
+import { createUnifySceneEngine, paintAliasPath } from './unify-scene.js?v=101';
+import { WINTER_EDITION } from '../services/season.js?v=97';
 
 /**
  * Live 2D Pixel Winter World & Unify 3-World Transition Canvas:
@@ -833,13 +834,18 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       const x=r.x*vW,y=r.y*vH-(1-q)*10*vH/screenH,w=r.w*vW,h=r.h*vH;
       pxRect(x,y+3,w,h,'#111c1a',target);
       // Match the live SVG's centre crop on short screens, never squash it.
-      // The plate contains no rain or steam: those move in the pass below.
+      // The plate contains no live weather or steam: those move below.
       const scale=Math.max(w/248,h/112),ww=248*scale,hh=112*scale,ox=x+(w-ww)/2,oy=y+(h-hh)/2;
       target.save();target.beginPath();target.rect(x,y,w,h);target.clip();
       target.imageSmoothingEnabled=true;target.drawImage(img,ox,oy,ww,hh);target.imageSmoothingEnabled=false;
       if(!reduceMotion()){
-        // Existing desk/window positions; tiny local rain and steam only.
-        for(let i=0;i<5;i++){const rx=ox+(10+i*12)*scale,ry=oy+(14+(i*11+elapsed*11)%48)*scale;pxRect(rx,ry,1,2,'rgba(151,175,175,.42)',target);}
+        // Weather is confined to the actual little window. In the winter
+        // edition use slow, drifting square snowflakes rather than rain.
+        for(let i=0;i<5;i++){
+          const rx=ox+(10+i*12+(WINTER_EDITION?Math.sin(elapsed*.9+i)*2:0))*scale;
+          const ry=oy+(14+(i*11+elapsed*(WINTER_EDITION?5:11))%48)*scale;
+          pxRect(rx,ry,1,WINTER_EDITION?1:2,WINTER_EDITION?'rgba(234,245,255,.72)':'rgba(151,175,175,.42)',target);
+        }
         const sx=ox+58*scale,sy=oy+(65-Math.floor((elapsed*3)%6))*scale;pxRect(sx,sy,1,2,'rgba(210,205,175,.32)',target);
       }
       target.restore();
@@ -847,6 +853,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
   }
   function step(now) {
     if (!running) return;
+    // Clear effects already in flight if the preference changes mid-motion.
+    if(reduceMotion()){
+      particles.length=fireworks.length=bubbles.length=0;
+      celebrationEnd=freezeFlash=treeFlashTimer=snowmanHopVel=snowmanHopY=roofBounce=owlFlutter=catJumpVel=catJumpY=0;
+    }
     if (staticBackdrop && !particles.length && !fireworks.length && now >= celebrationEnd && freezeFlash <= 0) {
       fxCtx?.clearRect(0, 0, vW, vH);
       stop();
@@ -981,11 +992,14 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       overlayCtx.fillRect(0, 0, vW, vH);
     }
 
+    // Reduced-motion canvas is still interactive, but its picture is
+    // static and needs a new frame only after an actual scene/state change.
+    if(reduceMotion()){stop();return;}
     rafId = requestAnimationFrame(step);
   }
 
   function start() {
-    if (running) return;
+    if (running||document.hidden) return;
     running = true;
     lastTime = performance.now();
     rafId = requestAnimationFrame(step);
@@ -997,7 +1011,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     rafId = 0;
   }
 
-  const onResize = () => resize();
+  const onResize = () => {resize();start();};
+  const onVisualPreference=()=>start();
+  const visualObserver=typeof MutationObserver==='function'?new MutationObserver(onVisualPreference):null;
+  visualObserver?.observe(document.documentElement,{attributes:true,attributeFilter:['data-calm-motion','data-theme']});
+  systemMotion?.addEventListener?.('change',onVisualPreference);
   const onVis = () => (document.hidden ? stop() : start());
   window.addEventListener('resize', onResize);
   window.addEventListener('roster-frame-end',onResize);
@@ -1013,7 +1031,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     setSceneRoute(route) {
       sceneRoute=route;
       unify.setRouteContext(route?{origin:captureHub(route),anchor:route.anchor,returning:route.returning,paintAliasJourney:route.kind==='alias'?(phase,origin)=>drawAliasJourney(phase,origin,route.returning,route.hubLayer?.dataset.scene):null,paintOffice:route.office?(g,q)=>drawOfficeRoute(g,route,q):null,paintAliasSky:route.kind==='alias'?(alpha)=>withHomeRender(()=>{ctx.save();ctx.globalAlpha=alpha;drawSkyAndAurora(frameDt,frameLight,false,true);drawCloudsAndBirds(frameDt,frameLight);ctx.restore();}):null,paintAliasFinish:route.kind==='alias'?(m,groundY,pan,weight)=>withHomeRender(()=>paintEndpointGroup(m,groundY,pan,weight)):null}:null);
-      clearHitFrame();
+      clearHitFrame();start();
     },
     setStaticBackdrop(next) {
       if (staticBackdrop === next) return;
@@ -1024,7 +1042,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     settleStartupScene() {
       clearHitFrame();
       updateCameraTargets();
-      cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tzoom;
+      cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tzoom;start();
     },
     setScene(nextScene) {
       const next = nextScene || 'home';
@@ -1035,42 +1053,43 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
         launchFirework(0.28);
         launchFirework(0.72);
       }
-      scene = next;
+      const changed=scene!==next;scene=next;if(changed)start();
     },
     setWorldPos(targetPos, durationMs = 0, onArrive = null) {
       clearHitFrame();
-      unify.transitionTo(targetPos, durationMs, onArrive);
+      unify.transitionTo(targetPos, durationMs, onArrive);start();
     },
     getWorldPos() {
       return unify.getWorldPos();
     },
     setHeatMood(heat) {
-      unify.setHeatMood(heat);
+      unify.setHeatMood(heat);start();
     },
     setTodState(next) {
-      unify.setTodState(next);
+      unify.setTodState(next);start();
     },
     triggerRoomAnim(name, amount = 1) {
-      unify.triggerAnim(name, amount);
+      if(!reduceMotion()){unify.triggerAnim(name, amount);start();}
     },
     setTeamColor(color) {
-      if (color) teamColorHex = color;
+      if (color&&color!==teamColorHex){teamColorHex=color;start();}
     },
     setUrgent(urgent) {
-      isUrgent = Boolean(urgent);
+      if(isUrgent!==Boolean(urgent)){isUrgent=Boolean(urgent);start();}
     },
     burstAt(normX = 0.5, normY = 0.5, tone = 'gold', count = 20) {
-      if (staticBackdrop && reduceMotion()) return;
+      if (reduceMotion()) return;
       if (!document.hidden) start();
       spawnPixelParticles(normX * vW, normY * vH, tone, count);
     },
     triggerTimeFreeze() {
-      freezeFlash = 1;
+      if(reduceMotion())return;
+      start();freezeFlash = 1;
       spawnPixelParticles(vW * 0.5, vH * 0.36, 'frost', 28);
       spawnBubble(vW * 0.5, vH * 0.34, 'star');
     },
     burstCelebration(count = 50) {
-      if (staticBackdrop && reduceMotion()) return;
+      if (reduceMotion()) return;
       if (!document.hidden) start();
       celebrationEnd = performance.now() + 3000;
       launchFirework(0.25);
@@ -1086,7 +1105,7 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       let vy = ((clientY - rect.top) / rect.height) * vH;
       if (!hitFrame.alias) {
         if (unify.isAliasSettled()) return null;
-        return unify.interactAtVirtual(vx, vy, vW, vH, onToast);
+        return unify.interactAtVirtual(vx, vy, vW, vH, onToast,reduceMotion());
       }
       if (!unify.isAliasSettled()) return null;
       const z=hitFrame.zoom, mx=vW/2, my=vH/2;
@@ -1095,9 +1114,11 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
       // origin back to the same visible point. Bubble canvas already has zoom.
       const activate = (id, tone, n, kind, animate) => {
         const h=hitZones[id]; if(!inside(h,vx,vy)) return null;
-        animate();
-        spawnPixelParticles(mx+(h.ax-mx)*z,my+(h.ay-my)*z,tone,n);
-        spawnBubble(h.ax,h.ay,kind);
+        if(!reduceMotion()){
+          animate();start();
+          spawnPixelParticles(mx+(h.ax-mx)*z,my+(h.ay-my)*z,tone,n);
+          spawnBubble(h.ax,h.ay,kind);
+        }
         return id;
       };
       return activate('snowman','frost',18,'heart',()=>{snowmanHopVel=-56;snowmanHopY=-1;})
@@ -1109,6 +1130,8 @@ export function createWinterCanvas(canvas, fxCanvas = null) {
     },
     destroy() {
       stop();
+      visualObserver?.disconnect();
+      systemMotion?.removeEventListener?.('change',onVisualPreference);
       window.removeEventListener('resize', onResize);
     window.removeEventListener('roster-frame-end',onResize);
       document.removeEventListener('visibilitychange', onVis);

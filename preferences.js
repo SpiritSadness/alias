@@ -1,6 +1,7 @@
-import { createUiSoundPlayer, uiSoundFamily } from './src/services/ui-sounds.js?v=93';
+import { createUiSoundPlayer, uiSoundFamily } from './src/services/ui-sounds.js?v=101';
 let theme = (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || 'dark';
 let soundEnabled = true;
+let localSoundOverride = false;
 try { soundEnabled = localStorage.getItem('alias-sound') !== 'off'; } catch { /* Defaults are usable without storage. */ }
 let audioContext;
 let masterGain;
@@ -213,12 +214,38 @@ export function syncAudioVisibility() {
 export function resetLivePreferences() {
   uiSound.stop();
   soundEnabled = true;
+  localSoundOverride=false;
   theme = 'dark';
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#182447');
   setAudioVolumes();
 }
 
+function applySoundEnabled(enabled) {
+  soundEnabled=enabled;
+  if (!soundEnabled) uiSound.stop();
+  if (masterGain && audioContext) ramp(masterGain.gain,soundEnabled ? ACTIVE_MASTER_GAIN * (volumes.masterVolume / 100) ** 2 : 0);
+}
+function repaintSoundButtons() {
+  for (const btn of document.querySelectorAll('[data-action="toggle-sound"]')) {
+    btn.innerHTML = icon(soundEnabled);
+    btn.setAttribute('aria-pressed', String(soundEnabled));
+    btn.setAttribute('aria-label', soundEnabled ? 'Выключить звуки' : 'Включить звуки');
+    btn.title = soundEnabled ? 'Звук включён' : 'Звук выключен';
+  }
+}
+// Read-only synchronization; no replayed click, storage echo, or dialog repaint.
+export function syncSoundFromStorage({external=false}={}) {
+  if(localSoundOverride&&!external)return false;
+  let enabled;
+  try { enabled=localStorage.getItem('alias-sound')!=='off'; } catch { return false; }
+  // An actual foreign update is newer than an unsaved local choice.
+  localSoundOverride=false;
+  if(enabled===soundEnabled)return false;
+  applySoundEnabled(enabled);
+  repaintSoundButtons();
+  return true;
+}
 export function togglePreference(action) {
   if (action === 'toggle-theme') {
     document.documentElement.classList.add('theme-changing');
@@ -228,21 +255,14 @@ export function togglePreference(action) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#182447' : '#4d7cc4');
     try { localStorage.setItem('alias-theme', theme); } catch { /* Optional preference. */ }
   } else {
-    soundEnabled = !soundEnabled;
-    if (!soundEnabled) uiSound.stop();
-    if (masterGain && audioContext) {
-      ramp(masterGain.gain, soundEnabled ? ACTIVE_MASTER_GAIN * (volumes.masterVolume / 100) ** 2 : 0);
-    }
-    try { localStorage.setItem('alias-sound', soundEnabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
+    applySoundEnabled(!soundEnabled);
+    const token=soundEnabled?'on':'off';
+    try { localStorage.setItem('alias-sound',token);localSoundOverride=localStorage.getItem('alias-sound')!==token; }
+    catch {localSoundOverride=true;}
   }
   for (const holder of document.querySelectorAll('.preference-buttons')) {
     holder.innerHTML = renderPreferences(holder.dataset.preferenceSlot);
   }
-  for (const btn of document.querySelectorAll('[data-unify-sound]')) {
-    btn.innerHTML = icon(soundEnabled);
-    btn.setAttribute('aria-pressed', String(soundEnabled));
-    btn.setAttribute('aria-label', soundEnabled ? 'Выключить звуки' : 'Включить звуки');
-    btn.title = soundEnabled ? 'Звук включён' : 'Звук выключен';
-  }
+  repaintSoundButtons();
   if (soundEnabled) playUiSound(action === 'toggle-sound' || theme === 'light' ? 'ui-switch-on' : 'ui-switch-off');
 }

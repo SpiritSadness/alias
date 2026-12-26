@@ -1,5 +1,5 @@
-import {esc} from '../../ui/dom.js?v=98';
-import cards from '../../data/extra/choice.js?v=97';
+import {esc} from '../../ui/dom.js?v=101';
+import cards from '../../data/extra/choice.js?v=101';
 const cardById=new Map(cards.map(c=>[c.id,c]));
 const topics={all:'Все темы',funny:'С улыбкой',adventure:'Приключения',fantasy:'Фантазия'};
 const categories=Object.keys(topics),options=['a','b'];

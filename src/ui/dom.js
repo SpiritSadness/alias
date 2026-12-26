@@ -1,5 +1,5 @@
-import { renderGameGuide } from './game-guides.js?v=93';
-import { renderPreferences } from '../../preferences.js?v=98';
+import { renderGameGuide } from './game-guides.js?v=101';
+import { renderPreferences } from '../../preferences.js?v=101';
 
 export const PX_STAR = '<svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="5" y="1" width="2" height="10" fill="#ffe16b"/><rect x="1" y="5" width="10" height="2" fill="#ffe16b"/><rect x="3" y="3" width="6" height="6" fill="#ffbf36"/><rect x="5" y="4" width="2" height="4" fill="#fff8cf"/></svg>';
 export const PX_PINE = '<svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true"><rect x="5" y="1" width="2" height="2" fill="#8be082"/><rect x="3" y="3" width="6" height="3" fill="#4da653"/><rect x="2" y="6" width="8" height="3" fill="#2f7d38"/><rect x="5" y="9" width="2" height="2" fill="#5c3018"/></svg>';
@@ -119,7 +119,7 @@ export function renderHeader(view, centerTitle = '') {
     ${center}
     <div class="top-actions">
       <div class="preference-buttons" data-preference-slot="theme">${renderPreferences('theme')}</div>
-      <button class="sd-icon-btn" type="button" data-action="open-info" aria-label="Правила и установка приложения" title="Правила и приложение">${PX_SCROLL}</button>
+      <button class="sd-icon-btn" type="button" data-action="open-info" aria-label="Правила игры" title="Правила игры">${PX_SCROLL}</button>
       <div class="preference-buttons" data-preference-slot="sound">${renderPreferences('sound')}</div>
     </div>
   </header>`;
@@ -140,8 +140,8 @@ export function renderInfoDialogShell(installHtml = '', totalWords = 5431) {
       <h2 id="info-title" tabindex="-1" autofocus>Как играть в Alias</h2>
       <button class="sd-icon-btn sd-icon-sm" type="button" data-action="close-dialog" aria-label="Закрыть правила">×</button>
     </div>
-    ${renderGameGuide('alias')}
-    <details class="guide-install"><summary>Установка на телефон</summary><div id="install-panel">${installHtml}</div></details>
+    <div class="alias-guide-scroll">${renderGameGuide('alias')}
+    ${installHtml?.trim() ? `<details class="guide-install"><summary>Установка на телефон</summary><div id="install-panel">${installHtml}</div></details>` : ''}</div>
     <button class="sd-btn button-full" type="button" data-action="close-dialog">Закрыть</button>
   </dialog>`;
 }

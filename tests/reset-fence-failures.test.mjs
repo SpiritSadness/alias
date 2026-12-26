@@ -4,7 +4,7 @@ import {createContentProvider,CONTENT_RESET_KEY as F,ONLINE_CACHE_STORAGE_KEY as
 import {createAppSettings,APP_SETTINGS_KEY as S,OFFLINE_KEY as O,LEGACY_OFFLINE_ON as M} from '../src/services/app-settings.js';
 
 const bucket={game:'never',bucketKey:'never:company:all'};
-const card=id=>({ok:true,cards:[{id,text:'Synthetic '+id,vibe:'company'}]});
+const card=id=>({ok:true,cards:[{id,text:'Synthetic '+id,vibe:'company',kind:'never'}]});
 function store() {
   const values=new Map();
   return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};

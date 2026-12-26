@@ -91,3 +91,19 @@ test('PWA update suspends and unloads both decoders, even during trusted gesture
  assert.equal(media.filter(m=>!m.paused).length,1);p.set({sound:false});p.suspendForUpdate(true);p.suspendForUpdate(false);await settleMs();
  assert.ok(media.every(m=>m.paused&&m.volume===0&&!m.src));
 });
+
+test('All twelve games reserve a distinct hub recording; no adjacent collision after bag wrap/return',async()=>{
+ const {p,media,settleMs}=mixer({random:()=>0.42});
+ p.set({scene:'hub'});p.unlock();await settleMs();
+ const selected=()=>media.find(m=>!m.paused)?.src;
+ const home=selected();
+ for(const id of ['alias','tod','never','danetki','five','spy','croc','who','truths','twenty','assoc','choice']){
+   p.set({scene:id});await settleMs();assert.notEqual(selected(),home,id);
+   const live=selected();p.set({scene:id});await settleMs();assert.equal(selected(),live);
+   p.set({scene:'hub'});await settleMs();assert.equal(selected(),home);
+ }
+ // Direct cross-game browser history may revisit an allocated recording.
+ for(const id of ['alias','five','spy','croc','who','alias','twenty','alias']){
+   const prior=selected();p.set({scene:id});await settleMs();assert.notEqual(selected(),prior,id);
+ }
+});

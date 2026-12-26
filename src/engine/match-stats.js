@@ -1,9 +1,11 @@
-import { teamColor, tieContenders } from '../../game-rules.js?v=82';
+import { teamColor, tieContenders } from '../../game-rules.js?v=101';
 import { playStyle } from '../../play-modes.js?v=82';
-import { countRoundWins } from './turn-engine.js?v=93';
+import { countRoundWins } from './turn-engine.js?v=101';
 
 function isBetterTurn(candidate, current) {
   if (!candidate || candidate.special) return false;
+  if (!Number.isFinite(candidate.net)) return false;
+  if (!current) return true;
   const net = candidate.net || 0;
   const curNet = current?.net || 0;
   if (net !== curNet) return net > curNet;
@@ -37,6 +39,12 @@ export function summarizeCompletedMatch(game, finishedAt = new Date().toISOStrin
       bestTurn = { teamName: turn.teamName, net: turn.net, correct: turn.correct || 0 };
     }
   }
+
+  const deciding=(game.decidingWords||[]).filter(word=>word?.text && ['guessed','skipped'].includes(word.status));
+  totalGuessed+=deciding.filter(word=>word.status==='guessed').length;
+  totalWords+=deciding.length;
+  // Older saves recorded the deciding winner but did not retain the list.
+  if(!deciding.length && game.tiebreak?.word){totalGuessed++;totalWords++;}
 
   const createdMs = Date.parse(game.createdAt);
   const finishedMs = Date.parse(finishedAt);

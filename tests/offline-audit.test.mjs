@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createContentProvider,ONLINE_CACHE_STORAGE_KEY,CONTENT_RESET_KEY,bindDocumentResetScope} from '../src/services/content-provider.js';
+import {createNeverDeck} from '../src/services/never-deck.js';
+import {createTodDeck} from '../src/services/tod-deck.js';
+import {createAppSettings,APP_SETTINGS_KEY} from '../src/services/app-settings.js';
+const mem=()=>{const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+test('O01: a stale generation cannot write, adopt a new epoch, or become valid again',()=>{
+ const s=mem(),notices=[];const a=bindDocumentResetScope(s,()=>{});a.guarded.setItem('alias-session-v4','old');const b=bindDocumentResetScope(s,f=>notices.push(f));
+ s.setItem(CONTENT_RESET_KEY,'pending:new');a.beginOwned();a.guarded.removeItem('alias-session-v4');assert.equal(b.guarded.getItem('alias-session-v4'),null);assert.throws(()=>b.guarded.setItem('alias-session-v4','stale'),{code:'RESET_CONTEXT_CHANGED'});s.setItem(CONTENT_RESET_KEY,'done:new');a.endOwned();a.guarded.setItem('alias-session-v4','new defaults');assert.equal(b.guarded.getItem('alias-session-v4'),null);assert.throws(()=>b.guarded.removeItem('alias-session-v4'),{code:'RESET_CONTEXT_CHANGED'});assert.equal(s.getItem('alias-session-v4'),'new defaults');s.removeItem(CONTENT_RESET_KEY);assert.equal(b.current(),false);assert.ok(notices.length);
+});
+test('O02/O05: validate all remote fields, preserve valid legacy ToD/Never, reject old invalid cache and send only proven server IDs',async()=>{
+ const s=mem(),requests=[];let cards=[];const p=createContentProvider({storage:s,remoteFetcher:async({action,payload})=>{requests.push({action,payload});return action==='ping'?{ok:true}:{ok:true,cards};},navigatorRef:{onLine:true},recheckMs:0});
+ const good={id:'remote-ok',heat:'party',kind:'truth',text:'Good remote card'};
+ cards=[good,{...good,id:'remote-wrong-game',game:'never'},{...good,id:'remote-wrong-heat',heat:'hot'},{...good,id:'remote-wrong-kind',kind:'dare'},{...good,id:'remote-wrong-adult',is_adult:1},{...good,id:'remote-wrong-flag',isAdult:'no'},{id:'missing-kind',heat:'party',text:'Missing kind'},{...good,id:'custom-local'}];
+ const tod={game:'tod',bucketKey:'tod:party:truth',params:{heat:'party',kind:'truth',hideAdult:true}};assert.equal(await p.prefetch(tod),1);assert.deepEqual(p.getCachedCards('tod').map(c=>c.id),['remote-ok']);assert.equal(p.takeBufferedCard(tod.bucketKey).id,'remote-ok');cards=[];await p.prefetch({...tod,excludeIds:['remote-ok','custom-local','ncustom-local','built-in']});assert.deepEqual(requests.at(-1).payload.excludeIds,['remote-ok']);
+ const never={game:'never',bucketKey:'never:all:fam'};cards=[{id:'safe-never',kind:'never',vibe:'life',text:'Safe legacy Never'},{id:'bad-never',kind:'never',vibe:'spicy',text:'Wrong adult tier'},{id:'bad-missing',vibe:'company',text:'Missing type'}];assert.equal(await p.prefetch(never),1);assert.deepEqual(p.getCachedCards('never').map(c=>c.id),['safe-never']);
+ const raw=JSON.parse(s.getItem(ONLINE_CACHE_STORAGE_KEY));raw.never.push({id:'invalid-persisted',vibe:'invalid',kind:'never',text:'Invalid tier'});s.setItem(ONLINE_CACHE_STORAGE_KEY,JSON.stringify(raw));p.dispose();const restored=createContentProvider({storage:s,navigatorRef:{onLine:false},recheckMs:0});assert.deepEqual(restored.getCachedCards('never').map(c=>c.id),['safe-never']);restored.dispose();
+});
+test('O02: wholly malformed remote response degrades to local mode, good pings restore it',async()=>{
+ let cards=[{id:'x',text:'Missing fields'}];const p=createContentProvider({remoteFetcher:async({action})=>action==='ping'?{ok:true}:{ok:true,cards},navigatorRef:{onLine:true},recheckMs:0});const q={game:'tod',bucketKey:'tod:party:truth'};assert.equal(await p.prefetch(q),0);assert.equal(p.isOnline(),false);assert.equal(p.takeBufferedCard(q.bucketKey),null);assert.deepEqual(p.getCachedCards('tod'),[]);await p.checkConnectivity();assert.equal(p.isOnline(),false);await p.checkConnectivity();assert.equal(p.isOnline(),true);cards=[{id:'valid',heat:'party',kind:'truth',text:'Valid legacy'}];assert.equal(await p.prefetch(q),1);p.dispose();
+});
+for(const [make,params,key] of [[createNeverDeck,{vibe:'company'},'unify-never-seen-v1'],[createTodDeck,{heat:'party',kind:'truth'},'unify-tod-seen-v1']])test('O03 '+key+' independent stale decks refresh seen and preserve every new draw',()=>{
+ const s=mem(),a=make({storage:s,random:()=>0}),b=make({storage:s,random:()=>0});const ids=[a.draw(params).card.id,a.draw(params).card.id,b.draw(params).card.id,a.draw(params).card.id];assert.equal(new Set(ids).size,4);assert.deepEqual(JSON.parse(s.getItem(key)),ids);b.reset(params.vibe??params.heat);assert.equal(JSON.parse(s.getItem(key)).length,0);assert.equal(a.draw(params).card.id,ids[0]);
+});
+test('O04: ordinary preferences reject quota and silent writes; acknowledged retry is durable',()=>{
+ const s=mem(),real=s.setItem,settings=createAppSettings({storage:s});s.setItem=(k,v)=>{if(k===APP_SETTINGS_KEY)throw Error('quota');real(k,v);};assert.equal(settings.set('guardExit',true).guardExit,false);assert.equal(settings.generalWriteConfirmed(),false);s.setItem=(k,v)=>{if(k!==APP_SETTINGS_KEY)real(k,v);};assert.equal(settings.set('masterVolume',33).masterVolume,70);assert.equal(settings.generalWriteConfirmed(),false);s.setItem=real;assert.equal(settings.set('guardExit',true).guardExit,true);assert.equal(settings.generalWriteConfirmed(),true);assert.equal(createAppSettings({storage:s}).get().guardExit,true);
+});
+test('O03: unreadable or malformed seen history is never overwritten by a stale drawing document',()=>{
+ const s=mem(),io={...s},a=createNeverDeck({storage:s,random:()=>0}),b=createNeverDeck({storage:io,random:()=>0});a.draw({vibe:'company'});a.draw({vibe:'company'});const key='unify-never-seen-v1',before=s.getItem(key);io.getItem=k=>{if(k===key)throw Error('transient read');return s.getItem(k);};assert.equal(b.draw({vibe:'company'}).persisted,false);assert.equal(s.getItem(key),before);assert.throws(()=>b.reset('company'),{code:'DECK_UNVERIFIED'});io.getItem=s.getItem;assert.equal(b.draw({vibe:'company'}).persisted,true);assert.equal(JSON.parse(s.getItem(key)).length,3);
+});

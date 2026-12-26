@@ -1,10 +1,10 @@
-import { patchCustomDeckDialog, showCustomDeckDialog, renderTodCustomModal, renderNeverCustomModal } from '../ui/unify-view.js?v=99';
+import { patchCustomDeckDialog, showCustomDeckDialog, renderTodCustomModal, renderNeverCustomModal } from '../ui/unify-view.js?v=101';
 import { showCompanyDialog } from '../ui/company-viewport.js?v=90';
 import { visibleCustomCards } from '../services/family-policy.js?v=82';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
-import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=93';
+import { createTodDeck, totalTodDeckSize } from '../services/tod-deck.js?v=101';
 import { addCompanySeat, buildCompanySeats, defaultCompany, normalizeCompany } from '../services/company-roster.js?v=82';
-import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=93';
+import { createNeverDeck, totalNeverDeckSize } from '../services/never-deck.js?v=101';
 import { encodeCustomDeck, decodeCustomDeck, MAX_SHARE_CARDS } from '../services/deck-share.js?v=93';
 
 export const COMPANY_PLAYERS_STORAGE_KEY = 'unify-company-v1';
@@ -19,6 +19,7 @@ export function createPartyGamesController({
   storage = null,
   isSandbox = () => false,
   editDeck = work => work(),
+  drawDeck = work => work(),
   getHideAdult = () => false,
   contentProvider = null,
   getView = () => 'unify',
@@ -108,11 +109,15 @@ export function createPartyGamesController({
       if (!Array.isArray(parsed)) return false;
       const activeId = buildCompanySeats(companyPlayers)[tod.chosenIdx]?.id;
       stopWheelSpin();
+      const priorIds = buildCompanySeats(companyPlayers).map(p=>p.id);
       companyPlayers = normalizeCompany(parsed);
+      const sameIds = JSON.stringify(priorIds) === JSON.stringify(buildCompanySeats(companyPlayers).map(p=>p.id));
       observedCompanyRaw = raw;
       const seats = buildCompanySeats(companyPlayers);
       tod.chosenIdx = Math.max(0, seats.findIndex(p => p.id === activeId));
-      resetNeverNarrator({resetHands:true});
+      // Preserve a completed choice across a mere rename, but an open
+      // confirmation with outdated visible labels must be canceled.
+      if (!sameIds || narratorSelection) resetNeverNarrator({resetHands:true});
       return true;
     } catch { return false; }
   }
@@ -240,7 +245,7 @@ export function createPartyGamesController({
 
   let wheelRafId = 0;
   let revealTimerId = 0;
-  let onboardingTargetView = null;
+  let onboardingTargetView = null, companyEditBase = [];
   flushLegacyMigration();
 
   function hasPromptedCompany() {
@@ -277,6 +282,7 @@ export function createPartyGamesController({
       return false;
     }
     onboardingTargetView = targetView;
+    companyEditBase=companyPlayers.map(p=>({...p}));
     if (companyPlayers.length === 0) {
       companyPlayers = defaultCompany();
     }
@@ -335,6 +341,11 @@ export function createPartyGamesController({
     tod.timerEndsAt = 0;
   }
 
+  function leaveNeverTurn() {
+    resetNeverNarrator({resetHands:true});
+    never.cardId='';never.text='';
+  }
+
   function leaveTodTurn() {
     stopWheelSpin(); stopTodActionTimer();
     tod.wheelLanded = false;
@@ -378,7 +389,7 @@ export function createPartyGamesController({
     const res = buffered
       ? { card: buffered, cycled: false }
       : neverDeck.draw({ vibe: never.vibe, excludeId, hideAdult });
-    if (res?.card?.id) neverDeck.markSeen(res.card.id);
+    const historyConfirmed = !res?.card?.id || neverDeck.markSeen(res.card.id);
     if (isOnline && contentProvider.getBufferSize(bucketKey) < 4) {
       void contentProvider.prefetch({
         game: 'never',
@@ -393,7 +404,8 @@ export function createPartyGamesController({
     never.text = `…${res.card.text}`;
     resetNeverNarrator({resetHands:true});
     never.turnCount += 1;
-    if (res.cycled && !isOnline) showToast('Все карточки сыграны. Начинаем колоду заново.');
+    if (res.persisted === false || !historyConfirmed) showToast('Не удалось сохранить историю карточек. Сейчас игра продолжится, но некоторые карточки могут повториться.');
+    else if (res.cycled && !isOnline) showToast('Все карточки сыграны. Начинаем колоду заново.');
     winterCanvas.triggerRoomAnim('lakeSparks', 1);
     winterCanvas.burstAt(0.67, 0.42, never.cardVibe === 'spicy' ? 'coral' : 'gold', 14);
   }
@@ -409,7 +421,7 @@ export function createPartyGamesController({
     const res = buffered
       ? { card: buffered, cycled: false }
       : todDeck.draw({ heat: tod.heat, kind, excludeId });
-    if (res?.card?.id) todDeck.markSeen(res.card.id);
+    const historyConfirmed = !res?.card?.id || todDeck.markSeen(res.card.id);
     if (isOnline && contentProvider.getBufferSize(bucketKey) < 4) {
       void contentProvider.prefetch({
         game: 'tod',
@@ -424,7 +436,8 @@ export function createPartyGamesController({
     tod.promptText = res.card.text;
     if (['truth', 'dare', 'fant'].includes(kind)) resetTodActionTimer(false);
     else stopTodActionTimer();
-    if (res.cycled && !isOnline) showToast('Все карточки сыграны. Начинаем колоду заново.');
+    if (res.persisted === false || !historyConfirmed) showToast('Не удалось сохранить историю карточек. Сейчас игра продолжится, но некоторые карточки могут повториться.');
+    else if (res.cycled && !isOnline) showToast('Все карточки сыграны. Начинаем колоду заново.');
     if (kind === 'truth') {
       winterCanvas.burstAt(0.5, 0.44, 'frost', 16);
     } else if (kind === 'fant') {
@@ -648,7 +661,7 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'tod-reset-deck') {
-      todDeck.reset(tod.heat);
+      await drawDeck(() => todDeck.reset(tod.heat));
       showToast('Карточки этой темы снова в игре');
       render(true);
       return true;
@@ -692,22 +705,23 @@ export function createPartyGamesController({
     if (action === 'tod-pick') {
       if (tod.spinning || tod.revealing) return true;
       const kind = button.dataset.kind === 'dare' ? 'dare' : 'truth';
-      drawTodPrompt(kind);
+      await drawDeck(() => drawTodPrompt(kind));
       render(true);
       return true;
     }
     if (action === 'tod-swap') {
-      if (!['truth', 'dare'].includes(tod.promptKind)) return true;
-      drawTodPrompt(tod.promptKind, tod.promptId);
+      if (!['truth', 'dare', 'fant'].includes(tod.promptKind)) return true;
+      await drawDeck(() => drawTodPrompt(tod.promptKind, tod.promptId));
       render(true);
       return true;
     }
     if (action === 'tod-fant') {
-      drawTodPrompt('fant', tod.promptId);
+      await drawDeck(() => drawTodPrompt('fant', tod.promptId));
       render(true);
       return true;
     }
-    if (action === 'tod-complete' || action === 'tod-next-player') {
+    if (action === 'tod-complete' || action === 'tod-next-player' || action === 'tod-skip-fant') {
+      if (action === 'tod-skip-fant' && tod.promptKind !== 'fant') return true;
       stopWheelSpin();
       stopTodActionTimer();
       const seats = buildCompanySeats(companyPlayers);
@@ -731,6 +745,7 @@ export function createPartyGamesController({
     }
     if (action === 'open-company') {
       syncCompanyFromStorage();
+      companyEditBase=companyPlayers.map(p=>({...p}));
       onboardingTargetView = null;
       if (companyPlayers.length === 0) {
         companyPlayers = defaultCompany(); resetNeverNarrator({resetHands:true});
@@ -740,14 +755,15 @@ export function createPartyGamesController({
       showCompanyDialog(dlg);
       return true;
     }
-    if (action === 'company-done') {
+    if (action === 'company-done' || (action === 'company-use-alias' && getView()==='setup')) {
       const nextTarget = onboardingTargetView;
       syncCompanyFromStorage();
       const names = finishCompanyEdit();
       if (!names) return true;
       onboardingTargetView = null;
       markCompanyPrompted();
-      onCompanyChanged(names);
+      onCompanyChanged(names, { previous: companyEditBase, force: action==='company-use-alias' });
+      companyEditBase=[];
       root?.querySelector('#company-dialog')?.close?.();
       if (nextTarget) {
         onOnboardingComplete(nextTarget);
@@ -764,7 +780,8 @@ export function createPartyGamesController({
       const retained = finishCompanyEdit();
       if (!retained) return true;
       onboardingTargetView = null;
-      onCompanyChanged(retained);
+      onCompanyChanged(retained, { previous: companyEditBase });
+      companyEditBase=[];
       markCompanyPrompted();
       root?.querySelector('#company-dialog')?.close?.();
       if (nextTarget) {
@@ -848,7 +865,7 @@ export function createPartyGamesController({
       return true;
     }
     if (action === 'never-reset-deck') {
-      neverDeck.reset(never.vibe);
+      await drawDeck(() => neverDeck.reset(never.vibe, { hideAdult: Boolean(getHideAdult()) }));
       showToast('Карточки этой темы снова в игре');
       render(true);
       return true;
@@ -885,20 +902,20 @@ export function createPartyGamesController({
       never.turnCount = 0;
       never.cardId = '';
       never.text = '';
-      drawNeverCard();
+      await drawDeck(() => drawNeverCard());
       setView('never-play');
       winterCanvas.triggerRoomAnim('fireBoost', 0.8);
       render(true);
       return true;
     }
     if (action === 'never-back-setup') {
-      resetNeverNarrator({resetHands:true});
+      leaveNeverTurn();
       setView('never-setup');
       render(true);
       return true;
     }
     if (action === 'never-next') {
-      drawNeverCard(never.cardId);
+      await drawDeck(() => drawNeverCard(never.cardId));
       render(true);
       return true;
     }
@@ -958,7 +975,6 @@ export function createPartyGamesController({
     const idx = target.dataset.companyId ? companyPlayers.findIndex(p => p.id === target.dataset.companyId) : Number(rawIdx);
     if (Number.isInteger(idx) && companyPlayers[idx]) {
       const name = String(target.value || '').slice(0, 18);
-      if (companyPlayers[idx].name !== name) resetNeverNarrator({resetHands:true});
       companyPlayers[idx].name = name;
       saveCompanyPlayers();
       syncScene();
@@ -994,7 +1010,12 @@ export function createPartyGamesController({
 
   function getRenderState() {
     enforceFamilyFilter();
-    if (getView() !== 'never-play' && (never.handsCount || never.victimId || narratorSelection)) resetNeverNarrator({resetHands:true});
+    if (getView() !== 'never-play' && (never.cardId || never.handsCount || never.victimId || narratorSelection)) leaveNeverTurn();
+    if(!tod.spinning && !tod.revealing && !tod.wheelLanded && !tod.promptKind){
+      const seats=buildCompanySeats(companyPlayers),step=360/seats.length;
+      const current=((tod.wheelAngle%360)+360)%360, target=((360-(tod.chosenIdx%seats.length)*step)%360+360)%360;
+      tod.wheelAngle += ((target-current+540)%360)-180;
+    }
     const hideAdult = Boolean(getHideAdult());
     const todStats = todDeck.getStats({ hideAdult });
     const neverStats = neverDeck.getStats({ hideAdult });
@@ -1077,6 +1098,7 @@ export function createPartyGamesController({
     stopWheelSpin,
     stopTodActionTimer,
     leaveTodTurn,
+    leaveNeverTurn,
     syncScene,
     enforceFamilyFilter,
     flushLegacyMigration,

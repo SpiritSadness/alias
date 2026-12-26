@@ -12,7 +12,7 @@ if(evidence)await fs.mkdir(evidence,{recursive:true});
 let browser;
 try{
  browser=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true});
- for(const [w,h,zoom,native] of [[393,873,1,true],[320,568,1,true],[320,568,2,true],[393,873,1,false]]){
+ for(const [w,h,zoom,native] of [[393,873,1,true],[320,568,1,true],[320,568,2,true],[393,873,1,false],[320,568,2,false]]){
   const c=await browser.newContext({viewport:{width:w,height:h},isMobile:true,hasTouch:true,locale:'ru-RU',deviceScaleFactor:1,reducedMotion:'reduce',serviceWorkers:'block'});
   await c.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin?r.continue():r.abort());
   await c.addInitScript(native=>{
@@ -41,11 +41,46 @@ try{
   if(!before){
    assert.equal(await about.locator('details[open]').count(),0);
    const main=await about.innerText();
-   assert.match(main,/12 игр для компании/);assert.doesNotMatch(main,/честный офлайн|игровой хаб|не вбивая|назойливых/i);
+   assert.deepEqual(await about.locator('.unify-about-letter > p').allTextContents(),[
+    'Привет! Игролампа — мой небольшой инди-проект, который я создаю для тёплых вечеров в хорошей компании.',
+    'Здесь собраны разные игры, для которых достаточно одного телефона, друзей и немного свободного времени. Без регистрации и даже без интернета.',
+    'Проект постепенно растёт, и впереди ещё много интересного.',
+    'Спасибо, что играете. Хорошего вам вечера! 💛'
+   ]);
+   assert.doesNotMatch(main,/12 игр для компании|честный офлайн|игровой хаб|не вбивая|назойливых/i);
    assert.equal(main.includes('дождитесь загрузки'),!native);
-   await about.getByText('Как играть без интернета',{exact:true}).click();
-   await about.getByText(/Чтобы загрузить дополнительные карточки/).waitFor();
-   assert.equal(await about.getByRole('link',{name:'Политика приватности'}).getAttribute('href'),'./privacy.html');
+   const detail=about.getByText('Как играть без интернета',{exact:true});
+   const info=about.locator('.unify-about-offline');
+   assert.equal(await info.locator('p:visible').count(),0);
+   await detail.click();
+   assert.match(await info.innerText(),/12 игр для компании на одном телефоне\. Имена можно ввести один раз для всех игр\./);
+   assert.match(await info.innerText(),/Встроенные игры работают без интернета/);
+   assert.match(await info.innerText(),/Чтобы загрузить дополнительные карточки в «Правде или действии» и «Я никогда не…», нужен интернет\./);
+   await check('about-expanded','#unify-info-dialog[open]');
+   // Hyphenated compounds may wrap at their genuine hyphen. Ordinary
+   // Cyrillic words must fit without breaking into arbitrary fragments.
+   const brokenWords=await about.locator('.unify-about-list').evaluate(e=>{
+    const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),broken=[];
+    while(walker.nextNode()){
+     const n=walker.currentNode;
+     if(!n.parentElement.checkVisibility())continue;
+     for(const m of n.data.matchAll(/[А-Яа-яЁё]+/g)){
+      const range=document.createRange();range.setStart(n,m.index);range.setEnd(n,m.index+m[0].length);
+      if(range.getClientRects().length>1)broken.push(m[0]);
+     }
+    }
+    return broken;
+   });
+   assert.deepEqual(brokenWords,[], 'About split a word across lines');
+   const link=about.getByRole('link',{name:'Политика приватности'});
+   assert.equal(await link.getAttribute('href'),'./privacy.html');
+   await link.scrollIntoViewIfNeeded();
+   const scroll=await about.locator('.unify-service-scroll').evaluate(e=>{
+    const rect=e.getBoundingClientRect(), l=e.querySelector('.unify-privacy-link').getBoundingClientRect();
+    return {fitted:e.scrollWidth<=e.clientWidth+1,visible:l.top>=rect.top-2&&l.bottom<=rect.bottom+2,scrollTop:e.scrollTop,range:e.scrollHeight-e.clientHeight};
+   });
+   assert.ok(scroll.fitted&&scroll.visible,JSON.stringify(scroll));
+   if(zoom===2)assert.ok(scroll.range>0&&scroll.scrollTop>0,JSON.stringify(scroll));
   }
   await about.locator('[data-action=close-dialog]:visible').click();
   await click('open-alias');await click('new-game');await p.locator('[data-action=setup-step][data-step="2"]').click();

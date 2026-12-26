@@ -14,6 +14,7 @@ try {
   const a=(name,qual='')=>p.locator(`[data-action="${name}"]${qual}:visible`).first();const click=(name,qual='')=>a(name,qual).tap();
   const dialog=p.locator('#never-narrator-dialog'),result=p.locator('#never-narrator-result'),picker=p.locator('[data-action=never-pick-victim]'),hands=p.locator('#never-hands-val'),confirm=p.locator('[data-action=never-narrator-confirm]');
   const card=p.locator('.tod-prompt-text');const inc=async count=>{for(let i=0;i<count;i++)await click('never-hands-inc');};
+  const next=async()=>{const previous=await card.textContent();await click('never-next');await p.waitForFunction(old=>document.querySelector('.tod-prompt-text')?.textContent!==old&&document.querySelector('#never-hands-val')?.textContent==='0'&&document.querySelector('#never-narrator-result')?.textContent==='',previous,{timeout:5000});assert.equal(await picker.isEnabled(),false);};
   const choose=async(id)=>click('never-narrator-toggle',`[data-seat-id="synth-${id}"]`);
   const resultColor=()=>result.evaluate(e=>e.style.getPropertyValue('--narrator-color'));
   const storage=()=>p.evaluate(async()=>{
@@ -37,7 +38,7 @@ try {
   const open=async()=>{await p.goto(url);await p.waitForFunction(()=>document.documentElement.dataset.startup==='ready');if(await a('open-never').isVisible())await click('open-never');if(await a('never-start').isVisible())await click('never-start');await picker.waitFor();};
   await open();const nextBefore=await a('never-next').boundingBox();assert.equal(await hands.textContent(),'0');assert.equal(await picker.isEnabled(),false);assert.equal(await result.textContent(),'');
   // 0 hands never opens a picker or prevents the ordinary next-card action.
-  await click('never-next');assert.equal(await hands.textContent(),'0');assert.equal(await picker.isEnabled(),false);
+  await next();assert.equal(await hands.textContent(),'0');assert.equal(await picker.isEnabled(),false);
   await inc(1);const original=await card.textContent();const before=await storage();await picker.tap();await dialog.waitFor();assert.equal(await confirm.isEnabled(),false);assert.equal(await dialog.locator('[data-action=never-narrator-toggle]').count(),n);
   assert.equal(await dialog.getByRole('button',{name:'Игрок 1, место 1'}).count(),1);
   if(n>=3)assert.equal(await dialog.getByRole('button',{name:'Саша, место 2'}).count(),1);
@@ -73,15 +74,15 @@ try {
   if(out&&n===3)await p.screenshot({path:`${out}/never-narrator-${w}x${h}-all.png`});
   // Changing the hand count invalidates the chosen result. A new card also
   // erases it, with no modal required for the fast normal path.
-  await click('never-hands-dec');assert.equal(await result.textContent(),'');await click('never-next');assert.equal(await hands.textContent(),'0');assert.equal(await result.textContent(),'');assert.equal(await picker.isEnabled(),false);
+  await click('never-hands-dec');assert.equal(await result.textContent(),'');await next();assert.equal(await hands.textContent(),'0');assert.equal(await result.textContent(),'');assert.equal(await picker.isEnabled(),false);
   // A larger aggregate count than the recorded roster cannot be taken as
   // consent from all recorded people; keep the quick counter compatible.
   if(n<10){await inc(n+1);await picker.tap();await dialog.waitFor();await click('never-narrator-cancel');}
   // Fresh selection becomes invalid if a separate window changes the roster.
-  await click('never-next');await inc(1);await picker.tap();await choose(last);
-  const peer=await c.newPage();await peer.goto(url);await peer.evaluate(()=>{const v=JSON.parse(localStorage.getItem('unify-company-v1'));v[0].name='Новая компания';localStorage.setItem('unify-company-v1',JSON.stringify(v));});await dialog.waitFor({state:'hidden'});assert.equal(await result.textContent(),'');assert.equal(await hands.textContent(),'0');assert.equal(await picker.isEnabled(),false);await peer.close();
-  await inc(1);await picker.tap();assert.equal(await dialog.locator('[aria-pressed=true]').count(),0);await choose(last);await p.reload();await p.waitForFunction(()=>document.documentElement.dataset.startup==='ready');if(await a('open-never').isVisible())await click('open-never');if(await a('never-start').isVisible())await click('never-start');assert.equal(await hands.textContent(),'0');assert.equal(await result.textContent(),'');assert.equal(await picker.isEnabled(),false);assert.equal(await dialog.locator('[aria-pressed=true]').count(),0);
-  await inc(1);await picker.tap();await choose(last);await click('never-narrator-cancel');await click('never-back-setup');await click('never-start');assert.equal(await hands.textContent(),'0');assert.equal(await result.textContent(),'');
+  await next();await inc(1);await picker.tap();await choose(last);
+  const peer=await c.newPage();await peer.goto(url);await peer.evaluate(()=>{const v=JSON.parse(localStorage.getItem('unify-company-v1'));v[0].name='Новая компания';localStorage.setItem('unify-company-v1',JSON.stringify(v));});await dialog.waitFor({state:'hidden'});assert.equal(await result.textContent(),'');assert.equal(await hands.textContent(),'0');assert.equal(await picker.isEnabled(),false);assert.equal(await dialog.locator('[aria-pressed=true]').count(),0);await peer.close();
+  await inc(1);await picker.tap();assert.equal(await dialog.locator('[aria-pressed=true]').count(),0);await choose(last);await p.reload();await p.waitForFunction(()=>document.documentElement.dataset.startup==='ready');if(await a('open-never').isVisible())await click('open-never');if(await a('never-start').isVisible())await click('never-start');await picker.waitFor();assert.equal(await hands.textContent(),'0');assert.equal(await result.textContent(),'');assert.equal(await picker.isEnabled(),false);assert.equal(await dialog.locator('[aria-pressed=true]').count(),0);
+  await inc(1);await picker.tap();await choose(last);await click('never-narrator-cancel');await click('never-back-setup');await click('never-start');await picker.waitFor();assert.equal(await hands.textContent(),'0');assert.equal(await result.textContent(),'');
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log(`PASS ${w}x${h}, ${n} seats (DPR2): none/one/partial/all, duplicate/blank seats, cancel+Escape, storage unchanged, next, roster sync, reload, ordinary play`);
   await c.close();
  }

@@ -1,7 +1,9 @@
+import {assertDocumentWrite} from './src/services/content-provider.js?v=101';
 import { isValidGame, gameIdentity } from './session.js?v=82';
-import { prepareHistory } from './history.js?v=82';
-import { canonicalFamily } from './words.js?v=82';
-import { upsertMatchRecord, removeMatchRecord } from './src/engine/match-stats.js?v=93';
+import { prepareHistory } from './history.js?v=101';
+import { canonicalFamily } from './words.js?v=101';
+import { summarizeCompletedMatch, upsertMatchRecord, removeMatchRecord } from './src/engine/match-stats.js?v=101';
+import { isGameFinished } from './src/engine/game-state.js?v=101';
 
 const DB_NAME = 'svoyi-slova-v1';
 const GAME_KEY = 'game-v4';
@@ -67,6 +69,7 @@ function openDb() {
 
 function transactionResult(db, storeName, mode, work) {
   return new Promise((resolve, reject) => {
+    if (mode === 'readwrite') assertDocumentWrite();
     const tx = db.transaction(storeName, mode);
     let result;
     let failure;
@@ -74,6 +77,10 @@ function transactionResult(db, storeName, mode, work) {
     tx.onerror = () => reject(failure || tx.error);
     tx.onabort = () => reject(failure || tx.error || new Error('Операция с памятью отменена'));
     try {
+      // A cooperating tab may queue its clear after our precheck but before
+      // native transaction creation. Recheck once the writer has been queued:
+      // either we precede that clear, or its changed generation aborts us.
+      if (mode === 'readwrite') assertDocumentWrite();
       work(tx.objectStore(storeName), value => { result = value; });
     } catch (error) {
       failure = error;
@@ -145,16 +152,20 @@ export async function getGame() {
 async function commit(game, pool, assignWord, options = {}) {
   const db = await openDb();
   const saved = await new Promise((resolve, reject) => {
-    const tx = db.transaction(pool && !game?.allowRepeats ? ['meta', 'seen'] : ['meta'], 'readwrite');
+    const correctionFamilies = game.allowRepeats ? [] : [...new Set((options.correctionSeen || []).filter(Boolean).map(canonicalFamily))];
+    assertDocumentWrite();
+    const tx = db.transaction((pool && !game?.allowRepeats) || correctionFamilies.length ? ['meta', 'seen'] : ['meta'], 'readwrite');
     const meta = tx.objectStore('meta');
     let result;
     let failure;
+    const abort = error => {failure=error;try{tx.abort();}catch{};};
     tx.oncomplete = () => resolve(result);
     tx.onerror = () => reject(failure || tx.error);
     tx.onabort = () => reject(failure || tx.error || new Error('Не удалось сохранить ход'));
 
     loadRecord(meta, record => {
       try {
+        assertDocumentWrite();
         if ((game._rev || 0) !== record.revision || (record.game && gameIdentity(record.game) !== gameIdentity(game) && !options.replace)) {
           throw new GameConflictError();
         }
@@ -167,12 +178,39 @@ async function commit(game, pool, assignWord, options = {}) {
           try {
             if (assignWord) assignWord(candidate, word);
             if (!isValidGame(candidate)) throw new Error('Не удалось сохранить некорректную партию');
-            meta.put(candidate, GAME_KEY);
-            meta.put(candidate._rev, REVISION_KEY);
-            result = candidate;
+            const writeGame = () => {
+              meta.put(candidate, GAME_KEY);
+              meta.put(candidate._rev, REVISION_KEY);
+              if (correctionFamilies.length) {
+                const seen=tx.objectStore('seen'), now=new Date().toISOString();
+                for (const family of correctionFamilies) seen.getKey(family).onsuccess = e => {
+                  try{if (e.target.result===undefined) seen.add({family,firstSeenAt:now});}catch(error){abort(error);}
+                };
+              }
+              result = candidate;
+            };
+            if (options.reconcileMatchHistory) {
+              // A correction can change the winner or reopen a formerly
+              // completed party. History and the game revision commit together.
+              meta.get(MATCH_HISTORY_KEY).onsuccess = e => {
+                try {
+                  const before=Array.isArray(e.target.result)?e.target.result:[];
+                  const prior=before.find(item=>item?.gameId===candidate.gameId);
+                  if (isGameFinished(candidate)) {
+                    const summary=summarizeCompletedMatch(candidate,prior?.finishedAt||new Date().toISOString());
+                    if(!summary)throw new Error('Не удалось пересчитать результат партии');
+                    meta.put(upsertMatchRecord(before,summary),MATCH_HISTORY_KEY);
+                    candidate.recordedMatch=true;
+                  } else {
+                    if(prior)meta.put(removeMatchRecord(before,candidate.gameId),MATCH_HISTORY_KEY);
+                    delete candidate.recordedMatch;
+                  }
+                  writeGame();
+                } catch(error) { abort(error); }
+              };
+            } else writeGame();
           } catch (error) {
-            failure = error;
-            tx.abort();
+            abort(error);
           }
         };
 
@@ -194,13 +232,11 @@ async function commit(game, pool, assignWord, options = {}) {
             const word = available.length ? available[Math.floor(Math.random() * available.length)] : null;
             finish(word);
           } catch (error) {
-            failure = error;
-            tx.abort();
+            abort(error);
           }
         };
       } catch (error) {
-        failure = error;
-        tx.abort();
+        abort(error);
       }
     });
   });
@@ -242,6 +278,7 @@ export async function saveSession(session) {
 export async function removeGame(expected, { families = [], history = null } = {}) {
   const db = await openDb();
   const result = await new Promise((resolve, reject) => {
+    assertDocumentWrite();
     const tx = db.transaction(families.length ? ['meta', 'seen'] : ['meta'], 'readwrite');
     const meta = tx.objectStore('meta');
     let value, failure;
@@ -249,6 +286,7 @@ export async function removeGame(expected, { families = [], history = null } = {
     tx.onerror = tx.onabort = () => reject(failure || tx.error || new Error('Партия не удалена'));
     loadRecord(meta, (record, {hasStored, legacy}) => {
       try {
+        assertDocumentWrite();
         if (!expected?.gameId || !Number.isSafeInteger(expected.revision) ||
             expected.revision !== record.revision ||
             (record.game ? gameIdentity(record.game) !== expected.gameId : hasStored || !expected.checkpointOnly)) {
@@ -290,12 +328,13 @@ export async function removeGame(expected, { families = [], history = null } = {
 export async function withDeckWrite(work) {
   const db = await openDb();
   return new Promise((resolve,reject) => {
+    assertDocumentWrite();
     const tx = db.transaction('meta','readwrite');
     tx.onerror = tx.onabort = () => reject(tx.error || new Error('Память недоступна'));
     tx.objectStore('meta').get('custom-card-edit-lock').onsuccess = () => {
       // The lock transaction doesn't own deck bytes. A later unrelated IDB
       // abort can't undo a verified localStorage edit or turn it into a retry.
-      try { resolve(work()); } catch (error) { reject(error); tx.abort(); }
+      try { assertDocumentWrite(); resolve(work()); } catch (error) { reject(error); tx.abort(); }
     };
   });
 }

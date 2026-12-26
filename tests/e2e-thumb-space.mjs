@@ -30,7 +30,7 @@ try{
   assert.equal(await question.evaluate(e=>e.scrollHeight<=e.clientHeight+1),true,'no cropped prompt');
   await next.scrollIntoViewIfNeeded();
   assert.ok(await next.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1&&r.width>=48&&r.height>=48&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'next reachable by ordinary scroll');
-  await next.tap();assert.ok(!(await question.innerText()).includes('снегопад'));
+  const before=Date.now();await next.tap();await p.waitForFunction(()=>{const t=document.querySelector('.tod-prompt-text')?.textContent?.trim();return !!t&&!t.includes('снегопад')},undefined,{timeout:5000});console.log('actual next card displayed after',Date.now()-before,'ms');assert.ok(!(await question.innerText()).includes('снегопад'));
   console.log('PASS safe inset +34px, real next, long doubled-text prompt and normal scroll',width,height);
   await c.close();
  }

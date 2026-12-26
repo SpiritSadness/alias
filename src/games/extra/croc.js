@@ -1,4 +1,4 @@
-import cards from '../../data/extra/croc.js?v=97';
+import cards from '../../data/extra/croc.js?v=101';
 import {ids,int,label,validIds,draw,validBag,running,stopClock,clockLeft,validClock,btn,grid,face,note,stats,choices,clockFace,mark,rendered} from './party-a-kit.js?v=97';
 const minPlayers=2, times=[30,60,90], rounds=[1,2,3];
 function create(ctx){return {phase:'setup',step:'setup',ids:ids(ctx),seconds:60,rounds:2,turn:0,bag:[],last:null,card:null,swapped:false,clock:null,score:0,success:null};}

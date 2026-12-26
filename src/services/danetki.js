@@ -5,7 +5,7 @@ export function createDanetki({cards,storage=null,random=Math.random}) {
   const ids = new Set(cards.map(c=>c.id)), byId = new Map(cards.map(c=>[c.id,c]));
   if (!ids.size || ids.size !== cards.length) throw Error('A nonempty deck of unique puzzle IDs is required');
   const empty=()=>({version:1,history:[],current:null,hints:0});
-  let state=empty(), last=null, overlay='', storageOK=true, conflict=false;
+  let state=empty(), last=null, overlay='', storageOK=true, readOK=true, conflict=false;
   function decode(raw) {
     if (!raw) return empty();
     try {
@@ -22,11 +22,12 @@ export function createDanetki({cards,storage=null,random=Math.random}) {
   }
   function sync() {
     try {
-      if(!storage){storageOK=false;return false;}
+      if(!storage){storageOK=false;readOK=true;return false;}
       const raw=storage.getItem(DANETKI_KEY);
+      readOK=true;
       if(raw===last)return false;
       state=decode(raw);last=raw;overlay='';storageOK=true;return true;
-    } catch {storageOK=false;return false;}
+    } catch {storageOK=false;readOK=false;return false;}
   }
   sync();
   function write() {
@@ -61,6 +62,7 @@ export function createDanetki({cards,storage=null,random=Math.random}) {
   }
   function open(preview=null) {
     sync();overlay='';conflict=false;
+    if(!readOK)return;
     if(phase()==='intro'){
       if(preview?.version===JSON.stringify(state)&&ids.has(preview.id)&&!state.history.some(row=>row.id===preview.id)){
         state.current=preview.id;state.hints=0;
@@ -69,9 +71,12 @@ export function createDanetki({cards,storage=null,random=Math.random}) {
     }
   }
   function close(){overlay='';}
-  function reset(){state=empty();last=null;overlay='';storageOK=true;conflict=false;}
+  function reset(){state=empty();last=null;overlay='';storageOK=true;readOK=true;conflict=false;}
   function act(action) {
     if(sync()){conflict=true;return;}
+    // An unknown durable snapshot is not permission to overwrite it. A
+    // subsequent successful read permits the next deliberate action.
+    if(!readOK){overlay='';return;}
     conflict=false;
     const p=phase();
     if(action==='dan-close'){close();return;}

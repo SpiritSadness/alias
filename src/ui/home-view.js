@@ -1,6 +1,6 @@
-import { teamColor } from '../../game-rules.js?v=82';
-import { isGameResumable } from '../engine/game-state.js?v=93';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, aliasNameHtml, aliasTurnTitle, roundName, renderHeader } from './dom.js?v=98';
+import { teamColor } from '../../game-rules.js?v=101';
+import { isGameResumable } from '../engine/game-state.js?v=101';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_CHART, PX_SCROLL, PX_STAR, PX_TRASH, esc, aliasNameHtml, aliasTurnTitle, roundName, renderHeader } from './dom.js?v=101';
 
 export const HERO_PREVIEW_WORDS = [
   'Alias',
@@ -19,7 +19,7 @@ function pluralGames(n) {
   return `${n}\u00a0партий`;
 }
 
-export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnline = false, familyHeld = false }) {
+export function renderHomeView({ game, matchHistory = [], freshWords = 0, familyHeld = false }) {
   const resume = isGameResumable(game);
   const scorePreview = resume && game?.teams?.length
     ? game.teams.slice(0, 4).map((team, idx) =>
@@ -32,7 +32,8 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
       : `Ход\u00a0${(game.teams[game.activeTeam]?.turns || 0) + 1} · цель\u00a0${game.targetScore}`)
     : '';
   const statsCap = matchHistory.length ? pluralGames(matchHistory.length) : '';
-  const wordsCap = isOnline ? '' : `Осталось ${freshWords.toLocaleString('ru')}`;
+  // Alias uses its local word pool regardless of the party-card API status.
+  const wordsCap = `Осталось ${freshWords.toLocaleString('ru')}`;
 
   return `${renderHeader('home')}<main class="home-stage">
     <section class="sign-wrap" aria-label="Заголовок Alias">
@@ -53,7 +54,7 @@ export function renderHomeView({ game, matchHistory = [], freshWords = 0, isOnli
 
     <section class="home-dock">
       ${resume ? `
-        ${familyHeld ? '<p id="family-held-note" class="btn-cap" role="status" tabindex="-1">Партия с темой 18+ на паузе. Счёт и слова сохранены. Для семейной игры выберите «Новая игра». Чтобы вернуться к этой партии, выключите «Без 18+» в настройках игры.</p>' : ''}
+        ${familyHeld ? '<p id="family-held-note" class="btn-cap" role="status" tabindex="-1">Партия с темой 18+ на паузе. Счёт и слова сохранены. Для семейной игры выберите «Новая игра». Чтобы вернуться к этой партии, выключите «Скрывать темы 18+» в настройках игры.</p>' : ''}
         <div class="resume-ticket">
           <button class="sd-btn resume-main" type="button" data-action="resume-game" ${familyHeld ? 'aria-describedby="family-held-note"' : ''}>
             <span class="resume-title-row">${PX_STAR}<span>${familyHeld ? 'Партия на паузе' : 'Продолжить'}</span><span class="resume-pill-meta">${esc(resumeMeta)}</span></span>

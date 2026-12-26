@@ -1,4 +1,4 @@
-import { esc } from '../../ui/dom.js?v=98';
+import { esc } from '../../ui/dom.js?v=101';
 
 // The three facts are spoken aloud. Only the hidden number and an aggregate
 // count live in the current round; no personal stories or individual votes.
@@ -78,7 +78,7 @@ function view(s,ctx){
       body:'<p class="extra-lead">Расскажи два правдивых факта о себе и один выдуманный. Остальные угадают ложь.</p>'+
       '<h3>Кто рассказывает?</h3><div class="extra-grid">'+roster.map(p=>btn('speaker',p.label||'Игрок','extra-choice',{playerId:p.id,pressed:p.id===s.speakerId})).join('')+'</div>'+
       (roster.length<2?'<p role="status">Нужно хотя бы 2 игрока.</p>':''),
-      footer:btn('start','Начать','extra-primary',{disabled:roster.length<2})};
+      footer:btn('start',s.completed?'Начать раунд '+s.round:'Начать','extra-primary',{disabled:roster.length<2})};
   }
   if(s.phase==='play'){
     if(s.stage==='handoff')return {title:'Секрет рассказчика',body:'<p class="extra-lead">Передайте телефон игроку</p><div class="extra-card">'+who+'</div><p>Остальные не смотрят.</p>',footer:btn('private-ready','Я готов(а)','extra-primary',{playerId:s.speakerId})};

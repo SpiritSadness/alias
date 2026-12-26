@@ -1,5 +1,5 @@
-import { NEVER_PROMPTS } from '../data/never-prompts.js?v=82';
-import { createCardDeck } from './card-deck.js?v=93';
+import { NEVER_PROMPTS } from '../data/never-prompts.js?v=101';
+import { createCardDeck } from './card-deck.js?v=101';
 
 const SEEN_STORAGE_KEY = 'unify-never-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-never-custom-v1';
@@ -19,7 +19,7 @@ export function createNeverDeck({ storage = null, random = Math.random, getCache
     return String(raw || '')
       .trim()
       .replace(/^я\s+никогда\s+не(?:\s+|\.{1,3}|\u2026)*/i, '')
-      .replace(/^\.{1,3}|\u2026+/, '')
+      .replace(/^(?:\.{1,3}|\u2026)+/, '')
       .trim()
       .slice(0, 140);
   }
@@ -79,7 +79,7 @@ export function createNeverDeck({ storage = null, random = Math.random, getCache
         stats[vibe] = {
           fresh: deck.countFresh(cards),
           total: cards.length,
-          custom: allCustom.filter(c => c.vibe === vibe).length
+          custom: allCustom.filter(c => c.vibe === vibe || c.vibe === 'all').length
         };
       }
       const allCards = bucketFor('all', { hideAdult });
@@ -109,15 +109,14 @@ export function createNeverDeck({ storage = null, random = Math.random, getCache
       return deck.removeCustomCard(id, allowed);
     },
 
-    reset(vibe = null) {
-      if (!vibe || vibe === 'all') {
-        deck.resetBucket(null);
-      } else if (NEVER_PROMPTS[vibe]) {
-        deck.resetBucket(bucketFor(vibe));
+    reset(vibe = null, { hideAdult = false } = {}) {
+      if (!vibe && !hideAdult) deck.resetBucket(null);
+      else if (!vibe || vibe === 'all' || NEVER_PROMPTS[vibe]) {
+        deck.resetBucket(bucketFor(vibe || 'all', { hideAdult }));
       }
     },
 
-    markSeen(id) { bucketFor('all'); deck.markSeen(id); },
+    markSeen(id) { bucketFor('all'); return deck.markSeen(id); },
 
     getSeenIds() {
       return deck.getSeenIds();

@@ -24,7 +24,7 @@ const exact = {
   'company-done':'confirm','next-turn':'confirm','new-round':'confirm','finish-draw':'confirm','tod-start-table':'confirm','never-start':'confirm',
   'setup-next':'forward','setup-step':'select','shuffle-teams':'select','randomize-teams':'select','categories-all':'select',
   'never-narrator-toggle':'select','never-narrator-confirm':'confirm','never-narrator-cancel':'cancel',
-  'never-next':'tap','never-hands-inc':'tap','never-hands-dec':'tap','tod-pick':'select','tod-swap':'forward',
+  'never-next':'tap','never-hands-inc':'tap','never-hands-dec':'tap','tod-pick':'select','tod-swap':'forward','tod-skip-fant':'cancel',
   'toggle-round-word':'select','set-round-last-word':'select'
 };
 export function uiSoundFamily(action, { checked = false } = {}) {

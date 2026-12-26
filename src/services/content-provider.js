@@ -18,11 +18,64 @@ const DEFAULT_RECOVERY_SUCCESSES = 2;
 const DEFAULT_RECHECK_MS = 25000;
 const DEFAULT_BATCH_SIZE = 16;
 
-function normalizeCard(raw) {
-  if (!raw || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null;
+// A page belongs to one generation. A different page's reset is not permission
+// to adopt that generation and keep writing its stale in-memory state.
+let documentScope = null;
+export function bindDocumentResetScope(storage, onStale = () => {}) {
+  const read = () => { try { return storage.getItem(CONTENT_RESET_KEY); } catch { return undefined; } };
+  let stamp = read(), owned = false, invalidated = false;
+  const current = () => {
+    const observed = read();
+    const ok = !invalidated && stamp !== undefined && (observed === stamp || (owned && typeof stamp === 'string' && observed === stamp.replace(/^pending:/,'done:')));
+    if (!ok) { invalidated = true; onStale(observed); }
+    return ok;
+  };
+  const assert = () => {
+    if (!current() || (!owned && fenceBlocked(stamp))) throw Object.assign(Error('Игровые данные сбрасываются. Откройте игру заново.'), {code:'RESET_CONTEXT_CHANGED'});
+  };
+  const guarded = {
+    getItem(key) { if (key === CONTENT_RESET_KEY) return storage.getItem(key); if (!current() || (!owned && fenceBlocked(stamp))) return null; return storage.getItem(key); },
+    setItem(key, value) { assert(); storage.setItem(key, value); if (!current()) { if (storage.getItem(key) === String(value)) storage.removeItem(key); assert(); } },
+    removeItem(key) { assert(); storage.removeItem(key); }
+  };
+  documentScope = { current, assert, guarded,
+    pending: () => !owned && fenceBlocked(stamp),
+    beginOwned() { const next = read(); if (invalidated || !fenceBlocked(next) || next === undefined) throw Error('reset-fence-unconfirmed'); stamp = next; owned = true; },
+    endOwned() { const next = read(); if (next === stamp || next === stamp?.replace(/^pending:/,'done:')) stamp = next; owned = false; current(); }
+  };
+  return documentScope;
+}
+export function assertDocumentWrite() { documentScope?.assert(); }
+export function documentWriteAllowed() { try { assertDocumentWrite(); return true; } catch { return false; } }
+
+const adultTier = tier => ['hot','spicy','adult'].includes(tier);
+// Legacy Worker carries heat/vibe and kind, not game or is_adult. These
+// discriminators are sufficient to infer the legacy contract; explicit
+// metadata, when present, must agree. Never invent a missing tier or kind.
+function normalizeCard(raw, game, params = {}) {
+  if (!raw || typeof raw.id !== 'string' || typeof raw.text !== 'string' || raw.id.length > 64 || /^(?:ncustom|custom)-/u.test(raw.id)) return null;
   const text = raw.text.trim().slice(0, 180);
-  if (!raw.id || text.length < 4) return null;
-  return { ...raw, text };
+  if (!raw.id || text.length < 4 || (raw.game != null && raw.game !== game)) return null;
+  let tier, kind;
+  if (game === 'tod') {
+    kind = raw.kind;
+    if (!['truth','dare','fant'].includes(kind) || raw.vibe != null) return null;
+    tier = kind === 'fant' ? 'fants' : raw.heat ?? raw.tier;
+    if (kind === 'fant' ? (raw.heat != null && raw.heat !== 'fants') : !['chill','party','hot'].includes(tier)) return null;
+    if (params.kind && params.kind !== kind || params.heat && kind !== 'fant' && params.heat !== tier) return null;
+  } else if (game === 'never') {
+    kind = 'never'; tier = raw.vibe ?? raw.tier;
+    if (raw.heat != null || raw.kind !== kind || !['company','life','spicy'].includes(tier)) return null;
+    if (params.vibe && params.vibe !== 'all' && params.vibe !== tier) return null;
+  } else if (game === 'alias') {
+    kind='word'; tier=raw.tier;
+    if (raw.kind !== kind || typeof tier !== 'string' || !tier || (params.tier && params.tier !== tier)) return null;
+  } else return null;
+  if (raw.tier != null && raw.tier !== tier) return null;
+  const adult = adultTier(tier);
+  for (const flag of [raw.is_adult, raw.isAdult]) if (flag != null && (!(flag === true || flag === false || flag === 0 || flag === 1) || Boolean(flag) !== adult)) return null;
+  if (params.hideAdult && adult) return null;
+  return {id:raw.id,text,game,kind,tier,isAdult:adult,...(game==='tod'&&kind!=='fant'?{heat:tier}:{}),...(game==='never'?{vibe:tier}:{}),...(['light','story','deep'].includes(raw.tone)?{tone:raw.tone}:{})};
 }
 
 function defaultStubFetcher() {
@@ -39,6 +92,7 @@ function defaultStubFetcher() {
 export function createContentProvider({
   storage = null,
   isOfflineOnly = () => false,
+  isActiveDocument = () => true,
   endpoint = '',
   fetchImpl = typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null,
   remoteFetcher = null,
@@ -96,7 +150,7 @@ export function createContentProvider({
       for (const game of ['tod', 'never', 'alias']) {
         if (Array.isArray(parsed?.[game])) {
           cachedByGame[game] = parsed[game]
-            .map(normalizeCard)
+            .map(raw => normalizeCard(raw, game))
             .filter(Boolean)
             .slice(-MAX_CACHED_PER_GAME);
         }
@@ -123,7 +177,7 @@ export function createContentProvider({
     const seenTexts = new Set(cachedByGame[game].map(c => c.text.toLocaleLowerCase('ru')));
     let added = 0;
     for (const item of cards) {
-      const card = normalizeCard(item);
+      const card = normalizeCard(item, game);
       if (!card) continue;
       const key = card.text.toLocaleLowerCase('ru');
       if (seenIds.has(card.id) || seenTexts.has(key)) continue;
@@ -214,6 +268,7 @@ export function createContentProvider({
   // event. Abort saves work; epoch is the actual guard if an adapter ignores it.
   function observe() {
     if (disposed || resetDepth) return false;
+    if (!isActiveDocument()) { forgetCards(); dispose(); return false; }
     const fence = readFence(), next = policy();
     if (!recoveryRequired && navigatorRef?.onLine === false) noteNetworkFailure();
     if (fence !== storedFence || next !== observedPolicy) {
@@ -310,12 +365,15 @@ export function createContentProvider({
     if (!game || !bucketKey || !observe() || recoveryRequired) return 0;
     if (inflightPrefetch.has(bucketKey)) return 0;
     const run = { epoch };
+    const [bucketGame, bucketTier, bucketKind] = String(bucketKey).split(':');
+    if (bucketGame !== game) return 0;
+    params = { ...(game === 'tod' ? {heat:bucketTier,kind:bucketKind} : game === 'never' ? {vibe:bucketTier,hideAdult:bucketKind==='fam'} : {tier:bucketTier}), ...params };
     inflightPrefetch.set(bucketKey, run);
     try {
       const res = await callWithTimeout('cards', {
         game,
         ...params,
-        excludeIds,
+        excludeIds: excludeIds.filter(id => typeof id === 'string' && !/^(?:custom|ncustom)-/u.test(id) && cachedByGame[game]?.some(card => card.id === id)).slice(-80),
         limit: batchSize
       });
       if (!mayApply(run.epoch)) return 0;
@@ -324,16 +382,23 @@ export function createContentProvider({
       }
       const existingBuf = buffers.get(bucketKey) || [];
       const bufIds = new Set(existingBuf.map(c => c.id));
-      let pushed = 0;
+      const accepted = [];
+      let pushed = 0, valid = 0;
       for (const raw of res.cards) {
-        const card = normalizeCard(raw);
-        if (!card || bufIds.has(card.id)) continue;
+        const card = normalizeCard(raw, game, params);
+        if (!card) continue;
+        valid++;
+        if (bufIds.has(card.id)) continue;
         existingBuf.push(card);
+        accepted.push(card);
         bufIds.add(card.id);
         pushed += 1;
       }
+      // An entirely malformed non-empty response is a backend contract outage.
+      // Continue with built-in cards, and recover only through healthy probes.
+      if (res.cards.length && !valid) throw Error('bad-card-contract');
       if (pushed) buffers.set(bucketKey, existingBuf);
-      mergeIntoCache(game, res.cards);
+      mergeIntoCache(game, accepted);
       return pushed;
     } catch {
       if (mayApply(run.epoch)) {
@@ -363,7 +428,7 @@ export function createContentProvider({
   function getCachedCards(game) {
     if (disposed || resetDepth) return [];
     observe();
-    if (fenceBlocked(storedFence)) return [];
+    if (disposed || fenceBlocked(storedFence)) return [];
     return Array.isArray(cachedByGame[game]) ? [...cachedByGame[game]] : [];
   }
 

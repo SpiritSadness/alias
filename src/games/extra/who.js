@@ -1,4 +1,4 @@
-import cards from '../../data/extra/who.js?v=97';
+import cards from '../../data/extra/who.js?v=101';
 import {ids,int,label,validIds,validBag,draw,esc,btn,grid,note,face,stats,choices,mark,rendered,validScores} from './party-a-kit.js?v=97';
 const minPlayers=3,numbers=[4,6,8];
 function create(ctx){return {phase:'setup',step:'setup',ids:ids(ctx),rounds:6,turn:0,bag:[],last:null,card:null,seat:0,counts:ids(ctx).map(()=>0),abstained:0};}

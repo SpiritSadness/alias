@@ -508,6 +508,7 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
   }
 
   function advanceTimers(dt, reduceMotion) {
+    if(reduceMotion){for(const key of Object.keys(roomAnim))roomAnim[key]=0;jumpedPlayer=null;}
     roomAnim.treeShake = Math.max(0, roomAnim.treeShake - dt * 1.4);
     roomAnim.catMood = Math.max(0, roomAnim.catMood - dt * 0.55);
     roomAnim.cuckooPop = Math.max(0, roomAnim.cuckooPop - dt * 0.7);
@@ -1474,13 +1475,16 @@ export function createUnifySceneEngine({ spawnParticles, spawnBubble }) {
     },
     advanceTimers,
     drawWorld,
-    interactAtVirtual(vx, vy, vW, vH, onToast) {
+    interactAtVirtual(vx, vy, vW, vH, onToast, reduced=false) {
       if (world.active || (world.pos < 0.5 && world.y < 0.5)) return null;
       for (let i = hitboxes.length - 1; i >= 0; i--) {
         const hb = hitboxes[i];
         if (contains(hb, vx, vy)) {
           const ax = hb.ax, ay = hb.ay;
-          if (hb.id === 'water') {
+          // Preserve feedback, never launch decorative movement when reduced.
+          if(reduced){
+            if(hb.id==='gifts'){onToast?.(GIFT_QUIPS[giftQuipIdx % GIFT_QUIPS.length]);giftQuipIdx++;}
+          } else if (hb.id === 'water') {
             roomAnim.fishJump = 1;
             spawnParticles?.(ax, ay, 'frost', 16);
             spawnBubble?.(ax, ay, 'note');

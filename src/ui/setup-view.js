@@ -1,10 +1,10 @@
-import { PACKS } from '../../words.js?v=82';
-import { selectedCategories, teamColor } from '../../game-rules.js?v=82';
+import { PACKS } from '../../words.js?v=101';
+import { selectedCategories, teamColor } from '../../game-rules.js?v=101';
 import { PLAY_STYLES, playStyle, entrants } from '../../play-modes.js?v=82';
-import { SETUP_STEPS } from '../engine/game-state.js?v=93';
+import { SETUP_STEPS } from '../engine/game-state.js?v=101';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
-import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=98';
-import { renderCompanyModal } from './unify-view.js?v=99';
+import { HOLLY_SVG, PIXEL_SNOW_CAP, PX_DICE, esc, packIcon, renderHeader, teamIcon } from './dom.js?v=101';
+import { renderCompanyModal } from './unify-view.js?v=101';
 
 export function categoryLabel(draft) {
   const selected = selectedCategories(draft);
@@ -115,7 +115,7 @@ function setupRulesModeBar(draft) {
   const custom = draft.mode === 'custom';
   const classicSubtitle = playStyle(draft) === 'teams'
     ? '60\u00a0сек · −1\u00a0пропуск · перехваты'
-    : '60\u00a0сек · −1\u00a0пропуск · до\u00a030\u00a0оч.';
+    : '60\u00a0сек · −1\u00a0пропуск';
   return `<div class="mode-grid" role="group" aria-label="Правила игры">
       <button class="mode-card ${!custom ? 'active' : ''}" type="button" data-action="set-mode" data-value="classic" aria-pressed="${!custom}">
         <strong>Классика</strong><small>${classicSubtitle}</small>
@@ -153,7 +153,7 @@ function setupRulesTab(draft) {
       <div class="wizard-option"><span class="field-label">Задания на ход</span><div class="segmented"><button type="button" class="${partyCadence === 'off' ? 'active' : ''}" data-action="set-party-mode" data-value="off" aria-pressed="${partyCadence === 'off'}">Выкл</button><button type="button" class="${partyCadence === 'sometimes' ? 'active' : ''}" data-action="set-party-mode" data-value="sometimes" aria-pressed="${partyCadence === 'sometimes'}">Через ход</button><button type="button" class="${partyCadence === 'always' ? 'active' : ''}" data-action="set-party-mode" data-value="always" aria-pressed="${partyCadence === 'always'}">Всегда</button></div></div>` : ''}`;
 }
 
-function setupWordsTab(draft, wordPool, { isOnline = false } = {}) {
+function setupWordsTab(draft, wordPool) {
   const breakdown = wordPool.getBreakdown(PACKS, draft.mode === 'custom' ? draft.difficulty : 'mixed');
   const poolBase = selectedCategories(draft).length
     ? wordPool.getPool(draft).length
@@ -174,20 +174,20 @@ function setupWordsTab(draft, wordPool, { isOnline = false } = {}) {
         <button type="button" class="${draft.allowRepeats ? 'active' : ''}" data-action="set-allow-repeats" data-value="1" aria-pressed="${Boolean(draft.allowRepeats)}">Можно брать</button>
       </div>
     </div>
-    ${isOnline ? '' : `<div class="word-gauge">
+    <div class="word-gauge">
       <div class="word-gauge-head"><span>Подходящих слов</span><strong id="setup-word-count">${fresh.toLocaleString('ru')}</strong></div>
       <div class="word-gauge-track"><div class="word-gauge-fill" style="width:${pct}%"></div></div>
-    </div>`}
+    </div>
     <p class="field-note">${draft.allowRepeats ? 'В этой партии слова не повторяются. Игра не запомнит, какие вы угадали.' : 'Пропущенные слова могут вернуться в другой партии.'}</p>`;
 }
 
-export function renderSetupView({ draft, wordPool, unifyPlayers = [], companyPlayers = [], hideAdult = false, isOnline = false }) {
+export function renderSetupView({ draft, wordPool, unifyPlayers = [], companyPlayers = [], hideAdult = false }) {
   const step = Math.min(2, Math.max(0, Number(draft.setupStep) || 0));
   const content = step === 0
     ? setupPlayersTab(draft, unifyPlayers)
     : step === 1
       ? setupRulesTab(draft)
-      : setupWordsTab(draft, wordPool, { isOnline });
+      : setupWordsTab(draft, wordPool);
 
   return `${renderHeader('setup', 'Новая игра')}<main class="setup-wizard">
     <div class="board-wrap${step === 0 ? ' is-participants' : step === 1 ? ' is-rules' : ''}">
@@ -214,7 +214,7 @@ export function renderSetupView({ draft, wordPool, unifyPlayers = [], companyPla
         </div>
       </section>
     </div>
-  </main>${setupDialogs(draft, { hideAdult })}${renderCompanyModal(companyPlayers, { onboarding: false })}`;
+  </main>${setupDialogs(draft, { hideAdult })}${renderCompanyModal(companyPlayers, { onboarding: false, aliasImport: true })}`;
 }
 
 export function refreshCategorySetupUi(root, draft, wordPool) {

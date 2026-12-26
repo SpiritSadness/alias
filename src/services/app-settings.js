@@ -53,7 +53,7 @@ export function createAppSettings({ storage = null } = {}) {
   let state = { ...DEFAULT_APP_SETTINGS };
   const listeners = new Set();
 
-  let localHold = false, writeConfirmed = true, localOfflineChoice = false;
+  let localHold = false, writeConfirmed = true, localOfflineChoice = false, generalConfirmed = true;
 
   function readLegacy() {
     const raw = storage.getItem(APP_SETTINGS_KEY);
@@ -139,13 +139,13 @@ export function createAppSettings({ storage = null } = {}) {
   // This JSON is the source for general preferences, but only a compatibility
   // mirror for old clients' mode. Its read/modify/write is not atomic.
   function saveGeneral(key) {
-    if (!storage) return;
+    if (!storage) return false;
     try {
       let current;
       const raw = storage.getItem(APP_SETTINGS_KEY);
       try { current = raw === null ? {} : JSON.parse(raw); } catch { current = null; }
       if (!current || typeof current !== 'object' || Array.isArray(current)) {
-        if (key !== 'offlineOnly') return;
+        if (key !== 'offlineOnly') return false;
         current = { hideAdult: true }; // preserve fail-closed family fallback
       }
       // Retired background-noise options were not music preferences. Drop only
@@ -153,7 +153,8 @@ export function createAppSettings({ storage = null } = {}) {
       // music choices. Initial load never rewrites another tab’s settings.
       const { ambientEnabled: _retiredNoiseEnabled, ambientVolume: _retiredNoiseVolume, ...kept } = current;
       storage.setItem(APP_SETTINGS_KEY, JSON.stringify({ ...kept, [key]: state[key] }));
-    } catch { /* optional mirror / ordinary preference */ }
+      return JSON.parse(storage.getItem(APP_SETTINGS_KEY) || '{}')[key] === state[key];
+    } catch { return false; }
   }
 
   function writeOffline(value) {
@@ -205,6 +206,7 @@ export function createAppSettings({ storage = null } = {}) {
     readOfflineOnly,
     offlineWriteConfirmed: () => !localOfflineChoice,
     familyWriteConfirmed: () => writeConfirmed,
+    generalWriteConfirmed: () => generalConfirmed,
     set(key, value) {
       if (!Object.hasOwn(DEFAULT_APP_SETTINGS, key)) return this.get();
       const next = key.endsWith('Volume') ? sanitizeVolume(value, state[key]) : Boolean(value);
@@ -212,9 +214,13 @@ export function createAppSettings({ storage = null } = {}) {
       if (key === 'offlineOnly') {
         writeOffline(next); // even an explicit OFF matching a legacy default becomes authoritative
       } else {
-        if (state[key] === next) return this.get();
+        if (state[key] === next && generalConfirmed) return this.get();
+        const previous = state;
         state = { ...state, [key]: next };
-        saveGeneral(key);
+        generalConfirmed = saveGeneral(key);
+        if (!generalConfirmed) {
+          try { state = { ...previous, [key]: sanitizeSettings(readLegacy())[key] }; } catch { state = previous; }
+        }
       }
       notify();
       return this.get();

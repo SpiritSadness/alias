@@ -118,10 +118,10 @@ test('all four refuse malformed IDs, illegal card indices and invalid phases',()
  }
 });
 
-test('five early answer completes immediately and timeout remains reviewable',()=>{
+test('five early answer freezes clock and requires a single company verdict',()=>{
  const c=fresh();let s=setup(five,c);s=action(five,s,c,'circles',{value:'1'});
  for(const type of ['start','peek','go'])s=action(five,s,c,type);c.now+=1200;
- s=action(five,s,c,'answered');assert.equal(s.phase,'result');assert.equal(s.success,true);assert.equal(s.scores[0],1);
+ s=action(five,s,c,'answered');assert.equal(s.step,'judge');assert.equal(s.clock,null);assert.equal(s.scores[0],0);assert.equal(five.reduce(s,{type:'answered'},c),s);s=action(five,s,c,'yes');assert.equal(s.success,true);assert.equal(s.scores[0],1);assert.equal(five.reduce(s,{type:'yes'},c),s);s=action(five,s,c,'next');for(const type of ['peek','go','answered','no'])s=action(five,s,c,type);assert.equal(s.success,false);assert.equal(s.scores[1],0);
 });
 test('spy selectable multi-round round progress, unique locations and cleared rematch',()=>{
  const c=fresh();let s=setup(spy,c);s=action(spy,s,c,'rounds',{value:'5'});s=action(spy,s,c,'start');const used=new Set();

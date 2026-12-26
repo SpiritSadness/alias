@@ -4,7 +4,7 @@ import {createContentProvider, ONLINE_CACHE_STORAGE_KEY as CACHE} from '../src/s
 import {createAppSettings} from '../src/services/app-settings.js';
 
 const bucket={game:'never',bucketKey:'never:company:all'};
-const card=id=>({ok:true,cards:[{id,text:'Synthetic '+id,vibe:'company'}]});
+const card=id=>({ok:true,cards:[{id,text:'Synthetic '+id,vibe:'company',kind:'never'}]});
 function shared(){
   const m=new Map(); return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};
 }

@@ -47,7 +47,7 @@ if (window.self !== window.top) {
     catch { return false; }
   }
 
-  import('./app.js?v=99').then(() => {
+  import('./app.js?v=101').then(() => {
     try { if (sessionStorage.getItem(key) === marker) sessionStorage.removeItem(key); }
     catch { /* No retry guard is changed without usable session storage. */ }
   }).catch(async error => {

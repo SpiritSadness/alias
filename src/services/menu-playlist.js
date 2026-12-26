@@ -8,7 +8,7 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
   const unique = [...new Map(tracks.filter(t => t && t.license === 'CC0-1.0' && localRecording.test(t.src)).map(t=>[t.src,t])).values()];
   const state = {scene:null,visible:true,enabled:true,sound:true,master:70,music:40,quiet:false};
   const slots=[], sceneTracks=new Map(), positions=new Map(), failed=new Set();
-  let bag=[], last=null, allowed=false, blocked=false, fade=null,suspended=false;
+  let bag=[], last=null, previousScene=null, allowed=false, blocked=false, fade=null,suspended=false;
   const wanted = () => Boolean(!suspended && unique.length && allowed && state.scene && state.visible && state.enabled && state.sound && state.master && state.music);
   const volume = () => .65*(state.master/100)**2*(state.music/100)*(state.quiet ? .40 : state.scene==='hub' ? 1 : .72);
   const running = s => s && !s.pending && !s.media.paused;
@@ -23,19 +23,32 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
     if(!s.media.paused||s.pending)s.media.pause();
   }
   function silenceAll(){cancelFade();slots.forEach(silence);}
-  function take(){
+  function exclusions(){
+    // Prefer a distinct recording on a world boundary, particularly the
+    // stable hub ↔ game journey, even when the previous shuffle bag ended
+    // long ago. With only one healthy track, continuity beats silence.
+    const healthy=unique.filter(t=>!failed.has(t.src));
+    const hub=sceneTracks.get('hub')?.src,prior=sceneTracks.get(previousScene)?.src;
+    const preferred=new Set([...(state.scene==='hub'?[]:[hub]),prior].filter(Boolean));
+    if(healthy.some(t=>!preferred.has(t.src)))return preferred;
+    if(state.scene!=='hub'&&healthy.some(t=>t.src!==hub))return new Set([hub].filter(Boolean));
+    if(healthy.some(t=>t.src!==prior))return new Set([prior].filter(Boolean));
+    return new Set();
+  }
+  function take(avoid=new Set()){
     bag=bag.filter(t=>!failed.has(t.src));
-    if(!bag.length){
+    if(!bag.some(t=>!avoid.has(t.src))){
       bag=unique.filter(t=>!failed.has(t.src));
       for(let i=bag.length-1;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[bag[i],bag[j]]=[bag[j],bag[i]];}
     }
-    if(bag.length>1&&bag[0].src===last)[bag[0],bag[1]]=[bag[1],bag[0]];
-    const t=bag.shift()||null;if(t)last=t.src;return t;
+    const candidates=bag.map((t,i)=>!avoid.has(t.src)?i:-1).filter(i=>i>=0);
+    const index=candidates.find(i=>bag[i].src!==last)??candidates[0];
+    const t=index===undefined?null:bag.splice(index,1)[0];if(t)last=t.src;return t;
   }
   function desired(){
     if(!state.scene)return null;
-    let track=sceneTracks.get(state.scene);
-    if(!track||failed.has(track.src)){track=take();if(track)sceneTracks.set(state.scene,track);}
+    const avoid=exclusions();let track=sceneTracks.get(state.scene);
+    if(!track||failed.has(track.src)||avoid.has(track.src)){track=take(avoid);if(track)sceneTracks.set(state.scene,track);}
     return track||null;
   }
   function retire(s, isError=false){
@@ -146,8 +159,8 @@ export function createMenuPlaylist({tracks = [], makeMedia, random = Math.random
     set(next={}){
       let changed=false;
       const set=(key,v)=>{if(state[key]!==v){state[key]=v;changed=true;}};
-      if(Object.hasOwn(next,'scene'))set('scene',typeof next.scene==='string'&&next.scene?next.scene:null);
-      else if(typeof next.menu==='boolean')set('scene',next.menu?'hub':null);
+      const destination=Object.hasOwn(next,'scene')?(typeof next.scene==='string'&&next.scene?next.scene:null):typeof next.menu==='boolean'?(next.menu?'hub':null):state.scene;
+      if(destination!==state.scene){previousScene=state.scene;set('scene',destination);}
       for(const key of ['visible','enabled','sound','quiet'])if(typeof next[key]==='boolean')set(key,next[key]);
       for(const key of ['master','music'])if(Object.hasOwn(next,key))set(key,clamp(next[key],state[key]));
       if(changed)reconcile();

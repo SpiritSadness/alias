@@ -1,24 +1,25 @@
-import { WORDS } from '../../words.js?v=82';
-import { TEAM_COLORS } from '../../game-rules.js?v=82';
+import { WORDS } from '../../words.js?v=101';
+import { TEAM_COLORS } from '../../game-rules.js?v=101';
 import { pauseGame } from '../../session.js?v=82';
-import { canReview } from '../../review.js?v=82';
+import { canReview } from '../../review.js?v=101';
 import {
   settingsSnapshot, validateDraft, validateRoster, validateRules, validateWords,
   createNewGame, starterKey, isGameResumable, isGameFinished
-} from '../engine/game-state.js?v=93';
+} from '../engine/game-state.js?v=101';
 import {
   guessedTurnFamilies, applySpecialAnswerState, applyUndoState, applyLastWordState,
   advanceToHandoffState, applyToggleRoundWordState, applyUpdateLastWordRoundState,
+  applyCompletedWordState, applyCompletedLastWordState,
   applyPauseTimerState, applyResumeTimerState, applyStopDepletedState,
   applyExpandPoolState, applyRestartPoolState, applyStartTiebreakState,
   applySuddenAnswerState, applyExtraTargetState, applyNewRoundState, applyFinishDrawState
-} from '../engine/turn-engine.js?v=93';
-import { removeMatchRecord } from '../engine/match-stats.js?v=93';
+} from '../engine/turn-engine.js?v=101';
+import { removeMatchRecord } from '../engine/match-stats.js?v=101';
 import {
-  getSeen, exportSeen, importSeen, deleteMatchHistoryEntry, clearMatchHistory
-} from '../../storage.js?v=93';
-import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=98';
-import { handleSetupAction } from './setup-actions.js?v=99';
+  getSeen, exportSeen, importSeen, getMatchHistory, deleteMatchHistoryEntry, clearMatchHistory
+} from '../../storage.js?v=101';
+import { openColorsDialog, openDefinitionDialog } from '../ui/dialogs.js?v=101';
+import { handleSetupAction } from './setup-actions.js?v=101';
 
 /**
  * Alias game lifecycle, setup wizard, dictionary, history, and stats actions.
@@ -44,20 +45,19 @@ export async function handleAliasAction({
   goSetupStep,
   setupError,
   resolvedReviewWord,
+  getHideAdult = () => false,
   nextWord,
   performAnswer,
   reserveSuddenWord,
   flushTurnSeen,
   beginCountdown,
-  recordFinishedMatch,
+  saveAliasResult,
   finishTurn,
   state
 }) {
   if (action === 'stop-depleted') {
-    await flushTurnSeen(game);
     if (!applyStopDepletedState(game)) return true;
-    await recordFinishedMatch(game);
-    await store.saveGame(game);
+    await saveAliasResult(game);
     render(true);
     return true;
   }
@@ -171,11 +171,14 @@ export async function handleAliasAction({
     if (!canReview(game) || state.getView() !== 'game') return true;
     const word = resolvedReviewWord(button.dataset.word);
     if (!word) return true;
-    await openDefinitionDialog(root, word);
+    await openDefinitionDialog(root, word, { getHideAdult });
     return true;
   }
   if (action === 'home') { await showHome(); return true; }
-  if (action === 'open-stats') { state.setView('stats'); render(true); return true; }
+  if (action === 'open-stats') {
+    if(!sandboxMode)state.setMatchHistory(await getMatchHistory());
+    state.setView('stats'); render(true); return true;
+  }
   if (action === 'open-words') { state.setView('words'); render(true); return true; }
   if (action === 'set-words-filter') {
     state.setWordsFilter(['mixed', 'easy', 'medium', 'hard'].includes(button.dataset.value) ? button.dataset.value : 'mixed');
@@ -252,19 +255,34 @@ export async function handleAliasAction({
     if (action === 'shuffle-teams') showToast('Команды перемешаны');
     return true;
   }
-  if (action === 'toggle-round-word') {
-    if (applyToggleRoundWordState(game, button.dataset.word)) {
-      await store.saveGame(game);
+  if (action === 'toggle-round-word' || action === 'set-round-last-word') {
+    const changed = action === 'toggle-round-word'
+      ? applyToggleRoundWordState(game, button.dataset.word,{occurrenceId:button.dataset.occurrenceId||undefined,expectedStatus:button.dataset.status||undefined})
+      : applyUpdateLastWordRoundState(game, Number(button.dataset.index));
+    if (changed) {
+      // A points-mode correction at the end of a full cycle can reach the
+      // victory threshold. Keep the saved game and completed match in step.
+      if (game.phase === 'finished' || game.phase === 'gameTie') {
+        await store.saveGame(game,{reconcileMatchHistory:true,correctionSeen:guessedTurnFamilies(game)});
+        if (!sandboxMode) state.setMatchHistory(await getMatchHistory());
+      } else await store.saveGame(game);
       render(true);
-      showToast('Ответ изменён');
+      showToast(action==='toggle-round-word'?'Ответ изменён':'Последнее слово обновлено');
     }
     return true;
   }
-  if (action === 'set-round-last-word') {
-    if (applyUpdateLastWordRoundState(game, Number(button.dataset.index))) {
-      await store.saveGame(game);
+  if (action === 'set-completed-word' || action === 'set-completed-last-word') {
+    const request={gameId:button.dataset.gameId,roundNumber:Number(button.dataset.roundNumber),
+      turnIndex:Number(button.dataset.turnIndex),wordIndex:Number(button.dataset.wordIndex),
+      text:button.dataset.word,occurrenceId:button.dataset.occurrenceId||undefined,status:button.dataset.status,teamIndex:Number(button.dataset.index)};
+    const changed=action==='set-completed-word'
+      ? applyCompletedWordState(game,request):applyCompletedLastWordState(game,request);
+    if(changed) {
+      const guessed=game.turnHistory[request.turnIndex].words.filter(w=>w.text===request.text && (!request.occurrenceId || w.occurrenceId===request.occurrenceId) && w.status==='guessed').map(w=>w.family).filter(Boolean);
+      await store.saveGame(game,{reconcileMatchHistory:true,correctionSeen:guessed});
+      if(!sandboxMode)state.setMatchHistory(await getMatchHistory());
       render(true);
-      showToast('Последнее слово обновлено');
+      showToast('Ответ изменён');
     }
     return true;
   }
@@ -291,9 +309,7 @@ export async function handleAliasAction({
   if (action === 'skip-sudden' && game?.phase === 'suddenWord') { await reserveSuddenWord(); return true; }
   if (action === 'sudden-answer') {
     if (!applySuddenAnswerState(game, Number(button.dataset.index))) return true;
-    await flushTurnSeen(game);
-    await recordFinishedMatch(game);
-    await store.saveGame(game);
+    await saveAliasResult(game);
     playSound('win');
     triggerHaptic('win');
     render(true);
@@ -342,8 +358,7 @@ export async function handleAliasAction({
   }
   if (action === 'finish-draw') {
     if (!applyFinishDrawState(game)) return true;
-    await recordFinishedMatch(game);
-    await store.saveGame(game);
+    await saveAliasResult(game);
     render(true);
     return true;
   }

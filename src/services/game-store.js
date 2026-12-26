@@ -1,5 +1,5 @@
 import { pauseGame, writeCheckpoint, restoreGame, gameIdentity } from '../../session.js?v=82';
-import { migrateGameOnLoad } from '../engine/turn-engine.js?v=93';
+import { migrateGameOnLoad } from '../engine/turn-engine.js?v=101';
 
 /**
  * Coordinates in-memory game/UI state with IndexedDB revisions, localStorage checkpoints,
@@ -9,6 +9,8 @@ import { migrateGameOnLoad } from '../engine/turn-engine.js?v=93';
 export function createGameStore({
   storeGame,
   saveGameAndReserveWord,
+  canPersist = () => true,
+  checkpointStorage,
   saveSession,
   getSession,
   removeGame,
@@ -41,18 +43,19 @@ export function createGameStore({
   }
 
   function persistCheckpoint(forceBusySafe = true) {
-    if (!ready || staleWindow || sandboxMode) return;
+    if (!ready || staleWindow || sandboxMode || !canPersist()) return;
     const ui = getUiState();
     const targetGame = forceBusySafe && ui.isActionBusy?.() ? committedGame : game;
-    writeCheckpoint({ view: ui.view, draft: ui.draft, game: targetGame });
+    writeCheckpoint({ view: ui.view, draft: ui.draft, game: targetGame }, checkpointStorage);
     lastCheckpointAt = Date.now();
   }
 
   function persistUi() {
-    if (!ready || staleWindow || sandboxMode) return;
+    if (!ready || staleWindow || sandboxMode || !canPersist()) return;
     persistCheckpoint();
     clearTimeout(uiSaveTimer);
     uiSaveTimer = setTimeout(() => {
+      if (!canPersist()) return;
       const ui = getUiState();
       saveSession({
         view: ui.view,
@@ -70,7 +73,7 @@ export function createGameStore({
   // pause handler is an acknowledgment. Compare the entire game, not just its ID.
   async function verifiedUpdateCheckpoint(stillSafe) {
     const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-    const safe=()=>ready&&!staleWindow&&!sandboxMode&&!checkpointOnly&&stillSafe();
+    const safe=()=>canPersist()&&ready&&!staleWindow&&!sandboxMode&&!checkpointOnly&&stillSafe();
     if (pauseInFlight) await pauseInFlight;
     if (!safe()) return null;
     clearTimeout(uiSaveTimer);
@@ -101,10 +104,13 @@ export function createGameStore({
     if (sandboxMode) {
       game = value;
       committedGame = structuredClone(value);
+      if (!value.allowRepeats && options?.correctionSeen?.length) wordPool.markSeenMany(options.correctionSeen);
       return value;
     }
     const saved = await storeGame(value, options);
+    if (!canPersist()) throw Object.assign(Error('Игровые данные сброшены'), {code:'RESET_CONTEXT_CHANGED'});
     acceptGame(saved);
+    if (!saved.allowRepeats && options?.correctionSeen?.length) wordPool.markSeenMany(options.correctionSeen);
     return saved;
   }
 
@@ -123,12 +129,13 @@ export function createGameStore({
       return candidate;
     }
     const saved = await saveGameAndReserveWord(game, pool, assignWord);
+    if (!canPersist()) throw Object.assign(Error('Игровые данные сброшены'), {code:'RESET_CONTEXT_CHANGED'});
     acceptGame(saved);
     return saved;
   }
 
   async function pausePersist(pausedAt = Date.now()) {
-    if (!ready || staleWindow || sandboxMode) return;
+    if (!ready || staleWindow || sandboxMode || !canPersist()) return;
     pauseGame(game, pausedAt);
     persistCheckpoint(false);
     if (!game) return;

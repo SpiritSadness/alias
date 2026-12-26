@@ -1,5 +1,5 @@
-import { esc } from '../../ui/dom.js?v=98';
-import targets from '../../data/extra/twenty.js?v=97';
+import { esc } from '../../ui/dom.js?v=101';
+import targets from '../../data/extra/twenty.js?v=101';
 const targetIds=targets.map(x=>x.id),targetById=new Map(targets.map(x=>[x.id,x.text]));
 const players=ctx=>{const seen=new Set();return (ctx?.players||[]).filter(p=>typeof p?.id==='string'&&p.id&&!seen.has(p.id)&&seen.add(p.id));};
 const ids=ctx=>players(ctx).map(p=>p.id);
@@ -21,7 +21,7 @@ function validate(s,ctx){
   if(s.phase==='finished')return s.completed===s.round&&s.hostId===null&&s.order.length===0&&s.stage===null&&s.targetId===null&&s.used.length===0&&s.answers.length===0&&s.outcome===null;
   if(!chosen||roster.length<2||!sameSet(s.order,roster)||!(s.mode==='own'?s.targetId===null:targetById.has(s.targetId)&&s.used.includes(s.targetId)))return false;
   if(s.phase==='play')return s.completed===s.round-1&&['handoff','host-secret','questions'].includes(s.stage)&&s.answers.length<20&&s.outcome===null;
-  if(s.phase==='result')return s.completed===s.round&&['answer-hidden','revealed'].includes(s.stage)&&(['solved','gaveup'].includes(s.outcome)&&s.answers.length<20||s.outcome==='limit'&&s.answers.length===20);
+  if(s.phase==='result')return s.completed===s.round&&['answer-hidden','revealed'].includes(s.stage)&&(s.outcome==='solved'||s.outcome==='gaveup'&&s.answers.length<20||s.outcome==='limit'&&s.answers.length===20);
   return false;
 }
 function pick(used,ctx,exclude=null){
@@ -63,6 +63,7 @@ function reduce(s,a={},ctx){
     }
   }
   if(s.phase==='result'){
+    if(a.type==='solved'&&s.outcome==='limit'&&s.stage==='answer-hidden')return {...s,outcome:'solved'};
     if(a.type==='undo'&&s.outcome==='limit'&&s.stage==='answer-hidden')return {...s,phase:'play',stage:'questions',answers:s.answers.slice(0,-1),outcome:null,completed:s.round-1};
     if(a.type==='reveal'&&s.stage==='answer-hidden')return {...s,stage:'revealed'};
     if(a.type==='next'&&s.stage==='revealed'&&s.round<100000){
@@ -84,7 +85,7 @@ function view(s,ctx){
     const roster=players(ctx);
     return {title:'20 вопросов',body:'<p class="extra-lead">Угадайте, что загадал ведущий, за 20 вопросов.</p><h3>Ведущий</h3><div class="extra-grid">'+roster.map(p=>btn('host',p.label||'Игрок','extra-choice',{playerId:p.id,pressed:p.id===s.hostId})).join('')+'</div><h3>Загадка</h3><div class="extra-grid">'+btn('mode','Случайная','extra-choice',{value:'random',pressed:s.mode==='random'})+btn('mode','Своя','extra-choice',{value:'own',pressed:s.mode==='own'})+'</div>'+
       (roster.length<2?'<p role="status">Нужно хотя бы 2 игрока.</p>':''),
-      footer:btn('start','Начать','extra-primary',{disabled:roster.length<2})};
+      footer:btn('start',s.completed?'Начать раунд '+s.round:'Начать','extra-primary',{disabled:roster.length<2})};
   }
   if(s.phase==='play'){
     if(s.stage==='handoff')return {title:'Только ведущий',body:'<p class="extra-lead">Передайте телефон игроку</p><div class="extra-card">'+who+'</div><p>Остальные не смотрят.</p>',footer:btn('private-ready','Я готов(а)','extra-primary',{playerId:s.hostId})};
@@ -99,9 +100,10 @@ function view(s,ctx){
   if(s.phase==='result'){
     const message=s.outcome==='solved'?'Угадали!':s.outcome==='limit'?'Вопросы закончились':'Не угадали';
     let body='<p class="extra-lead">'+message+'</p><p class="extra-stat">Вопросов: '+s.answers.length+' / 20</p>';
+    if(s.outcome==='limit'&&s.stage==='answer-hidden')body+='<p>Угадали на последнем вопросе?</p>';
     if(s.stage==='revealed')body+=s.mode==='random'?'<div class="extra-card" data-extra-secret>'+esc(targetById.get(s.targetId))+'</div>':'<div class="extra-card">Ведущий, назови разгадку.</div>';
     return {title:'Итог раунда',body,footer:s.stage==='answer-hidden'?
-      btn('reveal',s.mode==='random'?'Показать разгадку':'Назвать разгадку','extra-primary')+(s.outcome==='limit'?btn('undo','Отменить последний ответ'):'')+btn('finish','Закончить'):
+      (s.outcome==='limit'?btn('solved','Угадали','extra-primary')+btn('undo','Отменить последний ответ'):'')+btn('reveal',s.mode==='random'?'Показать разгадку':'Назвать разгадку',s.outcome==='limit'?'extra-secondary':'extra-primary')+btn('finish','Закончить'):
       btn('next','Следующий ведущий','extra-primary',{disabled:s.round===100000})+btn('finish','Закончить')};
   }
   return {title:'Игра окончена',body:'<div class="extra-card">Раундов: '+s.completed+'</div>',footer:btn('restart','Сыграть снова','extra-primary')};

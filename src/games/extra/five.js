@@ -1,4 +1,4 @@
-import cards from '../../data/extra/five.js?v=97';
+import cards from '../../data/extra/five.js?v=101';
 import {ids,int,label,validIds,validBag,draw,running,stopClock,clockLeft,validClock,btn,grid,note,face,stats,choices,clockFace,mark,rendered,scoreList,validScores} from './party-a-kit.js?v=97';
 const TURN_MS=5000, rounds=[1,2,3], minPlayers=2;
 function create(ctx){return {phase:'setup',step:'setup',ids:ids(ctx),rounds:2,turn:0,bag:[],card:null,last:null,scores:ids(ctx).map(()=>0),clock:null,success:null};}
@@ -16,7 +16,7 @@ function reduce(s,a,ctx){
   if(s.step==='read'&&a.type==='go')return {...s,step:'countdown',clock:running(TURN_MS,ctx.now)};
   if(s.step==='countdown'){
    if(a.type==='pause')return stopClock(s,ctx);
-   if(a.type==='answered'&&s.clock.deadline!==null&&clockLeft(s.clock,ctx.now)>0)return record(s,true);
+   if(a.type==='answered'&&s.clock.deadline!==null&&clockLeft(s.clock,ctx.now)>0)return {...s,step:'judge',clock:null};
    if(a.type==='resume'&&s.clock.deadline===null)return s.clock.remainingMs>0?{...s,clock:running(s.clock.remainingMs,ctx.now)}:{...s,step:'judge',clock:null};
    if(a.type==='timeout'&&s.clock.deadline!==null&&clockLeft(s.clock,ctx.now)===0)return {...s,step:'judge',clock:null};
   }
@@ -41,12 +41,12 @@ function validate(s,ctx){
 function render(s,ctx){
  const reader=label(s.ids[(s.turn+1)%s.ids.length],ctx),player=label(s.ids[s.turn%s.ids.length],ctx);
  const progress=mark(s.turn+1,s.rounds*s.ids.length);
- if(s.phase==='setup')return rendered('5 секунд',note('Назови три примера за 5 секунд. За каждый ответ вовремя — очко. Все играют поровну.')+note('Кругов по компании')+choices('circles',rounds.map(n=>[n,String(n)]),s.rounds),btn('start','Начать игру'),'setup');
+ if(s.phase==='setup')return rendered('5 секунд',note('Назови три примера за 5 секунд. Три верных примера вовремя — очко. Все играют поровну.')+note('Кругов по компании')+choices('circles',rounds.map(n=>[n,String(n)]),s.rounds),btn('start','Начать игру'),'setup');
  if(s.phase==='finished')return rendered('Итог игры',scoreList(s.scores,s.ids,ctx),btn('again','Сыграть ещё'),'finished');
- if(s.phase==='result')return rendered('Итог хода',progress+face(s.success?'Успели!':'Время вышло')+stats([player,'Игрок'],[s.scores[s.turn%s.ids.length],'Очков']),btn('next',s.turn+1===s.rounds*s.ids.length?'Итоги игры':'Следующий ход'),'result');
+ if(s.phase==='result')return rendered('Итог хода',progress+face(s.success?'Успели!':'Не засчитано')+stats([player,'Игрок'],[s.scores[s.turn%s.ids.length],'Очков']),btn('next',s.turn+1===s.rounds*s.ids.length?'Итоги игры':'Следующий ход'),'result');
  if(s.step==='pass')return rendered('Передайте телефон',progress+note('Читает: '+reader)+face('Отвечает: '+player)+note('Отвечающий не смотрит на карточку.'),btn('peek','Открыть вопрос'),'pass');
  if(s.step==='read')return rendered('Назови три',progress+face(cards[s.card])+note('Прочитайте карточку вслух, затем запустите таймер.'),btn('go','5 секунд'),'read');
- if(s.step==='judge')return rendered('Успели назвать три?',face(cards[s.card])+note('Договоритесь вместе, засчитывать ли ответ, начатый до сигнала.'),grid(btn('no','Нет','','danger'),btn('yes','Да')),'judge');
+ if(s.step==='judge')return rendered('Успели назвать три?',face(cards[s.card])+note('Засчитайте ответ, если игрок назвал три подходящих примера до сигнала.'),grid(btn('no','Нет','','danger'),btn('yes','Да')),'judge');
  return rendered('Назови три',face(cards[s.card])+clockFace,s.clock.deadline===null?btn('resume','Продолжить'):grid(btn('pause','Пауза','','secondary'),btn('answered','Ответили')),'countdown');
 }
 export default {id:'five',title:'5 секунд',subtitle:'Назови три вещи',minPlayers,rules:['Следующий игрок читает карточку вслух. Отвечающий не подглядывает.','Таймер начинается после чтения. Назови три подходящих примера за 5 секунд.','Компания решает, верны ли ответы; за успех — очко. После одинакового количества ходов побеждает игрок с большим счётом.'],create,reduce,render,validate,conceal};

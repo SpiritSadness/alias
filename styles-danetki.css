@@ -156,3 +156,12 @@ dialog.dan-dialog{width:min(27rem,calc(100vw - max(14px,env(safe-area-inset-left
 @keyframes dan-snow-near{from{transform:translate(0,0)}to{transform:translate(0,66px)}}
 @media(prefers-reduced-motion:reduce){.dan-painting[data-season="winter"] .dan-snow,.dan-painting[data-season="winter"] .dan-steam{display:none;animation:none}}
 :root[data-calm-motion="true"] .dan-painting[data-season="winter"] .dan-snow,:root[data-calm-motion="true"] .dan-painting[data-season="winter"] .dan-steam,:root[data-scene-hidden="true"] .dan-painting[data-season="winter"] .dan-snow,:root[data-scene-hidden="true"] .dan-painting[data-season="winter"] .dan-steam{display:none;animation:none}
+
+/* Natural Russian line breaks on enlarged reading cards. Keep canonical
+   story/answer text and the selected type size intact. */
+@container dan-stage (max-width:15rem){
+ .dan-paper{padding-inline:8px}.dan-dossier{padding-inline:8px}
+ .dan-paper .natural-token{display:inline-block;max-inline-size:100%;hyphens:auto;hyphenate-limit-chars:6 3 3;word-break:normal;overflow-wrap:break-word;text-wrap:normal}
+}
+.dan-dialog-card{container-type:inline-size}
+@container (max-width:12rem){.dan-dialog .natural-token{display:inline-block;max-inline-size:100%;hyphens:auto;hyphenate-limit-chars:6 3 3;word-break:normal;overflow-wrap:break-word;text-wrap:normal}}

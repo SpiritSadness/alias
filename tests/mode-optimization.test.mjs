@@ -201,7 +201,8 @@ test('word timer resets duration per word and setupView reflects classic steal r
   const teamsSetup = renderSetupView({ draft: { ...base, setupStep: 1, mode: 'classic', playStyle: 'teams' }, wordPool, totalWords: WORDS.length });
   const versusSetup = renderSetupView({ draft: { ...base, setupStep: 1, mode: 'classic', playStyle: 'versus' }, wordPool, totalWords: WORDS.length });
   assert.match(teamsSetup, /перехваты/);
-  assert.match(versusSetup, /до\u00a030\u00a0оч\./);
+  assert.doesNotMatch(versusSetup, /до\u00a030\u00a0оч\./);
+  assert.match(versusSetup, /Сколько очков до победы/);
   assert.doesNotMatch(versusSetup, /без перехватов/);
 
   const customTeamsSetup = renderSetupView({ draft: { ...base, setupStep: 1, mode: 'custom', playStyle: 'teams', scoreMode: 'target' }, wordPool, totalWords: WORDS.length });

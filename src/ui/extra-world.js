@@ -141,11 +141,19 @@ export function createExtraWorld({doc=document,hubLayer}){
     // Do not assign a new src to the displayed img: Chromium can retain
     // its previous decoded texture for a paint. Mount the actual already
     // decoded node, which also supplies the last transition canvas frame.
-    if(!job.ready){layer.hidden=true;stopDetails();return false;}
-    if(current===id&&!layer.hidden&&image===job.image){sync();return true;}
     current=id;layer.dataset.scene=id;layer.style.background=`linear-gradient(${meta.wood},#1c2028)`;
+    if(!job.ready){
+      // Solid, game-themed fallback, never the previous world's texture.
+      // Keep the game interactive. A late successful decode may replace the
+      // fallback only while this very scene and request are still current.
+      image.hidden=true;layer.hidden=false;layer.dataset.artReady='fallback';stopDetails();
+      if(!job.failed&&!job.fallbackWatch){job.fallbackWatch=true;void job.promise.then(ok=>{
+        if(ok&&current===id&&jobs.get(id)===job&&!layer.hidden&&layer.dataset.artReady==='fallback')show(id);
+      });}
+      return false;
+    }
     if(image!==job.image){const next=job.image;image.replaceWith(next);image=next;}
-    image.hidden=false;layer.hidden=false;sync();return true;
+    image.hidden=false;layer.hidden=false;layer.dataset.artReady='decoded';sync();return true;
   }
   function ready(id,{withJourney=false,timeout=2400}={}){
     const meta=extraMeta(id);if(!meta)return Promise.resolve(false);

@@ -1,9 +1,9 @@
-import five from './five.js?v=97';
+import five from './five.js?v=101';
 import spy from './spy.js?v=97';
-import croc from './croc.js?v=97';
-import who from './who.js?v=97';
-import truths from './truths.js?v=98';
-import twenty from './twenty.js?v=98';
-import assoc from './assoc.js?v=98';
-import choice from './choice.js?v=98';
+import croc from './croc.js?v=101';
+import who from './who.js?v=101';
+import truths from './truths.js?v=101';
+import twenty from './twenty.js?v=101';
+import assoc from './assoc.js?v=101';
+import choice from './choice.js?v=101';
 export const EXTRA_MODULES=Object.freeze([five,spy,croc,who,truths,twenty,assoc,choice]);

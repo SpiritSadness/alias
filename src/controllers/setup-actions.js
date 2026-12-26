@@ -1,9 +1,9 @@
 import { buildCompanySeats } from '../services/company-roster.js?v=82';
-import { selectedCategories } from '../../game-rules.js?v=82';
+import { selectedCategories } from '../../game-rules.js?v=101';
 import { playStyle } from '../../play-modes.js?v=82';
-import { clampInt } from '../engine/game-state.js?v=93';
+import { clampInt } from '../engine/game-state.js?v=101';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
-import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=99';
+import { refreshCategorySetupUi, setupSummaryDetails } from '../ui/setup-view.js?v=101';
 
 export const MAX_PLAYERS_PER_TEAM = 10;
 
@@ -139,7 +139,7 @@ export function handleSetupAction({ action, button, draft, root, wordPool, rende
     const prop = NUMERIC_FIELDS[field];
     if (!prop || !Number.isFinite(val)) return true;
     draft[prop] = val;
-    const input = root.querySelector(`[data-field="${field}"]`);
+    const input = root.querySelector(`input[data-field="${field}"]`);
     if (input) input.value = String(val);
     const group = button.closest('.preset-chips');
     if (group) {

@@ -3,7 +3,7 @@
  */
 
 export function prefersReducedMotion() {
-  return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.calmMotion==='true');
 }
 
 export function triggerHaptic(kind = 'tap') {

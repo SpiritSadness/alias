@@ -12,7 +12,7 @@ const guides = {
       ['Форматы', 'В командах объясняют своим. Пары: ведущий меняется по кругу, очко получает угадавший. Дуэль: команды загадывают друг другу.'],
       ['Общий перехват', 'В командной игре на очки: на 25%, 50% и 75% цели все команды могут угадывать пять карточек без таймера. В своих правилах перехваты можно выключить.'],
       ['Свои правила', 'Можно ограничить партию числом кругов вместо очков. «Задания на ход» добавляют особые условия каждый раз или через ход.'],
-      ['После сигнала', 'Дообъясните последнее слово. Спорные отметки можно исправить в итогах хода. Серия верных ответов не даёт дополнительных очков.'],
+      ['После сигнала', 'Дообъясните последнее слово. Спорные отметки можно исправить в итогах хода, а в конце раунда — до перехода дальше. Серия верных ответов не даёт дополнительных очков.'],
       ['Ничья', 'Вас ждёт решающее слово или дополнительный круг — в зависимости от формата и правил.']
     ]
   },
@@ -23,7 +23,7 @@ const guides = {
       ['Передайте ход', 'Нажмите «Выполнено», когда закончите.']
     ],
     details: [
-      ['Замена', '«Другая карта» заменит вопрос или задание. «Штрафной фант» предложит короткое задание вместо карты.'],
+      ['Замена', '«Другая карта» заменит вопрос или задание. «Штрафной фант» предложит короткое задание вместо карты. Фант тоже можно заменить или пропустить.'],
       ['Таймер', 'Если нужен отсчёт, нажмите на таймер 5:00. Повторное нажатие ставит его на паузу.'],
       ['Колода и игроки', 'Выберите колоду: «Разогрев», «Весело» или «Жарко 18+». В каждой есть вопросы и задания. Список игроков — в «Компании», свои карточки — в «+ Свои».']
     ]
@@ -53,8 +53,21 @@ const guides = {
   }
 };
 
+// Only intrinsically overlong Russian tokens may break in narrow large-type
+// columns. Spans preserve exact textContent (including policy and game text),
+// punctuation and spaces; the browser renders a natural hyphen when needed.
+const longRussianToken=/[А-Яа-яЁё]{9,}/;
+const tokens=text=>String(text).split(/(\s+)/);
+const escapeText=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const naturalTextHtml=text=>tokens(text).map(token=>longRussianToken.test(token)?`<span class="natural-token">${escapeText(token)}</span>`:escapeText(token)).join('');
+export function wrapNaturalTextNodes(root){
+  const walker=root.ownerDocument.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  const nodes=[];while(walker.nextNode())if(longRussianToken.test(walker.currentNode.textContent)&&!walker.currentNode.parentElement?.closest('code,.natural-token'))nodes.push(walker.currentNode);
+  for(const node of nodes){const frag=root.ownerDocument.createDocumentFragment();for(const token of tokens(node.textContent)){if(longRussianToken.test(token)){const span=root.ownerDocument.createElement('span');span.className='natural-token';span.textContent=token;frag.append(span);}else frag.append(root.ownerDocument.createTextNode(token));}node.replaceWith(frag);}
+}
+
 export function renderGameGuide(game) {
   const {steps, details} = guides[game];
-  return `<div class="game-guide"><ol class="guide-steps">${steps.map(([title,copy])=>`<li><strong>${title}</strong><span>${copy}</span></li>`).join('')}</ol>
-    <details class="guide-extra"><summary>Подробнее</summary><dl>${details.map(([title,copy])=>`<dt>${title}</dt><dd>${copy}</dd>`).join('')}</dl></details></div>`;
+  return `<div class="game-guide"><ol class="guide-steps">${steps.map(([title,copy])=>`<li><strong>${naturalTextHtml(title)}</strong><span>${naturalTextHtml(copy)}</span></li>`).join('')}</ol>
+    <details class="guide-extra"><summary>Подробнее</summary><dl>${details.map(([title,copy])=>`<dt>${naturalTextHtml(title)}</dt><dd>${naturalTextHtml(copy)}</dd>`).join('')}</dl></details></div>`;
 }

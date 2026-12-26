@@ -1,9 +1,9 @@
 import { MENU_MUSIC_TRACKS } from '../services/menu-music-tracks.js?v=93';
-import { renderGameGuide } from './game-guides.js?v=93';
+import { renderGameGuide } from './game-guides.js?v=101';
 import { FEATURE_PAGES, featurePanels } from './settings-features.js?v=95';
-import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=98';
+import { DEFAULT_APP_SETTINGS } from '../services/app-settings.js?v=101';
 import { PARTY_TIMER_SECONDS, partyTimerLabel, partyTimerAccessibleLabel } from '../services/party-timer.js?v=82';
-import { esc } from './dom.js?v=98';
+import { esc } from './dom.js?v=101';
 import { buildCompanySeats, formatCompanySummary } from '../services/company-roster.js?v=82';
 
 const ICONS = {
@@ -94,7 +94,7 @@ export function buildTodWheelSvg({ players, chosenIdx = 0, spinning = false, whe
   </svg>`;
 }
 
-export function renderCompanyModal(customPlayers = [], { onboarding = false } = {}) {
+export function renderCompanyModal(customPlayers = [], { onboarding = false, aliasImport = false } = {}) {
   const palette = buildCompanySeats(customPlayers);
   const rows = customPlayers.length
     ? customPlayers.map((p, idx) => `<div class="unify-edit-row">
@@ -117,6 +117,7 @@ export function renderCompanyModal(customPlayers = [], { onboarding = false } = 
     <h3 id="company-title" tabindex="-1" autofocus style="margin:0 0 4px;font-family:var(--font-display)">${heading}</h3>
     <p class="unify-company-lead">Можно играть без имён. Список игроков общий для всех игр.</p>
     <div class="unify-list-rows">${rows}</div>
+    ${aliasImport ? '<button class="tod-mode-pill" type="button" data-action="company-use-alias">Заменить состав Alias</button>' : ''}
     <div class="tod-modal-actions">${actionsHtml}</div>
   </dialog>`;
 }
@@ -166,9 +167,19 @@ export function renderUnifyInfoDialog(installHtml = '', native = Boolean(globalT
     <h3 id="unify-info-title" tabindex="-1" autofocus style="margin:0 0 8px;font-family:var(--font-display);color:#ffe49c">Об Игролампе</h3>
     <div class="unify-service-scroll">
     <div class="unify-about-list">
-      <p>12 игр для компании на одном телефоне. Имена можно ввести один раз для всех игр.</p>
-      <p>Регистрация не нужна. ${native ? 'Встроенные игры работают без интернета.' : 'Для игры без сети сначала откройте Игролампу с интернетом и дождитесь загрузки.'}</p>
-      <details class="unify-about-offline"><summary>Как играть без интернета</summary><p>Выберите игру как обычно. Чтобы загрузить дополнительные карточки в «Правде или действии» и «Я никогда не…», нужен интернет.</p></details>
+      <div class="unify-about-letter">
+        <p>Привет! Игролампа — мой небольшой инди-проект, который я создаю для тёплых вечеров в хорошей компании.</p>
+        <p>Здесь собраны разные игры, для которых достаточно одного телефона, друзей и немного свободного времени. Без регистрации и даже без интернета.</p>
+        <p>Проект постепенно растёт, и впереди ещё много интересного.</p>
+        <p>Спасибо, что играете. Хорошего вам вечера! 💛</p>
+      </div>
+      ${native ? '' : '<p>Для игры без сети сначала откройте Игролампу с интернетом и дождитесь загрузки.</p>'}
+      <details class="unify-about-offline">
+        <summary>Как играть без интернета</summary>
+        <p>12 игр для компании на одном телефоне. Имена можно ввести один раз для всех игр.</p>
+        <p>Встроенные игры работают без интернета. Выберите игру как обычно.</p>
+        <p>Чтобы загрузить дополнительные карточки в «Правде или действии» и «Я никогда не…», нужен интернет.</p>
+      </details>
       <p class="unify-privacy-row"><a class="unify-privacy-link" href="./privacy.html" data-action="open-privacy">Политика приватности</a></p>
     </div>
     <div id="unify-install-panel">${installHtml}</div>
@@ -389,20 +400,20 @@ export function renderTodSetupView({ tod, todStats = null, customCards = [], com
         </div>
       </div>
       <div class="tod-heat-grid${hideAdult ? ' is-family' : ''}">
-        <button type="button" class="tod-heat-card ${tod.heat === 'chill' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="chill">
+        <button type="button" class="tod-heat-card ${tod.heat === 'chill' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="chill" aria-pressed="${tod.heat === 'chill'}">
           ${ICONS.candle}<strong>Разогрев</strong><span>Для знакомства</span>
         </button>
-        <button type="button" class="tod-heat-card ${tod.heat === 'party' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="party">
+        <button type="button" class="tod-heat-card ${tod.heat === 'party' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="party" aria-pressed="${tod.heat === 'party'}">
           ${ICONS.flame}<strong>Весело</strong><span>Для активной игры</span>
         </button>
-        ${hideAdult ? '' : `<button type="button" class="tod-heat-card ${tod.heat === 'hot' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="hot">
+        ${hideAdult ? '' : `<button type="button" class="tod-heat-card ${tod.heat === 'hot' ? 'is-selected' : ''}" data-action="tod-set-heat" data-heat="hot" aria-pressed="${tod.heat === 'hot'}">
           ${ICONS.spark}<strong>Жарко 18+</strong><span>Для взрослых</span>
         </button>`}
       </div>
       <p class="tod-section-title">Как выбрать игрока</p>
       <div class="tod-mode-pills">
-        <button type="button" class="tod-mode-pill ${tod.turnMode === 'wheel' ? 'is-selected' : ''}" data-action="tod-set-turn-mode" data-mode="wheel">${ICONS.wheel}<span>Колесо</span></button>
-        <button type="button" class="tod-mode-pill ${tod.turnMode === 'circle' ? 'is-selected' : ''}" data-action="tod-set-turn-mode" data-mode="circle">${ICONS.circle}<span>По кругу</span></button>
+        <button type="button" class="tod-mode-pill ${tod.turnMode === 'wheel' ? 'is-selected' : ''}" data-action="tod-set-turn-mode" data-mode="wheel" aria-pressed="${tod.turnMode === 'wheel'}">${ICONS.wheel}<span>Колесо</span></button>
+        <button type="button" class="tod-mode-pill ${tod.turnMode === 'circle' ? 'is-selected' : ''}" data-action="tod-set-turn-mode" data-mode="circle" aria-pressed="${tod.turnMode === 'circle'}">${ICONS.circle}<span>По кругу</span></button>
       </div>
       <button class="tod-ember-cta" type="button" data-action="tod-start-table"><span>Начать</span>${ICONS.next}</button>
     </section>
@@ -439,7 +450,11 @@ export function renderTodPlayView({ tod, companyPlayers = [], soundEnabled = tru
              </div>
              <p class="tod-prompt-text" data-reading-text><span class="reading-copy">${esc(tod.promptText)}</span></p>
              ${tod.promptKind === 'fant'
-               ? `<button class="tod-done-btn" style="width:100%" type="button" data-action="tod-next-player"><span>Фант выполнен</span></button>`
+               ? `<div class="tod-outcome-row">
+                    <button class="tod-done-btn" type="button" data-action="tod-next-player">Фант выполнен</button>
+                    <button class="tod-fant-btn" type="button" data-action="tod-skip-fant">Пропустить</button>
+                  </div>
+                  <button class="tod-swap-btn" type="button" data-action="tod-swap">${ICONS.swap}<span>Другой фант</span></button>`
                : `<div class="tod-outcome-row">
                     <button class="tod-done-btn" type="button" data-action="tod-complete">Выполнено</button>
                     <button class="tod-fant-btn" type="button" data-action="tod-fant">Штрафной фант</button>
@@ -529,7 +544,7 @@ export function renderNeverSetupView({ never, neverStats = null, customCards = [
         </div>
       </div>
       <div class="never-vibe-grid${hideAdult ? ' is-family' : ''}">
-        ${vibes.map(([id, title, sub]) => `<button type="button" class="tod-heat-card is-never-tile ${never.vibe === id ? 'is-selected' : ''}" data-action="never-set-vibe" data-vibe="${id}">
+        ${vibes.map(([id, title, sub]) => `<button type="button" class="tod-heat-card is-never-tile ${never.vibe === id ? 'is-selected' : ''}" data-action="never-set-vibe" data-vibe="${id}" aria-pressed="${never.vibe === id}">
           <strong>${title}</strong><span>${sub}</span>
         </button>`).join('')}
       </div>

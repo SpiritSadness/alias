@@ -1,4 +1,4 @@
-import { CONTENT_RESET_KEY } from '../services/content-provider.js?v=82';
+import { CONTENT_RESET_KEY } from '../services/content-provider.js?v=101';
 
 /**
  * Hub, global settings, PWA install, celebrations, sync, and confirmed full-data reset actions.
@@ -19,6 +19,7 @@ export async function handleSystemAction({
   renderInstallHint,
   handleInstallAction,
   clearAllDatabaseData,
+  resetScope,
   sanitizeAliasDraftFamily,
   syncSystemRuntime,
   transitionToHub,
@@ -76,6 +77,7 @@ export async function handleSystemAction({
     try {
       // Write + read back before the *first* irreversible operation, including IndexedDB.
       finish = contentProvider.beginReset();
+      resetScope?.beginOwned();
     } catch {
       return warn('Не удалось начать сброс. Игровые данные не удалялись. Проверьте доступ к памяти и попробуйте ещё раз.');
     }
@@ -100,8 +102,10 @@ export async function handleSystemAction({
       store.resetAllState();
       setView('unify');
       finish();
+      resetScope?.endOwned();
     } catch {
       finish(false);
+      resetScope?.endOwned();
       return warn('Не удалось завершить сброс. Часть данных могла быть удалена. Проверьте доступ к памяти и попробуйте ещё раз.');
     }
     transitionToHub();
@@ -134,6 +138,8 @@ export async function handleSystemAction({
           ? 'Не удалось подтвердить выбор. Пока игра берёт карточки с устройства.'
           : choice ? 'Игра берёт карточки с устройства' : 'С интернетом игра может загружать карточки');
       }
+    } else if (!appSettings.generalWriteConfirmed()) {
+      showToast('Не удалось сохранить настройку. Проверьте память устройства и повторите.');
     } else if (key === 'hapticsEnabled' && next.hapticsEnabled) {
       triggerHaptic('tap');
     }

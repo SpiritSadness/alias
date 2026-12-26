@@ -1,4 +1,4 @@
-import { matchesWordSettings, selectedCategories, teamColor, tieContenders } from '../../game-rules.js?v=82';
+import { matchesWordSettings, selectedCategories, teamColor, tieContenders } from '../../game-rules.js?v=101';
 import { playStyle, entrants, makePairSchedule } from '../../play-modes.js?v=82';
 import { normalizePartyMode, pickTurnChallenge, shouldAssignChallenge } from './party-challenges.js?v=82';
 

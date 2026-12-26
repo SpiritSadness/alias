@@ -55,8 +55,16 @@ try{
   await click('open-privacy');await privacy.locator('[data-action=close-dialog]').tap();await page.locator('#unify-info-dialog[open] [data-action=close-dialog]').tap();await same(home);
   await page.evaluate(()=>{window.qaCross=[];window.qaCrossTimer=setInterval(()=>{const a=[...document.querySelectorAll('audio[data-menu-music]')];window.qaCross.push({time:performance.now(),vol:a.filter(x=>!x.paused).map(x=>x.volume)});},30);});
   await click('open-never');await page.waitForTimeout(1650);const trace=await page.evaluate(()=>{clearInterval(window.qaCrossTimer);return window.qaCross;});
-  assert.ok(trace.some(x=>x.vol.length===2&&x.vol.every(v=>v>0.005)));assert.ok(trace.every(x=>x.vol.length<=2&&x.vol.reduce((a,b)=>a+b,0)<=.23));assert.ok(trace.every(x=>x.vol.some(v=>v>0)));const game=await active();assert.notEqual(game.src,home.src);await click('never-start');await same(game);await click('never-next');await same(game);
-  await click('never-back-setup');await click('back-unify');await page.waitForTimeout(1550);assert.equal((await active()).src,home.src);console.log('CROSSFADE',{samples:trace.length,overlap:trace.filter(x=>x.vol.length===2).length,max:Math.max(...trace.map(x=>x.vol.reduce((a,b)=>a+b,0)))});
+  assert.ok(trace.some(x=>x.vol.length===2&&x.vol.every(v=>v>0.005)));assert.ok(trace.every(x=>x.vol.length<=2&&x.vol.reduce((a,b)=>a+b,0)<=.23));assert.ok(trace.every(x=>x.vol.some(v=>v>0)));const game=await active();assert.notEqual(game.src,home.src);
+  await click('never-start');
+  const prompt=page.locator('.tod-prompt-card.is-never .reading-copy');await prompt.waitFor();const beforePrompt=await prompt.textContent();assert.ok(beforePrompt.trim());
+  await same(game);
+  // Deck actions await the shared deck lock before replacing the DOM. An
+  // already-playing recording is not proof that the next prompt committed.
+  await click('never-next');await page.waitForFunction(prior=>{const el=document.querySelector('.tod-prompt-card.is-never .reading-copy');return Boolean(el?.textContent.trim()&&el.textContent!==prior);},beforePrompt);
+  await same(game);
+  await click('never-back-setup');await page.locator('[data-action=never-start]:visible').waitFor();await same(game);
+  await click('back-unify');await page.waitForTimeout(1550);assert.equal((await active()).src,home.src);console.log('CROSSFADE',{samples:trace.length,overlap:trace.filter(x=>x.vol.length===2).length,max:Math.max(...trace.map(x=>x.vol.reduce((a,b)=>a+b,0)))});
   for(const id of ['alias','tod','danetki','five','spy','croc','who','truths','twenty','assoc','choice']){
     await click('open-'+id);await page.waitForTimeout(1700);const playing=await active();assert.notEqual(playing.src,'');assert.ok(playing.volume>0);
     if(id==='tod'){await click('tod-start-table');await same(playing);await click('tod-back-setup');await same(playing);}

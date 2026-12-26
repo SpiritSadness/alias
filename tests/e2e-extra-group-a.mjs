@@ -17,7 +17,7 @@ try{
    const p=await c.newPage();p.on('pageerror',err=>errors.push(String(err)));p.setDefaultTimeout(7500);
    const shell=p.locator('[data-extra-game="'+id+'"]'),entry=p.locator('[data-action="open-'+id+'"]:visible').first();
    const button=(type,attr='')=>shell.locator('[data-action=extra-act][data-extra-type="'+type+'"]'+attr).first();
-   const tap=(type,attr)=>button(type,attr).tap(),deliberate=async type=>{await p.waitForTimeout(475);await tap(type);};
+   const tap=async(type,attr)=>{await p.waitForTimeout(300);await button(type,attr).tap();},deliberate=async type=>{await p.waitForTimeout(475);await tap(type);};
    const open=async()=>{await entry.tap();await shell.waitFor();};
    const without=async secret=>{assert.ok(!(await shell.innerText()).includes(secret),id+' leaks '+secret);assert.ok(!(await shell.ariaSnapshot()).includes(secret),id+' accessibility leaks '+secret);};
    const inspect=async()=>{
@@ -27,6 +27,7 @@ try{
    };
    const reload=async next=>{await p.reload();await Promise.race([shell.waitFor(),entry.waitFor()]);if(!(await shell.isVisible()))await open();await button(next).waitFor();};
    const samePointGuard=async()=>{
+     await p.waitForTimeout(380);
      const hide=button('hide');await hide.scrollIntoViewIfNeeded();const box=await hide.boundingBox();assert.ok(box);
      const x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2);
      await p.touchscreen.tap(x,y);await button('peek').waitFor();
@@ -51,7 +52,7 @@ try{
    if(id==='five'){
     await deliberate('peek');await inspect();await tap('go');await tap('pause');await tap('resume');
     await button('yes').waitFor({timeout:8500});await tap('yes');await tap('next');await button('peek').waitFor();
-    await deliberate('peek');await tap('go');await button('answered').waitFor();await tap('answered');await button('next').waitFor();
+    await deliberate('peek');await tap('go');await button('answered').waitFor();await tap('answered');await button('yes').waitFor();await tap('yes');await button('next').waitFor();
    }else if(id==='spy'){
     await tap('deal');
     for(let i=0;i<3;i++){

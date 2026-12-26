@@ -119,7 +119,7 @@ try{
   }
   return document.documentElement.scrollWidth;
  });assert.ok(wide<=width+1,'200% text overflow at '+width+': '+wide);
- assert.equal(await p.getByRole('button',{name:/Кто расскажет\?/}).isVisible(),true);await click('never-next');assert.equal(await picker.innerText(),'Кто расскажет?');assert.equal(await status.textContent(),'');assert.equal(await picker.isEnabled(),false);
+ assert.equal(await p.getByRole('button',{name:/Кто расскажет\?/}).isVisible(),true);const previous=await p.locator('.tod-prompt-text').textContent();await click('never-next');await p.waitForFunction(old=>document.querySelector('.tod-prompt-text')?.textContent!==old&&document.querySelector('#never-hands-val')?.textContent==='0'&&document.querySelector('#never-narrator-result')?.textContent==='',previous,{timeout:5000});assert.equal(await picker.innerText(),'Кто расскажет?');assert.equal(await status.textContent(),'');assert.equal(await picker.isEnabled(),false);
  for(let i=0;i<3;i++)await click('never-hands-inc');await click('never-pick-victim');await click('never-back-setup');await click('back-unify');await p.locator('[data-action=open-never]').waitFor();assert.equal(await status.count(),0);
  assert.deepEqual(errors,[]);await c.close();
  }

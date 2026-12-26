@@ -1,8 +1,8 @@
-import { buildTurnSummary, teamColor, additionalTurnChanges } from '../../game-rules.js?v=82';
+import { buildTurnSummary, teamColor, additionalTurnChanges } from '../../game-rules.js?v=101';
 import { playStyle, turnRoles, lastGuessers } from '../../play-modes.js?v=82';
-import { reviewWords } from '../../review.js?v=82';
-import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=93';
-import { countRoundWins, timerLeft } from '../engine/turn-engine.js?v=93';
+import { sameWordOccurrence, reviewWords } from '../../review.js?v=101';
+import { cycleSize, needsFullCircle, nextStealMilestone, stealsEnabled, willTriggerStealThisTurn } from '../engine/game-state.js?v=101';
+import { completedReviewTurns, countRoundWins, timerLeft } from '../engine/turn-engine.js?v=101';
 import {
   HOLLY_SVG,
   PIXEL_SNOW_CAP,
@@ -23,7 +23,7 @@ import {
   roundName,
   renderHeader,
   teamIcon
-} from './dom.js?v=98';
+} from './dom.js?v=101';
 
 export function currentStreak(game) {
   const actions = game?.actions;
@@ -41,10 +41,10 @@ function bestTurnSummary(game) {
   if (!Array.isArray(turns) || !turns.length) return null;
   let best = null;
   for (const turn of turns) {
-    if (!turn || turn.special) continue;
+    if (!turn || turn.special || !Number.isFinite(turn.net)) continue;
     const net = turn.net || 0;
     const bestNet = best?.net || 0;
-    if (net > bestNet || (net === bestNet && best && (turn.correct || 0) > (best.correct || 0))) {
+    if (!best || net > bestNet || (net === bestNet && (turn.correct || 0) > (best.correct || 0))) {
       best = turn;
     }
   }
@@ -304,20 +304,50 @@ function renderLastWord(game) {
   </main>`;
 }
 
+function renderCompletedReview(game, scope) {
+  const turns=completedReviewTurns(game);
+  if (!turns.length) return '';
+  const reviewAttrs=(turnIndex)=>`data-game-id="${esc(game.gameId)}" data-round-number="${game.roundNumber}" data-turn-index="${turnIndex}"`;
+  const editable=turns.map(({turn,turnIndex})=>{
+    const words=turn.words.map((word,wordIndex)=>{
+      if(sameWordOccurrence(word,turn.lastWord) || !['guessed','skipped'].includes(word.status))return '';
+      const guessed=word.status==='guessed', mark=guessed?PX_CHECK:PX_CROSS;
+      return `<div class="word-review-group ${guessed?'is-guessed':'is-skipped'}"><button class="word-review-chip" type="button" data-action="open-definition" aria-label="Значение слова: ${esc(word.text)}" data-word="${esc(word.text)}"><span>${esc(word.text)}</span></button><button class="chip-toggle" type="button" data-action="set-completed-word" ${reviewAttrs(turnIndex)} data-word-index="${wordIndex}" data-occurrence-id="${esc(word.occurrenceId||'')}" data-word="${esc(word.text)}" data-status="${guessed?'skipped':'guessed'}" title="Изменить ответ" aria-label="${guessed?'Отметить пропущенным':'Отметить угаданным'}: ${esc(word.text)}">${mark}</button></div>`;
+    }).join('');
+    const last=turn.lastWord;
+    const eligible=Array.isArray(turn.eligibleLastGuessers)?turn.eligibleLastGuessers.filter(index=>Number.isInteger(index)&&game.teams[index]):[];
+    const lastAward=last?.word?`<div class="last-word-award"><button type="button" class="word-review-chip" data-action="open-definition" data-word="${esc(last.word)}" aria-label="Значение слова: ${esc(last.word)}">Последнее слово: «${esc(last.word)}»</button>${eligible.length?`<div class="last-word-switcher" role="group" aria-label="Кто угадал последнее слово">${[...eligible,-1].map(index=>`<button type="button" class="lw-pill ${(last.teamIndex??-1)===index?'active':''} ${index<0?'is-none':''}" data-action="set-completed-last-word" ${reviewAttrs(turnIndex)} data-occurrence-id="${esc(last.occurrenceId||'')}" data-word="${esc(last.word)}" data-index="${index}" aria-pressed="${(last.teamIndex??-1)===index}">${index<0?'Никто':aliasNameHtml(game.teams[index]?.name||'')}</button>`).join('')}</div>`:`<strong>${last.teamName?aliasNameHtml(last.teamName):'Никто не угадал'}</strong>`}</div>`:'';
+    if(!words && !lastAward)return '';
+    return `<section class="completed-review-turn" aria-label="Ход ${esc(turn.teamName)}"><h3>${playStyle(game)==='pairs'&&turn.explainerName?aliasDirectionHtml(turn.explainerName,turn.teamName):aliasNameHtml(turn.teamName)}</h3>${words?`<div class="word-review-list">${words}</div>`:''}${lastAward}</section>`;
+  }).join('');
+  if(!editable)return '';
+  const selected=new Set(turns.map(t=>t.turnIndex));
+  const earlier=scope==='all'?(game.turnHistory||[]).filter((_,index)=>!selected.has(index)):[];
+  const past=earlier.length?reviewWords({...game,turnHistory:earlier,lastSummary:null},'all'):[];
+  const oldList=past.length?`<section class="completed-review-turn"><h3>Предыдущие ходы</h3><div class="word-review-list">${past.map(word=>`<button class="word-review-chip ${word.status==='guessed'?'is-guessed':'is-skipped'}" type="button" data-action="open-definition" aria-label="Значение слова: ${esc(word.text)}" data-word="${esc(word.text)}"><span>${esc(word.text)}</span><span class="chip-mark">${word.status==='guessed'?PX_CHECK:PX_CROSS}</span></button>`).join('')}</div></section>`:'';
+  const label=scope==='round'?'Слова раунда':'Слова партии';
+  const count=turns.reduce((sum,{turn})=>sum+turn.words.length,0)+past.length;
+  return `<details class="review-box alias-review-drawer"><summary aria-expanded="false">${PX_SCROLL}<span class="review-open-label">${label} (${count})</span><span class="review-close-label">Скрыть слова</span></summary><div class="alias-review-content completed-review-content">${editable}${oldList}</div></details>`;
+}
+
 function renderWordReview(game, scope = 'all', { drawer = false, extra = '', lastWordCount = 0 } = {}) {
+  if (drawer && scope !== 'turn') {
+    const completed=renderCompletedReview(game,scope);
+    if(completed)return completed;
+  }
   const rawWords = reviewWords(game, scope);
   const editable = scope === 'turn' && game.phase === 'round' && !game.lastSummary?.special && Array.isArray(game.actions);
-  const lastWordText = game.lastSummary?.lastWord?.word || null;
+  const lastWord = game.lastSummary?.lastWord;
   const words = editable
-    ? rawWords.filter(word => word.text !== lastWordText && (word.status === 'guessed' || word.status === 'skipped'))
+    ? rawWords.filter(word => !sameWordOccurrence(word,lastWord) && (word.status === 'guessed' || word.status === 'skipped'))
     : rawWords;
   if (!words.length && !extra) return '';
   const list = words.map(word => {
     const guessed = word.status === 'guessed';
     const tone = guessed ? 'is-guessed' : 'is-skipped';
     const markIcon = guessed ? PX_CHECK : PX_CROSS;
-    if (editable) {
-      return `<div class="word-review-group ${tone}"><button class="word-review-chip" type="button" data-action="open-definition" aria-label="Значение слова: ${esc(word.text)}" data-word="${esc(word.text)}"><span>${esc(word.text)}</span></button><button class="chip-toggle" type="button" data-action="toggle-round-word" data-word="${esc(word.text)}" title="Изменить ответ" aria-label="Изменить ответ для слова ${esc(word.text)}">${markIcon}</button></div>`;
+    if (editable && (word.occurrenceId || words.filter(w=>!w.occurrenceId&&w.text===word.text).length===1)) {
+      return `<div class="word-review-group ${tone}"><button class="word-review-chip" type="button" data-action="open-definition" aria-label="Значение слова: ${esc(word.text)}" data-word="${esc(word.text)}"><span>${esc(word.text)}</span></button><button class="chip-toggle" type="button" data-action="toggle-round-word" data-occurrence-id="${esc(word.occurrenceId||'')}" data-status="${word.status}" data-word="${esc(word.text)}" title="Изменить ответ" aria-label="Изменить ответ для слова ${esc(word.text)}">${markIcon}</button></div>`;
     }
     return `<button class="word-review-chip ${tone}" type="button" data-action="open-definition" aria-label="Значение слова: ${esc(word.text)}" data-word="${esc(word.text)}"><span>${esc(word.text)}</span><span class="chip-mark">${markIcon}</span></button>`;
   }).join('');
@@ -422,7 +452,7 @@ function renderRoundResult(game) {
     <section class="sd-panel ledger">
       ${renderStandingsBars(game, false)}
       ${game.roundCount ? `<p class="fine-print">Побед в раундах: ${game.teams.map((team, index) => `${aliasNameHtml(team.name)} — ${wins[index]}`).join(' · ')}. Очки обнулятся.</p>` : ''}
-      ${renderLastWordAward(game.lastSummary)}${renderLastWordsHistory(game, true)}
+      ${completedReviewTurns(game).length?'':renderLastWordAward(game.lastSummary)+renderLastWordsHistory(game, true)}
       <div class="game-actions">
       <button class="sd-btn button-full" type="button" data-action="new-round">Следующий раунд${game.roundCount ? ` (${(game.roundNumber || 1) + 1} из ${game.roundCount})` : ''}</button>
       <button class="sd-btn parchment button-full" type="button" data-action="new-game">Новая игра</button>
@@ -455,7 +485,7 @@ function renderRoundFinished(game, wordPool) {
     <div class="win-banner">
       <button class="sd-wood win-plaque" type="button" data-action="celebrate-burst" title="Запустить салют">
         ${PIXEL_SNOW_CAP}<div class="holly-tl">${HOLLY_SVG}</div><div class="holly-tr">${HOLLY_SVG}</div>
-        <span class="win-kicker">${needsDecision ? 'НИЧЬЯ ПО РАУНДАМ' : `${PX_TROPHY} ПОБЕДА`}</span>
+        <span class="win-kicker">${needsDecision ? 'НИЧЬЯ ПО РАУНДАМ' : tied ? 'НИЧЬЯ' : `${PX_TROPHY} ПОБЕДА`}</span>
         <strong class="win-name">${tied ? 'Ничья' : aliasNameHtml(game.teams[winnerIndex].name)}</strong>
       </button>
     </div>
@@ -463,7 +493,7 @@ function renderRoundFinished(game, wordPool) {
       ${renderStandingsBars(game, true)}
       ${!needsDecision ? renderBestTurnBadge(game) : ''}
       ${extraRounds ? `<p class="fine-print">Основные раунды: ${game.roundCount}, дополнительные: ${extraRounds}</p>` : ''}
-      ${needsDecision ? `<p class="fine-print">${canContinue ? sudden ? 'Решающее слово определит победителя партии.' : 'Дополнительный круг для команд с равным счётом.' : 'Не хватает свежих слов. Можно завершить вничью.'}</p>` : ''}
+      ${needsDecision ? `<p class="fine-print">${canContinue ? sudden ? 'Решающее слово определит победителя партии.' : 'Все команды сыграют ещё один полный круг.' : 'Не хватает свежих слов. Можно завершить вничью.'}</p>` : ''}
       <details class="round-history"><summary>Результаты раундов (${history.length})</summary><div class="round-history-list">${history.map((round, index) => `<div class="history-row"><span>${roundName(game, index + 1)}</span><strong>${round.scores.map((score, teamIndex) => `${aliasNameHtml(game.teams[teamIndex].name)} ${score}`).join(' · ')}</strong></div>`).join('')}</div></details>
       ${renderTiebreakResult(game)}${renderLastWordAward(game.lastSummary)}${renderLastWordsHistory(game)}
       <div class="game-actions">

@@ -1,4 +1,4 @@
-import { WORDS, canonicalFamily } from './words.js?v=82';
+import { WORDS, canonicalFamily } from './words.js?v=101';
 
 export const HISTORY_LIMITS = Object.freeze({ bytes:2 * 1024 * 1024, records:25000, familyLength:128, dateLength:40 });
 const knownFamilies = new Set(WORDS.map(word => word.family));

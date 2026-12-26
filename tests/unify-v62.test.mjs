@@ -124,13 +124,18 @@ test('Never cached cards survive reload, join offline draws, and respect family 
   assert.ok(!ids.has('srv_adult'));
 });
 
-test('online word library has no ineffective difficulty filter or reset controls; offline retains both', () => {
-  const wordPool = createWordPool(WORDS);
-  const online = renderWordsView({ wordPool, isOnline: true });
-  const offline = renderWordsView({ wordPool, isOnline: false });
-  assert.doesNotMatch(online, /data-action="set-words-filter"|История угаданных слов|data-action="ask-reset-pack"/);
-  assert.match(offline, /data-action="set-words-filter"/);
-  assert.match(offline, /История угаданных слов/);
+test('Alias word library keeps its local filters, history and reset regardless of the party-card connection', () => {
+  const wordPool = createWordPool(WORDS, new Set(['магнит']));
+  const opts = {wordPool, wordsFilter:'easy'};
+  const online = renderWordsView({ ...opts, isOnline: true });
+  const offline = renderWordsView({ ...opts, isOnline: false });
+  assert.equal(online, offline);
+  for (const action of ['set-words-filter','ask-reset-pack','export-history','import-history','ask-reset-all-words']) {
+    assert.ok(online.includes('data-action="'+action+'"'), action);
+  }
+  assert.match(online, /История угаданных слов/);
+  assert.match(online, /Источник словаря и лицензия/);
+  assert.match(online, /data-value="easy" aria-pressed="true"/);
 });
 
 test('Alias pools and availability exclude phrases while keeping single hyphenated words and old history', () => {

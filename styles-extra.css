@@ -139,3 +139,90 @@ html[data-large-cards=true] .extra-card{font-size:clamp(1.38rem,5.58vw,2.045rem)
 .app-shell.extra-large-narrow .extra-grid{grid-template-columns:minmax(0,1fr);}
 .app-shell.extra-large-narrow .extra-picks .extra-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
 .app-shell.extra-large-narrow .extra-footer :is(button),.app-shell.extra-large-narrow .extra-dialog-footer button{overflow-wrap:break-word;word-break:normal;hyphens:none;text-wrap:normal;min-height:48px;}
+
+/* A timed round is a different layout contract from a setup or a rules
+   sheet. Keep the timer and the active input outside the scrolling context.
+   The same bottom rail and the existing action elements are preserved. */
+.extra-shell[data-extra-timed][data-extra-game=assoc] .extra-panel{flex-basis:clamp(290px,calc(54dvh + 44px),540px);height:clamp(290px,calc(54dvh + 44px),540px);max-height:100%}
+@media (max-height:700px){.extra-shell[data-extra-timed][data-extra-game=assoc] .extra-panel{flex-basis:72dvh;height:clamp(240px,72dvh,490px)}}
+.extra-shell[data-extra-timed] .extra-body{justify-content:flex-start;overflow:hidden;gap:6px;min-height:0}
+.extra-timed-context{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;flex:1 1 0!important;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--extra-tone) transparent;justify-content:flex-start}
+.extra-timed-context>*{flex:none;min-width:0;max-width:100%}
+.extra-timed-context>.extra-panel-heading{margin-bottom:3px}
+.extra-timed-essential{display:flex;flex-direction:column;gap:6px;flex:none;min-width:0}
+.extra-timed-essential>.extra-stat{display:flex;justify-content:center;align-items:center;gap:8px;padding:5px 8px}
+.extra-timed-essential>.extra-timer>span:last-child{order:-1}
+.extra-timed-essential .extra-field{min-width:0;gap:3px}
+.extra-timed-essential .extra-field input{padding:5px 8px}
+.extra-timed-essential [data-extra-clock]{white-space:nowrap;overflow-wrap:normal;word-break:normal;flex:none}
+.extra-timed-essential .extra-field input::placeholder{color:#765d46;opacity:1}
+.extra-timed-context .extra-card{min-height:68px;padding:8px 10px}
+.extra-timed-context .extra-card-title{overflow-wrap:break-word;text-wrap:normal}
+.extra-timed-context .extra-lead,.extra-timed-context .extra-stat{padding-block:3px}
+/* Stats show names on their own row; a legal hyphenated name breaks at its
+   hyphen, not in the middle of the first component. */
+.extra-shell[data-extra-game=five] .extra-body>.extra-grid:has(.extra-stat){grid-template-columns:minmax(0,1fr)}
+.extra-shell[data-extra-game=five] .extra-stat strong{word-break:normal;overflow-wrap:break-word;text-wrap:normal}
+.extra-shell[data-extra-timed][data-extra-game=croc] .extra-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.extra-shell[data-extra-timed][data-extra-game=croc] .extra-footer>.extra-grid{min-width:0}
+@media(max-width:350px){
+ .extra-shell[data-extra-game=choice] .extra-body>.extra-grid>.extra-choice{padding-inline:5px}
+ .extra-timed-context .extra-card{order:-1;min-height:48px;padding:4px 8px}
+ .extra-shell[data-extra-timed][data-extra-game=assoc] .extra-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .extra-shell[data-extra-timed][data-extra-game=assoc] .extra-footer>[data-extra-type=add]{grid-column:1/-1}
+ .extra-shell[data-extra-timed][data-extra-game=croc] .extra-footer{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-height:460px){
+ .extra-shell[data-extra-timed] .extra-panel,.extra-shell[data-extra-timed][data-extra-game=assoc] .extra-panel{flex:1 1 0;height:auto;padding:8px;gap:4px}
+ .extra-shell[data-extra-timed] .extra-body{gap:4px}
+ .extra-timed-context{gap:4px;justify-content:flex-start}
+ .extra-timed-context>.extra-panel-heading{padding:0 3px 4px;margin:0}
+ .extra-timed-context .extra-card{order:-1;min-height:42px;padding:4px}
+ .extra-timed-essential{gap:4px}
+ .extra-timed-essential>.extra-stat{padding:3px 5px}
+ .extra-timed-essential .extra-field{gap:0}
+}
+/* Large-type running round: unlike the ordinary whole-sheet scroll, make
+   a fixed control island. The contextual header, prompt and player facts
+   can scroll within the upper region without moving the timed controls. */
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-stage{display:flex;overflow:hidden;justify-content:flex-end;padding-bottom:0}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-panel,.app-shell.extra-large-narrow .extra-shell[data-extra-timed][data-extra-game=assoc] .extra-panel{display:flex;flex:1 1 0;height:auto;max-height:100%;padding:7px;gap:5px;overflow:hidden}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-body{flex:1 1 0;min-height:0;overflow:hidden;margin:0;gap:4px}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-timed-context{justify-content:flex-start;gap:4px}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-timed-context .extra-card{order:-1;min-height:48px;padding:4px}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-panel-heading{padding:3px;gap:3px}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-panel-heading>img{display:none}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-panel-heading>div{grid-column:1/-1}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-timed-essential .extra-stat{padding:2px 4px;gap:4px;line-height:1.1}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-timed-essential :is(.extra-timer>span:last-child,.extra-timed-clock-label){display:none}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-timed-essential .extra-field{gap:0}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-timed-field-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-footer{gap:4px}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-footer button{padding:4px 5px;min-height:48px}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed][data-extra-game=assoc] .extra-footer{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed][data-extra-game=assoc] .extra-footer>[data-extra-type=add]{grid-column:1/-1}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed][data-extra-game=croc] .extra-footer{grid-template-columns:minmax(0,1fr)}
+/* A short visual viewport from the software keyboard cannot hold every
+   enlarged control simultaneously. Keep an internally scrollable sheet so
+   the field can be revealed without scrolling the document or losing text. */
+.app-shell.extra-large-narrow.extra-very-short .extra-shell[data-extra-timed] .extra-stage{display:block;overflow-y:auto}
+.app-shell.extra-large-narrow.extra-very-short .extra-shell[data-extra-timed] .extra-panel,.app-shell.extra-large-narrow.extra-very-short .extra-shell[data-extra-timed][data-extra-game=assoc] .extra-panel{height:auto;max-height:none;overflow:visible}
+.app-shell.extra-large-narrow.extra-very-short .extra-shell[data-extra-timed] .extra-body{min-height:160px;overflow:visible;flex:none}
+.app-shell.extra-large-narrow.extra-very-short .extra-shell[data-extra-timed] .extra-timed-context{min-height:80px}
+
+/* Compact contexts show the prompt first, with no half-visible heading
+   beneath it. Details remain reachable by scrolling the context. On a short
+   landscape screen place the prompt beside the clock/input, not above it. */
+@media (min-width:351px) and (min-height:701px){
+ .extra-shell[data-extra-timed][data-extra-game=assoc] .extra-panel{flex-basis:54dvh;height:clamp(290px,54dvh,490px)}
+}
+@media (max-width:350px){.extra-timed-context .extra-card{min-height:100%}}
+.app-shell.extra-large-narrow .extra-shell[data-extra-timed] .extra-timed-context .extra-card{min-height:100%}
+@media (orientation:landscape) and (max-height:460px){
+ .extra-shell[data-extra-timed] .extra-body{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:stretch;gap:6px}
+ .extra-timed-context .extra-card{min-height:100%}
+ .extra-timed-essential{justify-content:center;min-height:0}
+ .extra-timed-essential>.extra-stat{display:grid;gap:0;justify-items:center;align-content:center}
+ .extra-timed-essential .extra-timer>span:last-child{order:-1}
+ .extra-timed-essential .extra-field{gap:2px}
+}

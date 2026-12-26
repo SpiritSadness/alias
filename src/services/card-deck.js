@@ -16,12 +16,24 @@ export function createCardDeck({
   let customCards = [];
   const knownAliases = new Map();
 
+  function refreshSeen() {
+    if (!storage || !seenStorageKey) return true;
+    try {
+      const raw = storage.getItem(seenStorageKey);
+      const rows = raw === null ? [] : JSON.parse(raw);
+      if (!Array.isArray(rows) || rows.some(id => typeof id !== 'string' || !id)) return false;
+      seen.clear(); for (const id of rows) seen.add(id);
+      return true;
+    } catch { return false; /* Retain current data, never overwrite unreadable storage. */ }
+  }
+
   function load() {
     if (!storage) return;
     try {
       const rawSeen = seenStorageKey ? storage.getItem(seenStorageKey) : null;
       const parsedSeen = rawSeen ? JSON.parse(rawSeen) : [];
       if (Array.isArray(parsedSeen)) {
+        seen.clear();
         for (const id of parsedSeen) {
           if (typeof id === 'string' && id) seen.add(id);
         }
@@ -41,13 +53,14 @@ export function createCardDeck({
     }
   }
 
-  function saveSeen() {
-    if (!storage || !seenStorageKey) return;
+  function saveSeen(readConfirmed = true) {
+    if (!readConfirmed) return false;
+    if (!storage || !seenStorageKey) return true;
     try {
-      storage.setItem(seenStorageKey, JSON.stringify([...seen]));
-    } catch {
-      // Ignore quota errors
-    }
+      const raw = JSON.stringify([...seen]);
+      storage.setItem(seenStorageKey, raw);
+      return storage.getItem(seenStorageKey) === raw;
+    } catch { return false; }
   }
 
   let pendingAdd = null;
@@ -106,15 +119,17 @@ export function createCardDeck({
     },
 
     markSeen(id) {
-      if (typeof id !== 'string' || !id) return;
+      if (typeof id !== 'string' || !id) return false;
+      const readConfirmed = refreshSeen();
       let changed = false;
       for (const alias of knownAliases.get(id) || [id]) {
         if (!seen.has(alias)) { seen.add(alias); changed = true; }
       }
-      if (changed) saveSeen();
+      return changed ? saveSeen(readConfirmed) : readConfirmed;
     },
 
     drawFromBucket(cards, { excludeId = null, prefer = null } = {}) {
+      const readConfirmed = refreshSeen();
       let pool = cards.filter(c => !isSeen(c) && !idsFor(c).includes(excludeId));
       let cycled = false;
       if (!pool.length) {
@@ -131,19 +146,24 @@ export function createCardDeck({
       const preferred = typeof prefer === 'function' ? pool.filter(prefer) : [];
       const drawPool = preferred.length ? preferred : pool;
       const chosen = drawPool[Math.floor(random() * drawPool.length) % drawPool.length];
+      let persisted = readConfirmed;
       if (chosen?.id) {
         for (const id of idsFor(chosen)) seen.add(id);
-        saveSeen();
+        persisted = saveSeen(readConfirmed);
       }
       const remaining = cards.filter(c => !isSeen(c)).length;
-      return { card: chosen, remaining, total: cards.length, cycled };
+      return { card: chosen, remaining, total: cards.length, cycled, persisted };
     },
 
     countFresh(cards) {
+      refreshSeen();
       return cards.filter(c => !isSeen(c)).length;
     },
 
     getCustomCards(predicate = null) {
+      if (storage && customStorageKey) {
+        try { const rows = records(); accept(pendingAdd ? rows.filter(c=>c.id!==pendingAdd.card.id) : rows); } catch { /* Keep last acknowledged deck while its storage is unreadable. */ }
+      }
       return predicate ? customCards.filter(predicate) : [...customCards];
     },
 
@@ -193,21 +213,24 @@ export function createCardDeck({
         const next = rows.filter(c => c.id !== id || !allowed(normalizeStoredCustom(c)));
         if (next.length === rows.length) { accept(rows); return false; }
         write(next);
-        seen.delete(id); saveSeen();
+        const confirmed = refreshSeen(); seen.delete(id); saveSeen(confirmed);
         return true;
       });
     },
 
     resetBucket(cards = null) {
+      if (!refreshSeen()) throw persistenceError();
+      const before = [...seen];
       if (!cards) {
         seen.clear();
       } else {
         for (const c of cards) for (const id of idsFor(c)) seen.delete(id);
       }
-      saveSeen();
+      if (!saveSeen()) { seen.clear(); for(const id of before) seen.add(id); throw persistenceError(); }
     },
 
     getSeenIds() {
+      refreshSeen();
       return [...seen];
     },
 
@@ -216,7 +239,7 @@ export function createCardDeck({
       // deck reset also supports stand-alone use; never report unverified success.
       if (storage && customStorageKey && storage.getItem(customStorageKey) !== null) write([]);
       customCards = []; pendingAdd = null;
-      seen.clear(); saveSeen();
+      seen.clear(); if (!saveSeen()) throw persistenceError();
     }
   };
 }

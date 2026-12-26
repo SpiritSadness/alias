@@ -1,7 +1,7 @@
-import { renderGameGuide } from './game-guides.js?v=93';
-import { esc } from './dom.js?v=98';
+import { renderGameGuide,naturalTextHtml } from './game-guides.js?v=101';
+import { esc } from './dom.js?v=101';
 import {WINTER_EDITION} from '../services/season.js?v=97';
-import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=99';
+import { renderCompanyModal, renderSoundMiniBtn } from './unify-view.js?v=101';
 
 // A decorative 248×112 pixel office. The case and all clues are real HTML below.
 // Keep all artwork local: no raster downloads, hidden answer text, or SVG scripts.
@@ -79,8 +79,8 @@ function renderCase(round) {
  const card=round.card, n=Math.min(count(round.solved)+count(round.skipped)+1,Math.max(1,count(round.total))), hints=Array.isArray(card.hints)?card.hints:[], used=Math.min(count(round.hintCount),hints.length);
  return `<div class="dan-filetab"><span>Данетки</span><span>Дело № ${String(n).padStart(2,'0')}</span></div>
   <article class="dan-paper" aria-labelledby="dan-case-title"><div class="dan-fold" aria-hidden="true"></div>
-   <h1 id="dan-case-title">${esc(card.title)}</h1><p class="dan-story" data-reading-text><span class="reading-copy">${esc(card.story)}</span></p>
-   ${used ? `<ol class="dan-hints" aria-label="Открытые подсказки">${hints.slice(0,used).map((h,i)=>`<li><b>Улика ${i+1}</b><span data-reading-text><span class="reading-copy">${esc(h)}</span></span></li>`).join('')}</ol>` : ''}
+   <h1 id="dan-case-title">${naturalTextHtml(card.title)}</h1><p class="dan-story" data-reading-text><span class="reading-copy">${naturalTextHtml(card.story)}</span></p>
+   ${used ? `<ol class="dan-hints" aria-label="Открытые подсказки">${hints.slice(0,used).map((h,i)=>`<li><b>Улика ${i+1}</b><span data-reading-text><span class="reading-copy">${naturalTextHtml(h)}</span></span></li>`).join('')}</ol>` : ''}
   </article>
   <p class="dan-playline">Ведущий отвечает: да, нет или неважно.</p>
   <div class="dan-tools">${button('dan-hint','Подсказка'+(hints.length?` ${used}/${hints.length}`:''),'quiet','clue',used>=hints.length?'disabled':'')}${button('dan-host','Разгадка','quiet','lock')}</div>
@@ -95,7 +95,7 @@ function box(round) {
  }else if(key==='host-check'){
    title='Телефон у ведущего?';content='<p>Ответ только для ведущего. Не показывайте экран игрокам.</p>';actions=button('dan-close','Назад к делу')+button('dan-reveal','Показать разгадку','primary','lock');
  }else if(key==='answer'){
-   title='Разгадка';content=`<p class="dan-private" data-reading-text><span class="reading-copy">${esc(round.answer)}</span></p>`;actions=button('dan-close','Скрыть разгадку','primary','lock');
+   title='Разгадка';content=`<p class="dan-private" data-reading-text><span class="reading-copy">${naturalTextHtml(round.answer)}</span></p>`;actions=button('dan-close','Скрыть разгадку','primary','lock');
  }else{
    title='Пропустить дело?';content='<p>Это дело не повторится в этой колоде.</p>';actions=button('dan-close','Остаться')+button('dan-confirm-skip','Пропустить','warm');
  }

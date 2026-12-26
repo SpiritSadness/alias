@@ -5104,7 +5104,7 @@ dialog.install-dialog .field-note {
 .game-guide .guide-steps{list-style:decimal;padding-inline-start:1.75rem;margin:.5rem 0;}
 .guide-steps > li{padding-inline-start:.3rem;margin-block:.6rem;line-height:1.35;overflow-wrap:anywhere;}
 .guide-steps > li::marker{font-weight:bold;font-variant-numeric:tabular-nums;}
-.guide-steps strong,.guide-steps span{display:block;}
+.guide-steps>li>strong,.guide-steps>li>span{display:block;}
 .guide-steps strong{margin-block-end:.12rem;}
 .guide-extra{border-block:1px solid currentColor;margin:.9rem 0 .45rem;}
 .guide-extra summary{display:list-item;cursor:pointer;min-height:48px;box-sizing:border-box;padding:.75rem .4rem;font-weight:bold;}
@@ -5458,6 +5458,10 @@ html.roster-open #hub-backdrop :is(img,canvas){object-position:50% var(--roster-
 .alias-review-content :is(.chip-toggle,.word-review-chip,.lw-pill) { min-height:48px; min-width:48px; }
 .alias-review-content .chip-toggle { flex-shrink:0; }
 .alias-review-content .last-word-award { margin:0 0 10px; overflow-wrap:anywhere; }
+.completed-review-turn { margin:0 0 10px; padding:0 0 6px; border-bottom:1px solid #b68b53; min-width:0; }
+.completed-review-turn:last-child { border-bottom:0; }
+.completed-review-turn h3 { margin:2px 0 6px; font-size:.85rem; color:var(--ink); overflow-wrap:anywhere; }
+.completed-review-turn .last-word-award .word-review-chip { width:100%; }
 .alias-result-stage .winner-grid>.sd-btn { min-width:0; overflow-wrap:anywhere; white-space:normal; }
 @media (max-height:670px) {
   .alias-results-layout { padding-top:8px; gap:8px; }
@@ -5835,6 +5839,7 @@ dialog:is(#unify-info-dialog,#unify-privacy-dialog) {
   border:1px solid #e8ba74;border-top:2px solid #ffe6ae;box-shadow:0 3px #80562e;
 }
 #unify-info-dialog .unify-about-list {font-size:.9375rem;line-height:1.45;}
+#unify-info-dialog .unify-about-letter {display:flex;flex-direction:column;gap:.45rem;}
 #unify-info-dialog .unify-privacy-link {display:inline-block;align-content:center;max-inline-size:100%;min-block-size:48px;font-size:.875rem;overflow-wrap:anywhere;}
 #unify-info-dialog #unify-install-panel :is(p,.install-hint) {font-size:.875rem;line-height:1.4;overflow-wrap:break-word;}
 #unify-info-dialog #unify-install-panel :is(.install-link,.install-dismiss) {min-block-size:48px;}
@@ -5854,3 +5859,24 @@ dialog:is(#unify-info-dialog,#unify-privacy-dialog) {
 #unify-info-dialog #unify-install-panel .install-icon {flex:none;}
 #unify-info-dialog #unify-install-panel .install-link {max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;text-align:start;font-size:.875rem;}
 #unify-info-dialog #unify-install-panel .install-dismiss {min-inline-size:48px;}
+
+/* Keep the Alias rules' action rail identical to other service sheets while
+   making only its prose scroll. Do not spend enlarged text measure on gutters. */
+#info-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+#info-dialog .sheet-heading,#info-dialog>button[data-action=close-dialog]{flex:none;min-inline-size:0}
+#info-dialog .alias-guide-scroll{flex:0 1 auto;min-block-size:0;min-inline-size:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-padding:.3rem}
+:is(dialog#info-dialog,dialog#extra-info-dialog){width:min(440px,calc(100vw - 20px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-inline-size:none;padding-inline:clamp(10px,3vw,16px)}
+:is(#info-dialog,#extra-info-dialog) :is(.guide-steps,.extra-rules ol){padding-inline-start:0;margin-inline:0;list-style-position:inside}
+#info-dialog .guide-steps>li{padding-inline-start:0;word-break:normal;overflow-wrap:break-word}
+#info-dialog .guide-steps>li>strong{display:inline}
+/* The Russian hyphenation dictionary is used only in an effective narrow
+   text column (large accessibility text), not unnecessarily on wide screens. */
+:is(#info-dialog,#extra-info-dialog,#unify-privacy-dialog){container-type:inline-size}
+@container (max-width:12rem){
+ :is(#info-dialog,#extra-info-dialog,#unify-privacy-dialog) .natural-token{display:inline-block;max-inline-size:100%;hyphens:auto;hyphenate-limit-chars:6 3 3;word-break:normal;overflow-wrap:break-word;text-wrap:normal}
+}
+#unify-privacy-dialog .unify-privacy-content :is(ul,ol){padding-inline-start:min(1.5rem,24px)}
+@media(max-width:350px){
+ .setup-more .settings-tools{grid-template-columns:minmax(0,1fr)}
+ .setup-wizard .wizard-option .segmented:has([data-action=set-difficulty]){grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto}
+}

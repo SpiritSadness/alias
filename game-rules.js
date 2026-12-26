@@ -1,4 +1,4 @@
-import { turnWords } from './review.js?v=82';
+import { turnWords } from './review.js?v=101';
 export const TEAM_COLORS = [
   ['Рубин','#c93838'],['Хвоя','#2e6b3e'],['Индиго','#385c94'],['Янтарь','#d98a2b'],
   ['Слива','#754782'],['Бирюза','#35857e'],['Терракота','#bf5839'],['Сирень','#6d6ab0'],
@@ -38,7 +38,7 @@ export function buildTurnSummary(game, teamIndex = game.activeTeam) {
   const actions = game.actions || [];
   const team = game.teams[teamIndex];
   const lastAction = actions.filter(action => action.type === 'last').pop();
-  const lastWord = game.lastWordResult || (lastAction ? { word: lastAction.word, teamIndex: lastAction.teamIndex } : null);
+  const lastWord = game.lastWordResult || (lastAction ? { word: lastAction.word, teamIndex: lastAction.teamIndex, ...(lastAction.occurrenceId?{occurrenceId:lastAction.occurrenceId}:{}) } : null);
   const allocations = game.teams.map((item, index) => {
     const firstAction = actions.find(action => action.teamIndex === index);
     const start = game.turnStartScores?.[index] ?? firstAction?.previousScore ?? (index === teamIndex ? game.turnStartScore : item.score);
@@ -52,7 +52,7 @@ export function buildTurnSummary(game, teamIndex = game.activeTeam) {
     skipped: game.special ? Math.max(0, (game.specialPlayed || 0) - specialCorrect) : game.turnStats?.skipped || 0,
     net: game.special ? allocations.reduce((sum, item) => sum + item.delta, 0) : allocations[teamIndex].delta,
     special: Boolean(game.special), allocations, words: turnWords(game),
-    lastWord: lastWord ? { word: lastWord.word, teamIndex: lastWord.teamIndex, teamName: game.teams[lastWord.teamIndex]?.name || null, ...(lastAction?.previousScores?.length > 1 ? {recipients:lastAction.previousScores.map(item => game.teams[item.teamIndex].name)} : {}) } : null
+    lastWord: lastWord ? { word: lastWord.word, teamIndex: lastWord.teamIndex, ...(lastWord.occurrenceId?{occurrenceId:lastWord.occurrenceId}:{}), teamName: game.teams[lastWord.teamIndex]?.name || null, ...(lastAction?.previousScores?.length > 1 ? {recipients:lastAction.previousScores.map(item => game.teams[item.teamIndex].name)} : {}) } : null
   };
 }
 

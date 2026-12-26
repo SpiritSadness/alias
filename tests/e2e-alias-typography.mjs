@@ -44,7 +44,8 @@ try{
     const m=await p.evaluate(({selectors,cta})=>{
       const rect=e=>{const r=e.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]};
       const items=selectors.flatMap(s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).map(e=>{
-        const r=e.getBoundingClientRect(),range=new Range();range.selectNodeContents(e);
+        const owner=e.matches('.game-guide .guide-steps strong')&&getComputedStyle(e).display==='inline'?e.closest('li'):e;
+        const r=owner.getBoundingClientRect(),range=new Range();range.selectNodeContents(e);
         const lines=[...range.getClientRects()].filter(t=>t.width>0&&t.height>0).map(t=>({x:t.x,y:t.y,right:t.right,bottom:t.bottom}));
         return {selector:s,text:e.textContent.trim(),rect:rect(e),lines:new Set(lines.map(t=>Math.round(t.y))).size,inside:lines.every(t=>t.x>=r.x-2&&t.right<=r.right+2&&t.y>=r.y-2&&t.bottom<=r.bottom+2)};
       }));

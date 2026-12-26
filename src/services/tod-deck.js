@@ -1,5 +1,5 @@
-import { TOD_PROMPTS } from '../data/tod-prompts.js?v=82';
-import { createCardDeck } from './card-deck.js?v=93';
+import { TOD_PROMPTS } from '../data/tod-prompts.js?v=101';
+import { createCardDeck } from './card-deck.js?v=101';
 
 const SEEN_STORAGE_KEY = 'unify-tod-seen-v1';
 const CUSTOM_STORAGE_KEY = 'unify-custom-tod-v1';
@@ -127,7 +127,7 @@ export function createTodDeck({ storage = null, random = Math.random, getCachedC
     markSeen(id) {
       for (const heat of VALID_HEATS) for (const kind of ['truth', 'dare']) bucketFor(heat, kind);
       bucketFor('fants', 'fant');
-      deck.markSeen(id);
+      return deck.markSeen(id);
     },
 
     getSeenIds() {

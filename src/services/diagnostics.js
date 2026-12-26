@@ -1,3 +1,4 @@
+import {documentWriteAllowed} from './content-provider.js?v=101';
 const STORAGE_KEY = 'alias-diagnostics-v1';
 const MAX_ENTRIES = 40;
 const listeners = new Set();
@@ -16,6 +17,7 @@ let entries = readStored();
 
 function persist() {
   try {
+    if (!documentWriteAllowed()) return;
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(entries));
   } catch {
     // Diagnostics storage is optional

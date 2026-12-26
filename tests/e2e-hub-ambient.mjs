@@ -93,6 +93,11 @@ try{
  const [img,canvas]=await sizes();assert.deepEqual(canvas,img);
  await p.setViewportSize({width:393,height:873});await hit('open-danetki');await p.locator('#hub-backdrop[hidden]').waitFor({state:'attached'});
  await p.locator(selector+'[hidden]').waitFor({state:'attached'});const stopped=await pixels();await p.waitForTimeout(500);assert.equal(await pixels(),stopped);
- await hit('back-unify');await visible();await p.evaluate(()=>document.documentElement.dataset.calmMotion='true');await p.locator(selector+'[hidden]').waitFor({state:'attached'});
+ await hit('back-unify');await p.waitForFunction(()=>!document.querySelector('#app').inert&&!document.body.classList.contains('scene-switching'));await visible();
+ await hit('open-unify-settings');const dlg=p.locator('#unify-settings-dialog');await dlg.locator('[data-section=device]').click();await dlg.locator('[data-section=motion]').click();
+ await dlg.locator('[data-setting=calmMotion]').click();await dlg.locator('[data-action=close-dialog]').click();
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('unify-app-settings-v1')).calmMotion),true);
+ await p.locator('html[data-calm-motion=true]').waitFor({state:'attached'});await p.locator(selector+'[hidden]').waitFor({state:'attached'});
+ const frozen=await pixels();await p.waitForTimeout(500);assert.equal(await pixels(),frozen);
  assert.deepEqual(errors,[]);console.log('PASS geometry, lifecycle, all five local animated scenes');
 }finally{await b?.close();server.closeAllConnections();server.close();}

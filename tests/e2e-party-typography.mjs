@@ -37,7 +37,8 @@ function measure(root){
       }
       if(lines.size>1){
         const advance=rects.reduce((sum,r)=>sum+r.width,0);
-        words.push({text:m[0],at:names(e),parts:[...lines.values()],available:Math.round(available),advance:Math.round(advance),avoid:advance<=available+1,one:[...lines.values()].some(t=>t.length===1)});
+        const natural=e.classList.contains('natural-token')&&cs.display==='inline-block'&&cs.hyphens==='auto'&&advance>available+1&&[...lines.values()].every(t=>t.length>=2);
+        words.push({text:m[0],at:names(e),parts:[...lines.values()],available:Math.round(available),advance:Math.round(advance),avoid:advance<=available+1,one:[...lines.values()].some(t=>t.length===1),natural});
       }
     }
   }
@@ -84,6 +85,7 @@ try{
     // the entire useful portrait display, has a truthful emergency wrap.
     const unjustified=found.words.filter(x=>
       !x.text.startsWith('Сверхдлинноепользовательское')&&
+      !x.natural&&
       !(label.startsWith('dan-')&&x.at==='dan-case-title'&&x.advance>w-32&&!x.avoid));
     if(unjustified.length)failures.push({tag,label,unjustified});
   }

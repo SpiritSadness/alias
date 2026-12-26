@@ -4,7 +4,7 @@ import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {findChromeExecutable,startDistServer} from './e2e-smoke.mjs';
 const {server,url}=await startDistServer(),origin=new URL(url).origin;
-const browser=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true});
+const browser=await chromium.launch({executablePath:findChromeExecutable(),chromiumSandbox:true,args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
 const dir=process.env.UNIFY_SETTINGS_EVIDENCE;if(dir) await mkdir(dir,{recursive:true});
 try {
   for(const [w,h,scale,theme] of [[393,873,1,'dark'],[320,640,2,'light']]){
@@ -84,6 +84,8 @@ try {
   }
   {
     const c=await browser.newContext({viewport:{width:393,height:873},reducedMotion:'reduce'});
+    await c.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    await c.addInitScript(()=>{if(localStorage.getItem('unify-offline-choice-v1')===null)localStorage.setItem('unify-offline-choice-v1','1');});
     const p=await c.newPage();await p.goto(url);await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();
     await p.waitForFunction(()=>navigator.serviceWorker.controller);
     const tap=k=>p.locator('[data-action='+k+']:visible').first().click(),sect=k=>p.locator('[data-section='+k+']:visible').click();

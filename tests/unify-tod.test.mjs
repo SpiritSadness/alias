@@ -302,7 +302,9 @@ test('ToD & Never views expose clear rules summaries and inherit mood colors for
     assert.match(html, /data-action="open-never-info"/);
     assert.match(html, /id="never-info-dialog"/);
     assert.match(html, /class="guide-kicker">Я никогда не…</);
-    assert.match(html, /Если с вами такое было, поднимите руку. Если нет, оставьте её опущенной./);
+    // Natural wrapping spans are presentation-only. Verify the exact text,
+    // not the absence of safe inline markup inside a sentence.
+    assert.match(html.replace(/<span class="natural-token">([^<]*)<\/span>/g, '$1'), /Если с вами такое было, поднимите руку. Если нет, оставьте её опущенной./);
     assert.match(html, /class="unify-mini-btn is-icon-only unify-sound-btn"/);
   }
 
@@ -663,8 +665,8 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
       return {
         ok: true,
         cards: [
-          { id: 'srv-1', text: 'Первый онлайн вопрос?' },
-          { id: 'srv-2', text: 'Второй онлайн вопрос?' }
+          { id: 'srv-1', heat:'party', kind:'truth', text: 'Первый онлайн вопрос?' },
+          { id: 'srv-2', heat:'party', kind:'truth', text: 'Второй онлайн вопрос?' }
         ]
       };
     },
@@ -697,7 +699,7 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
   assert.equal(provider.getStatus().offlineReason, 'manual');
   assert.ok(statuses.includes('offline') && statuses.includes('online'));
 
-  // Online views hide counts, deck pills, gauges, and any offline note
+  // The hub and online party-card decks keep their existing compact UI. Alias is local.
   const wordPool = createWordPool(WORDS);
   const onlineHub = renderUnifyHubView({ isOnline: true, settings: { offlineOnly: false } });
   // Reserved layout text is invisible/aria-hidden, not an online count.
@@ -727,14 +729,17 @@ test('ContentProvider handles auto online/offline switching, hysteresis, prefetc
   assert.doesNotMatch(onlineNeverSetup, /tod-deck-pill|40 \/ 50|Сброс/);
 
   const onlineHome = renderHomeView({ game: null, matchHistory: [], freshWords: 5431, isOnline: true });
-  assert.doesNotMatch(onlineHome, /Осталось/);
+  assert.match(onlineHome, /Осталось/);
   assert.doesNotMatch(onlineHome, /Темы и правила|История игр/);
 
   const onlineSetup = renderSetupView({ draft: { ...createInitialDraft(), setupStep: 2 }, wordPool, isOnline: true });
-  assert.doesNotMatch(onlineSetup, /setup-word-count|Подходящих слов/);
+  assert.match(onlineSetup, /setup-word-count/);
+  assert.match(onlineSetup, /Подходящих слов/);
 
   const onlineWords = renderWordsView({ wordPool, isOnline: true });
-  assert.doesNotMatch(onlineWords, /stats-kpi-grid|Сколько слов осталось|word-gauge-track/);
+  assert.match(onlineWords, /stats-kpi-grid/);
+  assert.match(onlineWords, /Сколько слов осталось/);
+  assert.match(onlineWords, /word-gauge-track/);
   assert.match(onlineWords, /Темы слов/);
 
   provider.clearCache();

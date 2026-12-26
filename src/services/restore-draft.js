@@ -1,7 +1,7 @@
 // Synchronous and side-effect free. Only the editable setup draft is repaired;
 // authoritative games, history, names in other stores and storage errors are untouched.
-import { createInitialDraft, settingsSnapshot } from '../engine/game-state.js?v=93';
-import { teamColor } from '../../game-rules.js?v=82';
+import { createInitialDraft, settingsSnapshot } from '../engine/game-state.js?v=101';
+import { teamColor } from '../../game-rules.js?v=101';
 import { normalizePartyMode } from '../engine/party-challenges.js?v=82';
 
 const object = x => x !== null && typeof x === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(x));

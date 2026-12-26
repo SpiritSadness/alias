@@ -5,7 +5,11 @@ const DETAILS_SELECTORS = ['.setup-more', '.review-box', '.last-history', '.roun
 export function getScreenScrollKey(view, game, staleWindow, setupStep) {
   if (staleWindow) return 'stale';
   if (view === 'setup') return `setup:${setupStep || 0}`;
-  if (view === 'game') return `game:${game?.phase || 'none'}`;
+  if (view === 'game') {
+    if (['roundTie','roundFinished'].includes(game?.phase)) return `game:round-final:${game.roundNumber||1}`;
+    if (['finished','gameTie'].includes(game?.phase)) return 'game:target-final';
+    return `game:${game?.phase || 'none'}`;
+  }
   return String(view || 'home');
 }
 
