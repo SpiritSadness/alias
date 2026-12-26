@@ -79,6 +79,38 @@ try {
     await tap('set-allow-repeats','0');
     const repeatsOff=await a('set-allow-repeats','1').boundingBox();
     assert.ok(Math.abs(repeats.y-repeatsOff.y)<=1,'repeat controls shifted on toggle');
+    // Keep the tap target on the lower scroll edge where an erroneous IME
+    // focus-reveal pass used to move the freshly painted button by 4px.
+    await settle();
+    await a('set-allow-repeats','1').scrollIntoViewIfNeeded();
+    await page.evaluate(()=>{
+      const sc=document.querySelector('.wizard-scroll'), btn=document.querySelector('[data-action="set-allow-repeats"][data-value="1"]');
+      if(sc.scrollHeight>sc.clientHeight+1)sc.scrollTop+=btn.getBoundingClientRect().bottom-sc.getBoundingClientRect().bottom;
+    });
+    await settle();
+    const repeatRail=await Promise.all([a('set-allow-repeats','0').boundingBox(),a('set-allow-repeats','1').boundingBox()]);
+    for(const [i,val] of [[1,'1'],[0,'0'],[1,'1'],[0,'0']]){
+      const b=repeatRail[i];
+      await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+      await page.waitForFunction(value=>document.querySelector('[data-action="set-allow-repeats"][data-value="'+value+'"]')?.getAttribute('aria-pressed')==='true',val);
+      const immediate=await a('set-allow-repeats',val).boundingBox();
+      await settle();
+      const settled=await a('set-allow-repeats',val).boundingBox();
+      for(const actual of [immediate,settled])assert.ok(Math.abs(actual.y-b.y)<=1,JSON.stringify({w,h,zoom,val,expected:b.y,actual:actual.y}));
+      assert.equal(await a('set-allow-repeats',String(1-i)).getAttribute('aria-pressed'),'false');
+    }
+    // Tab/Space must still focus and activate the adjacent button naturally.
+    await a('set-allow-repeats','0').focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await a('set-allow-repeats','1').evaluate(e=>e===document.activeElement),true);
+    const keyboardBefore=await a('set-allow-repeats','1').boundingBox();
+    await page.keyboard.press('Space');
+    await page.waitForFunction(()=>document.querySelector('[data-action="set-allow-repeats"][data-value="1"]')?.getAttribute('aria-pressed')==='true');
+    await settle();
+    const keyboardAfter=await a('set-allow-repeats','1').boundingBox();
+    assert.equal(await a('set-allow-repeats','1').evaluate(e=>e===document.activeElement),true);
+    assert.ok(Math.abs(keyboardAfter.y-keyboardBefore.y)<=1,'keyboard activation shifted repeat controls');
+    console.log(JSON.stringify({w,h,zoom,repeatTaps:4,keyboard:'Tab/Space',repeatRailY:repeatRail.map(b=>b.y)}));
     await tap('setup-back-step');await settle();stable(initial,await read(page));assert.equal(await page.locator('[data-field=word-seconds][type=number]').inputValue(),'37');
     assert.deepEqual(errors,[]);
   }

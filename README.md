@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/SpiritSadness/alias/actions/workflows/android-build.yml?query=branch%3Amain"><img src="https://github.com/SpiritSadness/alias/actions/workflows/android-build.yml/badge.svg?branch=main&event=push" alt="Статус автоматической проверки основной ветки"></a>
-  <br><sub>Android-кандидат 2.2 (code 13), веб-комплект v101 · подписанный APK пока не подтверждён. Номер действующей веб-версии проверяется отдельно.</sub>
+  <br><sub>Android-кандидат 2.2 (code 13), веб-комплект v102 · подписанный APK пока не подтверждён. Номер действующей веб-версии проверяется отдельно.</sub>
 </p>
 
 ## Зимние посиделки

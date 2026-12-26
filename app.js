@@ -731,7 +731,11 @@ function bindActiveInteractiveElements() {
     let revealFrame = 0;
     const revealEditedField = () => {
       const field = document.activeElement;
-      const scroller = field?.closest(root.classList.contains('setup-very-short')?'.setup-wizard':'.wizard-scroll');
+      // Only an editable field needs the IME margin. Restored button focus
+      // already uses preventScroll; revealing it after a repaint shifts the
+      // toggle out from under the player's finger.
+      if (!field?.matches('input,textarea,select')) return;
+      const scroller = field.closest(root.classList.contains('setup-very-short')?'.setup-wizard':'.wizard-scroll');
       if (scroller) {
         const a = field.getBoundingClientRect(), b = scroller.getBoundingClientRect();
         if (a.bottom > b.bottom - 4) scroller.scrollTop += a.bottom - b.bottom + 4;
